@@ -272,6 +272,8 @@ bin/nyx5.js              CLI (join, mandate, historial, tareas, tomar · mail: e
                          quote, accept, libro, contract, delegate)
 src/nucleo/crypto.js     Ed25519, X25519+AES-GCM, canonical JSON, sha256, proof-of-work
 src/nucleo/almacen.js    file persistence for both components (interface for Postgres/D1)
+src/correo/permisos.js   delegated scope by verb (`ops`) and by project (`projects`), closed
+                         vocabulary, the four ready-made profiles
 src/correo/resolver.js   DNS / well-known / override, trust and delegation chain, cache, rotation
 src/correo/politica.js   envelope validation, allowlist / pow / stamp / rate limit
 src/correo/estafeta.js   domain server: registration (admin/invite/open), directory, queue, retries,

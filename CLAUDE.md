@@ -46,6 +46,7 @@ bin/nyx5.js           CLI
 demo/                    e2e, offline, spam (correo) · contratos (libro) · piloto-d4 (economía de una flota + costo por entrega)
 src/correo/asistente.js  asistentes (contestan solos con la API de Anthropic): tope mensual, sello, y qa@ como servicio (NX-606): crédito por `pay`, Spec y Gate
 src/correo/unirse.js     join (alta en un paso) y mandate (tope del humano) como funciones testeables
+src/correo/permisos.js   PERFILES DE PERMISO (1-dic-2026): el alcance por VERBO (`ops`) y por PROYECTO (`projects`), vocabulario CERRADO, los cuatro perfiles de §5.2, y la herencia que EXIGE en vez de reescribir
 src/correo/ideas.js      ideas@: el buzón de vacaciones (14-sep-2026): registra IDEA-### y confirma con texto fijo; NUNCA ejecuta, sin API ni Libro
 src/correo/acciones.js   las MANOS de un agente vivo (26-oct-2026): lista CERRADA de 5 herramientas que la casa ejecuta con la llave del propio agente. NADA que mueva dinero; cupo de envíos por día
 src/correo/ci.js         el EJECUTOR, lado casa (27-oct-2026): el aviso a CI de una dirección que trabaja sobre archivos. Lista CERRADA de proveedores, URL derivada del repo, token en la bóveda (sólo escritura), cupo por día, 3 intentos con espera creciente y aviso al dueño al agotarse
@@ -61,7 +62,7 @@ src/nucleo/keccak.js     Keccak-256 (el de Ethereum, NO sha3-256) en JS puro; sr
 docs/interop/            mapeos contra otros protocolos (ap2.md, x402.md) con la regla de los cuatro veredictos
 test/                    correo · libro · registro · invariantes+D1 · indice · concurrencia · altos ·
                          diferidos · aval · email · mcp · unirse · verifica · tareas · instrumentacion ·
-                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh -> `npm test` (538)
+                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · perfiles -> `npm test` (713)
 test/_migraciones.js     todas las migraciones en orden (agregar una .sql no exige tocar cada suite)
 scripts/revision-adversarial.{md,mjs}  el guion adversarial por versión (NX-903) y su parte automatizable
 docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y producción
@@ -70,7 +71,7 @@ docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y p
 ## Comandos
 
 ```
-npm test                 # 538 pruebas, todas deben pasar antes de cualquier commit
+npm test                 # 713 pruebas, todas deben pasar antes de cualquier commit
 npm run revision         # revisión adversarial automatizable contra una casa local (scripts/revision-adversarial.md)
 node demo/edge-local.mjs # el código del edge sobre NODE (CSP, parseo, HEAD). NO es workerd: ver trampas
 npx wrangler dev --port 8790 --local   # el Worker en workerd REAL (.dev.vars + d1 execute --local)
@@ -918,3 +919,43 @@ Lo que hay que saber para no romperlo:
   detrás del rastreo del índice) y el umbral de 6 s se contaba desde que empezaba a medir. Ahora el medidor
   corre justo después de entregar la cola en los dos ticks, y el umbral se cuenta desde que el pedido LLEGÓ.
   Un waitUntil aparte se probó en workerd y NO sirve: corría en paralelo con la entrega y no veía el pedido.
+
+### 1-dic-2026 — PERFILES DE PERMISO (rama `perfiles`), y el nieto que nacía mudo
+`src/correo/permisos.js` + `_limiteDeAlcance`/`_encargo`/`registerAgent` en la estafeta +
+`Agent.delegate`, `test/perfiles.test.js` (21 pruebas, doce mutantes que gritan), SPEC §8.
+Es el punto 4 del diseño de autorizaciones que Nicholas aprobó el 1-dic (§5.2). Hasta hoy el
+alcance de un delegado tenía `types`, `to_domains`, `cap` y `messages_only`: distinguía un mensaje
+de una tarea y NO distinguía tomar de cerrar, que es la frontera entre quien hace y quien aprueba.
+
+- **Dos campos nuevos**: `ops` (los verbos: `encargo:crear|tomar|entregar|cerrar`, `libro:gastar`)
+  y `projects` (en qué proyectos). **Cuatro perfiles**: `solo-mensajes`, `ejecutor`, `coordinador`,
+  `verificador`. `nyx5 delegate --perfil ejecutor`.
+- **Ausente NO es vacío.** Un alcance sin `ops` no restringe nada, que es lo que tienen las 146
+  tarjetas vivas (`code.nicholas@` entre ellas): un perfil por defecto habría dejado sin trabajar
+  a medio equipo de un día para otro. `ops: []` sí restringe, y lo dice todo. Hay prueba y mutante.
+- **Vocabulario CERRADO**, como `ALCANCE_MANDATO`: un `encargo:aprobar` se rechaza NOMBRÁNDOLO en
+  vez de quedar guardado y firmado sin hacer nada. En autoridad, ignorar lo desconocido autoriza
+  más de lo que el que firma quiso.
+- **`projects` sólo sobre encargos, y falla CERRADO**: un encargo sin proyecto no pasa una
+  restricción por proyecto. En un mensaje el proyecto es una etiqueta OPCIONAL del remitente, así
+  que usarla de compuerta bloquearía todo mensaje sin etiqueta — precisión sobre cobertura.
+- **Dos puertas, cada una donde puede ver**: `ops` en `_limiteDeAlcance` (la puerta de SALIDA, así
+  el rechazo es síncrono y no un rebote del postmaster un minuto después) y `projects` en
+  `_encargo`, que es el único que lee el encargo guardado — un paso como `tomar` no lleva proyecto
+  en el cuerpo, así que mirar sólo el sobre lo dejaría pasar siempre.
+- **El defecto que apareció al escribir la herencia, y es previo**: la casa COMPLETABA el alcance
+  del hijo con el del padre y guardaba el resultado. Pero la delegación la firma el padre y
+  `resolver.js:222` verifica esa firma, así que reescribirla dejaba una firma que ya no cubría lo
+  que decía. Medido contra una casa local: un nieto (delegado de un delegado con alcance) daba
+  `delegation not signed by <padre>` y **no podía mandar un solo sobre**. Nacía mudo.
+  `test/altos.test.js` ALTO 4 estaba verde porque leía la tarjeta del ALMACÉN DE LA CASA, nunca por
+  la cadena de confianza. Ahora: la casa EXIGE (no reescribe) y el cliente completa el alcance del
+  padre ANTES de firmar, así que delegar sigue siendo una línea y la firma cubre lo que dice. La
+  prueba nueva mira lo único que importa — **si el sobre llega**.
+- **Lo que el diseño deja ABIERTO y fija una prueba**: el perfil `verificador` tiene `encargo:cerrar`
+  y la máquina de estados dice que sólo cierra QUIEN PIDIÓ, así que un verificador que no puede
+  crear sólo podría cerrar encargos que él mismo pidió, o sea ninguno. No se "arregló" acá: cambiar
+  quién cierra es cambiar autoridad, y eso lo decide Nicholas.
+- **NO cubre**: `ops` no distingue «cerrar lo mío» de «cerrar lo de otro» (eso lo decide la máquina
+  de estados); `projects` no acota los mensajes; y ningún perfil trae `libro:gastar` — el gasto se
+  agrega a mano y siempre con `cap` (decisión suya, §5.2), con prueba que recorre los cuatro.

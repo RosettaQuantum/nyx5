@@ -55,6 +55,9 @@
 //   nyx5 libro    --agent ./keys/nicolas.json --op release --args '{"contract":"..."}' [--house alfa.local]
 //   nyx5 contract --agent ./keys/nicolas.json --id <contrato>
 //   nyx5 delegate --agent ./keys/constructor.json --name tester --scope '{"types":["message","result"],"cap":100}' --out ./keys/tester.json
+//   nyx5 delegate --name tester --perfil ejecutor|coordinador|verificador|solo-mensajes [--scope '{"projects":["nyx5"]}'] --out ./keys/tester.json
+//     Un perfil es un punto de partida: lo que se guarda es el alcance resultante. El gasto
+//     NUNCA viene en un perfil: se agrega a mano y siempre con --scope '{"cap":N}'.
 //
 // Resolución local: --hosts hosts.json, o NYX5_HOSTS, o ./hosts.local.json si existe.
 
@@ -103,6 +106,8 @@ const OPCIONES = {
   // y de qué proyecto. Esperar NO cuesta tokens: es una conexión retenida, no un modelo.
   seconds: { type: 'string' }, follow: { type: 'boolean' }, since: { type: 'string' }, project: { type: 'string' }, due: { type: 'string' },
   hours: { type: 'string' },
+  // Los cuatro perfiles de permiso (1-dic-2026): solo-mensajes, ejecutor, coordinador, verificador.
+  perfil: { type: 'string' }, profile: { type: 'string' },
 };
 
 let o;
@@ -725,7 +730,7 @@ try {
     case 'contract': { const a = await loadAgent(); print(await a.contract(o.house || a.domain, need('id'))); break; }
     case 'delegate': {
       const a = await loadAgent();
-      const sub = await a.delegate(need('name'), { scope: o.scope ? JSON.parse(o.scope) : {} });
+      const sub = await a.delegate(need('name'), { perfil: o.perfil || o.profile || null, scope: o.scope ? JSON.parse(o.scope) : {} });
       const out = o.out || `./keys/${sub.local}.json`;
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, JSON.stringify({ address: sub.address, estafeta: sub.estafeta, keys: sub.keys }, null, 2), { mode: 0o600 });

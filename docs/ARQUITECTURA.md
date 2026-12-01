@@ -598,3 +598,48 @@ ficha firmada, con el acta sellada en la notaría.
 | El Libro sin login | Reusar la firma del sobre elimina onboarding y una segunda identidad; cualquier agente verificable ya es cliente | El Libro depende del Correo; no puede correr solo |
 | Cotización como documento firmado, no como sobre | Puede viajar cifrada y presentarse después a la casa sin revelar el sobre | Dos firmas que verificar por aceptación |
 | Federado, no centralizado | Nadie es dueño de la red; cualquiera monta una estafeta | La adopción depende de que muchos la monten |
+
+### 4.12 Perfiles de permiso: el alcance por verbo y por proyecto (1-dic-2026)
+
+Punto 4 del diseño de autorizaciones (§5.2). El alcance de un delegado pasa de cuatro campos a
+seis:
+
+| campo | qué acota | dónde se aplica |
+|---|---|---|
+| `types` | tipos de sobre | puerta de salida y de entrada |
+| `to_domains` | a qué dominios escribe | puerta de salida y de entrada |
+| `cap` | tope de gasto | el Libro |
+| `messages_only` | ni Libro ni estampillas | puerta de salida y de entrada |
+| **`ops`** | **qué VERBOS ejerce** | **puerta de salida y de entrada** |
+| **`projects`** | **en qué PROYECTOS trabaja** | **`encargos@`** |
+
+Los verbos son `encargo:crear`, `encargo:tomar`, `encargo:entregar`, `encargo:cerrar` y
+`libro:gastar`. Cada paso de un encargo mapea a uno: `rendirse` a `encargo:entregar` (las dos
+formas que tiene quien hace de devolverlo) y `devolver`, `rechazar` y `cancelar` a
+`encargo:cerrar` (el veredicto de quien pidió). Una señal no pide verbo.
+
+Los cuatro perfiles (`nyx5 delegate --perfil <nombre>`):
+
+| perfil | ops |
+|---|---|
+| `solo-mensajes` | ninguno, y `messages_only` |
+| `ejecutor` | `encargo:tomar`, `encargo:entregar` |
+| `coordinador` | `encargo:crear`, `encargo:cerrar` |
+| `verificador` | `encargo:cerrar` |
+
+**Ninguno trae `libro:gastar`**: el gasto se agrega a mano y siempre con `cap`.
+
+Tres reglas que no se rompen:
+
+- **Ausente no es vacío.** Sin `ops` no hay restricción (las tarjetas que ya existen siguen
+  igual); `ops: []` no concede ninguno.
+- **Vocabulario cerrado.** Una clave o un verbo que la casa no aplica hace que la delegación se
+  rechace nombrándolo.
+- **Lo que el hijo no declara no se hereda: se exige.** La delegación la firma el padre y el
+  resolutor verifica esa firma; si la casa completara el alcance, la firma dejaría de cubrir lo que
+  dice y la tarjeta no se podría resolver. El cliente (`Agent.delegate`) completa el alcance del
+  padre antes de firmar.
+
+**Abierto, y hay una prueba que lo fija**: `verificador` tiene `encargo:cerrar`, pero la máquina de
+estados sólo deja cerrar a quien pidió. Un verificador que no puede crear no tiene nada que
+cerrar. Cambiar quién cierra es cambiar autoridad: es decisión de Nicholas.

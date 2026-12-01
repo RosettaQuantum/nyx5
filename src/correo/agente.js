@@ -3,6 +3,7 @@
 // Las operaciones del Libro son sobres firmados a libro@<casa>; las respuestas vuelven como recibos al buzón.
 
 import { Resolver, parseAddress } from './resolver.js';
+import { perfil as perfilDePermiso, PERFILES } from './permisos.js';
 import { EXT_PROYECTO, EXT_RESUMEN, RESUMEN_MAX, ADJUNTOS, proyectoDe, rolDe, resumenDe, nombreDeProyecto, limpio, validarAdjuntos } from './politica.js';
 import { generateKeys, signObject, verifyObject, signBytes, canonical, b64u, uuid, encryptContent, decryptContent, encryptBlob, decryptBlob, generateBlobKey, mintPow, sha256hex } from '../nucleo/crypto.js';
 import { aadDe as aadBlob } from './adjuntos.js';
@@ -358,9 +359,29 @@ export class Agent {
   // ---------- delegación de identidad: un subagente con tarjeta firmada por este agente ----------
   // El subagente genera sus propias claves; este agente firma { by, address, sig, scope, valid_until };
   // la estafeta certifica la tarjeta. scope: { types?: [...], to_domains?: [...], cap?: tokens }.
-  async delegate(name, { scope = {}, valid_until = null, capabilities, inbox } = {}) {
+  // ---------- delegar: un subagente con MENOS autoridad que uno ----------
+  // `perfil` son los cuatro de §5.2 (solo-mensajes, ejecutor, coordinador, verificador); `scope`
+  // se mezcla encima para lo que el perfil no trae (un `cap`, un `to_domains`).
+  //
+  // Y acá pasa algo que hay que entender, porque es el arreglo de un defecto medido el 1-dic-2026:
+  // el alcance del padre que el hijo no declara se COMPLETA ANTES DE FIRMAR. La casa ya no lo
+  // completa por su cuenta —no puede: la delegación la firma el padre y reescribirla deja una
+  // firma que no cubre lo que dice, y así un nieto nacía mudo—, así que el que firma es el que
+  // tiene que decir la verdad completa. El cliente lo hace solo para que delegar siga siendo una
+  // línea; si el llamador declara el campo, se respeta tal cual (declarar MENOS es legítimo).
+  async delegate(name, { scope = {}, perfil: nombrePerfil = null, valid_until = null, capabilities, inbox } = {}) {
+    let alcance = nombrePerfil ? perfilDePermiso(nombrePerfil, scope) : { ...scope };
+    const mia = await this._call('GET', `/agents/${encodeURIComponent(this.local)}`, undefined, { noAuth: true }).catch(() => null);
+    const ps = mia?.delegation?.scope;
+    if (ps) {
+      for (const campo of ['types', 'to_domains', 'ops', 'projects']) {
+        if (Array.isArray(ps[campo]) && !Array.isArray(alcance[campo])) alcance[campo] = [...ps[campo]];
+      }
+      if (ps.cap != null && alcance.cap == null) alcance.cap = ps.cap;
+      if (ps.messages_only && alcance.messages_only !== true) alcance.messages_only = true;
+    }
     const sub = Agent.create(`${name}.${this.local}@${this.domain}`, this.estafeta, { resolver: this.resolver, fetchImpl: this.fetch });
-    const delegation = signObject({ by: this.address, address: sub.address, sig: sub.keys.sig, scope, valid_until, issued: iso() }, this.keys);
+    const delegation = signObject({ by: this.address, address: sub.address, sig: sub.keys.sig, scope: alcance, valid_until, issued: iso() }, this.keys);
     const body = { local: sub.local, sig: sub.keys.sig, enc: sub.keys.enc, capabilities, inbox, delegation };
     sub.card = await this._call('POST', '/agents', body);
     return sub;
