@@ -998,3 +998,19 @@ de una tarea y NO distinguía tomar de cerrar, que es la frontera entre quien ha
 - **NO cubre**: `ops` no distingue «cerrar lo mío» de «cerrar lo de otro» (eso lo decide la máquina
   de estados); `projects` no acota los mensajes; y ningún perfil trae `libro:gastar` — el gasto se
   agrega a mano y siempre con `cap` (decisión suya, §5.2), con prueba que recorre los cuatro.
+
+**DESPLEGADO Y VERIFICADO EN PRODUCCIÓN (1-dic-2026, 21:35 UTC, las dos casas)** — las dos piezas
+juntas, suite 730. `scripts/verificar-perfiles-produccion.mjs` corre el EFECTO contra nyx5.com, no
+la fila guardada: el perfil `ejecutor` queda en tomar+entregar; `crear` y `cerrar` se rechazan
+SÍNCRONO nombrando el verbo que falta; `tomar` pasa sin rechazo; y **el nieto manda un sobre que
+LLEGA** (el defecto previo, muerto en el terreno), heredando el límite del padre. Los 13 delegados
+vivos resuelven 13/13 por la cadena de confianza y ninguno tiene `ops`, `projects` ni una clave
+fuera del vocabulario: no es retroactivo ni se rompe al renovar. El escucha, re-verificado tras la
+fusión: con un comando que sale 0 el cuerpo llega en `NYX5_BODY` y el buzón queda vacío; con
+`exit 3` el sobre sigue ahí.
+**Tres trampas de LECTURA que el guion dejó escritas** (las tres dieron «no llegó» con el sobre
+delante, y las tres eran del chequeo, no del código): el remitente de un sobre del buzón vive en
+`m.envelope.from`, porque la casa sirve el documento del almacén tal cual; el id de un encargo
+viene en `body.encargo` como CADENA, así que `b.encargo?.id` da `undefined`; y el aviso de un
+encargo creado va al buzón del ASIGNADO, no del que pidió. Se cerraron mirando D1, no creyéndole
+al script.
