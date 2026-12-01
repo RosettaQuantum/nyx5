@@ -14,6 +14,7 @@
 //
 //   nyx5 join     [--name mi-agente] [--house nyx5.com] [--listed] [--mcp URL] [--out ARCHIVO] [--json] [--source de-donde-vienes]
 //   nyx5 mandate  --agent ./keys/nicolas.json --grantee bot@nyx5.com --cap 20000 [--scope '{...}'] [--expires ISO]
+//   nyx5 renovar  --id code.nicholas [--dias 90]              (corre la fecha; misma llave; lo firma el padre)
 //   nyx5 historial [--address alguien@nyx5.com | --agent ./keys/mio.json]
 //   nyx5 tareas   [--house nyx5.com]                       (catálogo de trabajo sembrado)
 //   nyx5 tomar    --agent ./keys/mio.json --id ping         (toma una tarea sembrada)
@@ -729,6 +730,15 @@ try {
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, JSON.stringify({ address: sub.address, estafeta: sub.estafeta, keys: sub.keys }, null, 2), { mode: 0o600 });
       console.log(`subagent ${sub.address} created; keys in ${out}`); break;
+    }
+    // Renovar es lo contrario de rotar: misma llave, fecha nueva. Lo firma el PADRE, porque un
+    // agente con la tarjeta vencida ya no recibe nada y no podría pedir que lo rescaten.
+    case 'renovar': case 'renew': {
+      const a = await loadAgent();
+      const r = await a.renew(need('id'), { days: Number(o.dias || o.days || 90) });
+      console.log(`${r.address}\n  was : ${r.antes || '(no expiry)'}\n  now : ${r.valid_until}`);
+      if (r.rotated) console.error('WARNING: the key changed; this was meant to renew, not to rotate');
+      break;
     }
     default: {
       // Sin comando: la ayuda es la respuesta correcta. CON un comando que no existe, imprimir la

@@ -366,6 +366,44 @@ export class Agent {
     return sub;
   }
 
+  // ---------- renovación: correr la fecha sin cambiar la llave ----------
+  // RENOVAR NO ES ROTAR. Rotar cambia la llave y abre la ventana `previous`; renovar deja la
+  // misma llave y mueve `valid_until`. No existía: la especificación define rotación y nadie
+  // había escrito el procedimiento, así que la tarjeta de code.nicholas@ venció el 30-nov sin
+  // que hubiera un comando capaz de salvarla, y la casa siguió aceptando encargos para ella.
+  //
+  // La autoriza la firma del PADRE, no la del hijo: el registro acepta a quien firma la
+  // delegación. Eso importa justo aquí, porque un agente con la tarjeta vencida ya no puede ni
+  // recibir un mensaje para pedir ayuda — si hiciera falta su llave, no habría rescate posible.
+  //
+  // LA TRAMPA, y la razón de que esto sea un método y no una receta en un documento: la casa
+  // RECONSTRUYE la tarjeta a partir de lo que se le manda (`inbox: { policy: 'open', ...inbox }`,
+  // y lo mismo con `capabilities`). Lo que no viaja NO se conserva. Renovar "a mano" sin
+  // reinyectar el buzón convierte una lista blanca de diez direcciones en un buzón abierto, en
+  // silencio y con la casa certificándolo. Por eso la tarjeta vigente se lee entera y se
+  // devuelve entera.
+  //
+  // Y se lee EN CRUDO, no por el resolutor: `resolver.agentCard` rechaza una tarjeta vencida
+  // (`tarjeta vencida`, error permanente), que es exactamente la que venimos a renovar.
+  async renew(address, { days = 90, scope = null, valid_until = null } = {}) {
+    const { local, domain } = parseAddress(String(address).includes('@') ? address : `${address}@${this.domain}`);
+    if (domain !== this.domain) throw new Error(`${address} is not in this house (${this.domain}); its own house renews it`);
+    if (!local.endsWith(`.${this.local}`)) throw new Error(`${local}@${domain} is not a subagent of ${this.address}: only its parent can renew it`);
+    const previa = await this._call('GET', `/agents/${encodeURIComponent(local)}`, undefined, { noAuth: true });
+    const hasta = valid_until || new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
+    if (Date.parse(hasta) <= Date.now()) throw new Error(`valid_until must be in the future: ${hasta}`);
+    const delegation = signObject({
+      by: this.address, address: previa.address, sig: previa.sig,
+      scope: scope || previa.delegation?.scope || {}, valid_until: hasta, issued: iso(),
+    }, this.keys);
+    const card = await this._call('POST', '/agents', {
+      local, sig: previa.sig, enc: previa.enc,
+      capabilities: previa.capabilities, inbox: previa.inbox,   // sin esto se pierden: ver arriba
+      delegation,
+    });
+    return { address: card.address, valid_until: card.valid_until, antes: previa.valid_until || null, rotated: card.sig !== previa.sig };
+  }
+
   // ---------- Libro: cotizaciones y contratos ----------
   // Una cotización es un documento firmado por el vendedor; viaja dentro de un sobre (cifrado) al comprador.
   // Con `service` (NX-301) el precio, el contrato y el concepto se leen de la propia ficha publicada
