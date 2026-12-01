@@ -114,7 +114,19 @@ export class Estafeta {
     };
     this.log = log;
     // registration: 'admin' (solo la casa inscribe) | 'invite' (código emitido por la casa) | 'open' (cualquiera, con prueba de posesión de clave)
-    this.policy = { inbound: 'verified', max_bytes: 1_048_576, rate_per_minute: 120, registration: 'admin', registrations_per_minute: 10, min_name_length: 4, ...policy };
+    // Vigencia (NX-812, diseño de autorizaciones §5.1). Dos números distintos y conviene no
+    // confundirlos: `max_validity_days` es el TECHO —nada en esta casa puede durar más— y
+    // `default_validity_days` es lo que recibe una tarjeta NUEVA que no pide nada.
+    //
+    // Por qué vienen puestos por defecto y no apagados: medido el 1-dic-2026, de las 145 tarjetas
+    // de nyx5.com **sólo 2 tenían vencimiento**; el resto era `null`, o sea para siempre. Un techo
+    // que hay que encender es un techo que nadie enciende, y esto es la implementación de
+    // referencia de un protocolo: su default tiene que ser lo que recomienda. El radio de daño al
+    // activarlo es cero, justamente porque hoy casi nadie declara vencimiento.
+    //
+    // Una casa que no lo quiera pone `null` en cualquiera de los dos y vuelve al comportamiento
+    // viejo, en una línea.
+    this.policy = { inbound: 'verified', max_bytes: 1_048_576, rate_per_minute: 120, registration: 'admin', registrations_per_minute: 10, min_name_length: 4, max_validity_days: 365, default_validity_days: 90, ...policy };
     this.retry = { baseMs: 1000, maxMs: 60_000, giveUpMs: 3 * 24 * 3600 * 1000, ...retry };
     this.workerIntervalMs = workerIntervalMs;
     this.index = { enabled: false, crawlMinutes: 15, maxHouses: 500, ...index };
@@ -361,7 +373,15 @@ export class Estafeta {
     const cuerpo = {
       nyx5: '1', domain: this.domain, estafeta: this.publicUrl,
       keys: rec.keys.map((k) => ({ sig: k.sig, created: k.created })),
-      policy: { inbound: this.policy.inbound, max_bytes: this.policy.max_bytes, registration: this.policy.registration, ...(this.policy.outbound ? { outbound: this.policy.outbound } : {}) },
+      // La vigencia se PUBLICA: un agente que va a entrar tiene derecho a saber cuánto le va a
+      // durar la tarjeta antes de pedirla, igual que GitHub publica la política de su organización.
+      // Callarlo lo dejaría descubriéndolo el día que deje de recibir correo.
+      policy: {
+        inbound: this.policy.inbound, max_bytes: this.policy.max_bytes, registration: this.policy.registration,
+        ...(this.policy.max_validity_days ? { max_validity_days: this.policy.max_validity_days } : {}),
+        ...(this.policy.default_validity_days ? { default_validity_days: this.policy.default_validity_days } : {}),
+        ...(this.policy.outbound ? { outbound: this.policy.outbound } : {}),
+      },
       // Los cupos de los adjuntos, SÓLO si esta casa los aloja de verdad (NX-413). Una casa sin
       // almacén de objetos no los anuncia: anunciar un límite es prometer que hay dónde guardar, y
       // esa promesa sin nada detrás es justamente el defecto que este ítem vino a cerrar.
@@ -442,8 +462,35 @@ export class Estafeta {
         delegation = { ...delegation, scope: hs };
       }
       valid_until = valid_until || delegation.valid_until || null;
+      // NINGÚN PERMISO DURA MÁS QUE EL DE QUIEN LO OTORGÓ (§5.1). No existía: el `valid_until` del
+      // hijo NUNCA se comparaba con el del padre, así que un padre que vence en tres días podía
+      // delegar un hijo por noventa, y el permiso sobrevivía a la autoridad que lo dio. Es el mismo
+      // invariante que ya cubría el `cap` y los `types`, al que le faltaba el reloj.
+      // Se RECHAZA en vez de recortar: la delegación está firmada y recortarla por dentro dejaría
+      // un documento que ya no dice lo que su firma cubre. Reemitirla con la fecha correcta es una
+      // línea para el padre, y nada está en vuelo: rechazar aquí no retiene trabajo bueno.
+      if (valid_until && parent.valid_until && Date.parse(valid_until) > Date.parse(parent.valid_until)) {
+        throw Object.assign(new Error(`a subagent cannot outlive its parent: ${delegation.by} expires on ${parent.valid_until}`), { status: 403 });
+      }
     }
     const prev = await this.store.getAgent(local);
+    // El techo y el default NO aplican a las direcciones del sistema ni a los grupos: son la casa
+    // misma, no agentes con llave propia. Vencer a `postmaster@` sería apagar la casa con su propia
+    // política, y un grupo lo firma la casa y no tiene a quién pedirle una renovación.
+    const exentaDeVigencia = this.isSystem(local) || !!group || system;
+    if (!exentaDeVigencia) {
+      const tope = this.policy.max_validity_days;
+      if (tope && valid_until && Date.parse(valid_until) > now() + tope * 86_400_000) {
+        throw Object.assign(new Error(`this house allows at most ${tope} days of validity; ask for a nearer valid_until`), { status: 400 });
+      }
+      // «Nada sin vencimiento para agentes NUEVOS». Sólo para los nuevos, a propósito: ponerle
+      // fecha a los 143 que hoy la tienen en `null` los vencería a todos a la vez, y como la casa
+      // no puede renovar sola una tarjeta delegada, habría que renovarlas a mano una por una. Eso
+      // es una decisión del dueño, no un efecto secundario de este cambio.
+      if (!valid_until && !prev && this.policy.default_validity_days) {
+        valid_until = iso(now() + this.policy.default_validity_days * 86_400_000);
+      }
+    }
     // `<algo>.<agente existente>` es la forma de un subagente: sin la delegación de ese agente no se
     // registra (revisión del 13-sep: `evil.alicia` parecía delegado de alicia sin serlo).
     if (!prev && !delegation && !group && local.includes('.')) {

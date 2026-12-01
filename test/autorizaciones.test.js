@@ -201,6 +201,110 @@ test('una tarjeta por vencer avisa al dueño una sola vez, con el comando para r
   } finally { await e.stop(); }
 });
 
+// ---------- el techo de la casa (§5.1) ----------
+// Medido el 1-dic-2026: de las 145 tarjetas de nyx5.com **sólo 2 tenían vencimiento**. El resto
+// era `null`, o sea para siempre, y nadie lo había decidido: era el default del protocolo. Estas
+// pruebas fijan las tres reglas y, sobre todo, la que evita el desastre: el vencimiento por
+// defecto NO es retroactivo.
+test('el techo de la casa se respeta, se publica, y el sistema queda fuera', async () => {
+  const P = 4964, hosts = hostsDe(P);
+  const e = await casa(P);
+  try {
+    const padre = await join({ house: DOM, hosts, name: 'tope1' });
+    const { Agent } = await import('../src/correo/agente.js');
+    const a = await Agent.load(escribirLlave(padre), { hosts });
+    const DIA = 86_400_000;
+
+    // 1 · NUEVO = CON FECHA. Hasta hoy una dirección nueva nacía sin vencimiento.
+    const card = await leerTarjeta(e, 'tope1');
+    assert.ok(card.valid_until, 'una tarjeta nueva no puede nacer sin vencimiento');
+    const dias = (Date.parse(card.valid_until) - Date.now()) / DIA;
+    assert.ok(dias > 89 && dias <= 90, `tiene que recibir el default de la casa, recibió ${dias.toFixed(1)} días`);
+
+    // 2 · EL SISTEMA QUEDA FUERA. Vencer a postmaster@ sería apagar la casa con su propia política,
+    // y un grupo lo firma la casa: no tiene a quién pedirle una renovación.
+    for (const sis of ['postmaster', 'libro', 'encargos']) {
+      assert.equal((await leerTarjeta(e, sis)).valid_until, null, `${sis}@ no puede vencer`);
+    }
+
+    // 3 · POR ENCIMA DEL TECHO SE RECHAZA, y el error dice cuál es el techo: quien lo recibe es un
+    // agente y tiene que poder corregir sin preguntarle a nadie.
+    // Se prueba sobre un registro RAÍZ y no sobre una delegación, porque en una delegación muerde
+    // antes la otra regla —un hijo no dura más que su padre, y el padre ya trae los 90 días del
+    // default. Medirlo con un delegado habría dado verde por el motivo equivocado.
+    await assert.rejects(
+      () => e.registerAgent({ local: 'larga', sig: 'z'.repeat(43), capabilities: {}, inbox: { policy: 'open' }, valid_until: new Date(Date.now() + 500 * DIA).toISOString() }),
+      (err) => /at most 365 days/.test(String(err.message)),
+    );
+    // Y justo por debajo del techo, pasa: el guardia no puede bloquear el caso sano.
+    const ok = await e.registerAgent({ local: 'justa', sig: 'w'.repeat(43), capabilities: {}, inbox: { policy: 'open' }, valid_until: new Date(Date.now() + 364 * DIA).toISOString() });
+    assert.ok(ok.valid_until, '364 días están dentro del techo de 365');
+
+    // 4 · Y SE PUBLICA: quien va a entrar sabe cuánto le va a durar antes de pedirla.
+    const dom = (await e.handleRequest({ method: 'GET', path: '/.well-known/nyx5.json', query: new URLSearchParams(), headers: {}, body: null })).body;
+    assert.equal(dom.policy.max_validity_days, 365);
+    assert.equal(dom.policy.default_validity_days, 90);
+  } finally { await e.stop(); }
+});
+
+// LA PRUEBA QUE EVITA EL DESASTRE. Poner fecha a las tarjetas que hoy la tienen en `null` vencería
+// a 143 direcciones a la vez, y como la casa NO puede renovar sola una delegada, habría que
+// renovarlas a mano una por una. Eso es una decisión del dueño, no un efecto secundario. Si alguien
+// "mejora" esto aplicando el default también a las existentes, esta prueba es la que grita.
+test('el vencimiento por defecto NO es retroactivo: una tarjeta vieja sin fecha sigue sin fecha', async () => {
+  const P = 4965, hosts = hostsDe(P);
+  const e = await casa(P);
+  try {
+    // Una tarjeta que ya existe SIN vencimiento, como las 143 de producción.
+    await e.registerAgent({ local: 'vieja', sig: 'x'.repeat(43), capabilities: {}, inbox: { policy: 'open' }, system: true });
+    assert.equal((await leerTarjeta(e, 'vieja')).valid_until, null, 'control: nació sin fecha');
+
+    // Se re-registra (rotación de llave, cambio de buzón, lo que sea): sigue sin fecha.
+    await e.registerAgent({ local: 'vieja', sig: 'y'.repeat(43), capabilities: {}, inbox: { policy: 'open' } });
+    assert.equal((await leerTarjeta(e, 'vieja')).valid_until, null,
+      'una re-certificación no puede ponerle fecha de vencimiento a una tarjeta que no la tenía');
+  } finally { await e.stop(); }
+});
+
+// Esta regla NO existía: el `valid_until` del hijo nunca se comparaba con el del padre, así que un
+// padre que vence en tres días podía delegar un hijo por noventa y el permiso sobrevivía a la
+// autoridad que lo dio. Es el mismo invariante que ya cubría el `cap` y los `types`, al que le
+// faltaba el reloj.
+test('un hijo no puede durar más que su padre, y el cliente recorta en vez de pedir lo imposible', async () => {
+  const P = 4966, hosts = hostsDe(P);
+  const e = await casa(P);
+  try {
+    const padre = await join({ house: DOM, hosts, name: 'corta' });
+    const { Agent } = await import('../src/correo/agente.js');
+    const a = await Agent.load(escribirLlave(padre), { hosts });
+    const DIA = 86_400_000;
+    // El padre vence en 10 días: se le acorta la suya a mano, como haría su propio dueño.
+    const suya = await leerTarjeta(e, 'corta');
+    await e.store.putAgent('corta', { ...(await e.store.getAgent('corta')), valid_until: new Date(Date.now() + 10 * DIA).toISOString() });
+
+    // GRITA: pedir 90 para el hijo se rechaza nombrando la fecha del padre.
+    await assert.rejects(
+      () => a.delegate('hija', { scope: { types: ['message'] }, valid_until: new Date(Date.now() + 90 * DIA).toISOString() }),
+      (err) => {
+        assert.match(String(err.message), /cannot outlive its parent/);
+        assert.match(String(err.message), /corta@/, 'y tiene que decir quién es el padre');
+        return true;
+      },
+    );
+
+    // CALLA: dentro del plazo del padre, la delegación nace sin ruido.
+    const hija = await a.delegate('hija', { scope: { types: ['message'] }, valid_until: new Date(Date.now() + 5 * DIA).toISOString() });
+    assert.ok(hija.address);
+
+    // Y el cliente no pide lo imposible: `renew` recorta al techo del padre y lo DICE. Un recorte
+    // callado es una renovación que duró menos de lo que creyó quien la pidió.
+    const r = await a.renew(hija.address, { days: 90 });
+    assert.ok(r.recortado, 'el recorte tiene que venir declarado en el resultado');
+    assert.equal(r.valid_until, r.recortado);
+    assert.ok(Date.parse(r.valid_until) <= Date.parse((await leerTarjeta(e, 'corta')).valid_until));
+  } finally { await e.stop(); }
+});
+
 // --- utilidades ---
 function escribirLlave(r) {
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nyx5-k-')), 'k.json');
