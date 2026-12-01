@@ -667,6 +667,23 @@ export class Estafeta {
     return card;
   }
 
+  // ¿Por qué esta dirección de MI casa no puede recibir? Devuelve el motivo en una frase o null.
+  // Se dice la fecha: «vencida» sin cuándo obliga al remitente a ir a buscarla, y quien recibe el
+  // error suele ser un agente, que no tiene a quién preguntarle.
+  async _porQueNoRecibe(address) {
+    if (!address) return null;
+    let local, domain;
+    try { ({ local, domain } = parseAddress(address)); } catch { return null; } // la forma ya la valida crearEncargo
+    if (domain !== this.domain) return null;                                     // otra casa: lo ataja el rebote
+    const card = await this.store.getAgent(local);
+    if (!card) return `there is no agent ${address} in this house`;
+    if (card.revoked) return `${address} was revoked on ${card.revoked.at || 'an earlier date'} and cannot receive anything`;
+    if (card.valid_until && Date.parse(card.valid_until) <= now()) {
+      return `the card of ${address} expired on ${card.valid_until} and it cannot receive anything until its parent renews it`;
+    }
+    return null;
+  }
+
   // ---------- conector remoto: la bóveda y el agente en proceso ----------
   async llavesDeBoveda(local) {
     if (!this.boveda || !this.store.kvGet) return null;
@@ -1811,6 +1828,17 @@ export class Estafeta {
         // pasaba: dos campos leidos, documentados y a los que no se podia llegar desde afuera. Se
         // agregan AQUI, a la lista campo por campo, y no copiando el cuerpo: esa lista es lo que
         // hace que un `price: 500` colado en el sobre se caiga solo en vez de nacer sin precio.
+        // Una dirección vencida no puede recibir NADA: `resolver.js` trata «tarjeta vencida» como
+        // error PERMANENTE, o sea rebote inmediato sin reintento. Hasta hoy la casa creaba el
+        // encargo igual, y el tablero lo mostraba «atascado: nadie lo ha tomado», que le echa la
+        // culpa al asignado de no responder cuando lo que pasa es que no existe para la casa.
+        // Medido el 1-dic-2026: tres encargos de claude.nico@ a code.nicholas@ llevaban hasta OCHO
+        // DÍAS así, y el aviso de creación se había ido al vacío sin que nada lo dijera.
+        // Sólo se comprueba en ESTA casa, a propósito: preguntarle a otra exige una llamada de red
+        // dentro del camino de entrega, y una casa que no contesta no puede ser motivo para
+        // impedir que se encargue trabajo. Lo de afuera lo sigue atajando el rebote.
+        const porQueNoRecibe = await this._porQueNoRecibe(b.assignee);
+        if (porQueNoRecibe) return { ok: false, code: 409, reason: porQueNoRecibe };
         const e = crearEncargo({ id: env.id, from: env.from, assignee: b.assignee || null, concept: b.concept, detail: b.detail || null, verify: b.verify || null, parent: padre, due: b.due || null, project: b.project || null });
         // false = ese id ya existía. La respuesta correcta a una REENTREGA es el encargo guardado,
         // no un segundo encargo con el mismo nombre. Pero el id del sobre lo elige QUIEN ENVÍA, así
