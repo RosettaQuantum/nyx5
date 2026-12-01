@@ -35,6 +35,11 @@
 //   nyx5 card     --address asistente@beta.local
 //   nyx5 send     --agent ./keys/nicolas.json --to asistente@beta.local --body "hola" [--json] [--type task] [--plain]
 //   nyx5 inbox    --agent ./keys/nicolas.json [--ack]
+//   nyx5 escuchar [--agent ./keys/nicolas.json] [--exec "comando"] [--once] [--tope 50] [--dir /ruta] [--project nyx5]
+//     El repartidor: drena lo pendiente y despues sostiene la espera larga. Sin --exec sólo
+//     imprime y NO confirma nada. Con --exec corre el comando por cada sobre (el sobre entra por
+//     la entrada estandar y por NYX5_*, nunca por la linea de comandos) y confirma SOLO si salio
+//     con cero: un comando que falla deja el sobre en el buzon.
 //   nyx5 attach   --agent ./keys/nicolas.json --file ./informe.pdf --to asistente@beta.local [--name informe.pdf] [--media application/pdf] [--send --body "ahí va"]
 //     Sube el archivo CIFRADO al almacén de su casa (10 MB máximo). Sin --send imprime el
 //     descriptor, LLAVE INCLUIDA: redirígelo a un archivo, no lo pegues en un chat.
@@ -70,6 +75,8 @@ import { recoger, responder } from '../src/puentes/ejecutor.js';
 import { join, mandate, bloqueMcp } from '../src/correo/unirse.js';
 import { elegirLlave, archivoDe, escribirPuntero, listarLlaves, directorioDeLlaves, direccionDe } from '../src/correo/identidad.js';
 import os from 'node:os';
+import { spawn } from 'node:child_process';
+import { escuchar, nuevoEstado, razonParaNoEscuchar, CUPO_DIA, INTENTOS_MAX, TIMEOUT_MS } from '../src/correo/escucha.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
 
@@ -103,6 +110,9 @@ const OPCIONES = {
   // y de qué proyecto. Esperar NO cuesta tokens: es una conexión retenida, no un modelo.
   seconds: { type: 'string' }, follow: { type: 'boolean' }, since: { type: 'string' }, project: { type: 'string' }, due: { type: 'string' },
   hours: { type: 'string' },
+  // El repartidor (`escuchar`): el comando que corre por cada sobre, una sola pasada, el tope de
+  // lanzamientos del dia y desde donde corre. `--tope` existe porque el comando puede COSTAR.
+  exec: { type: 'string' }, once: { type: 'boolean' }, tope: { type: 'string' }, dir: { type: 'string' }, intentos: { type: 'string' },
 };
 
 let o;
@@ -618,6 +628,49 @@ try {
         // UNA línea por sobre, para que un supervisor la tome como evento.
         console.log(JSON.stringify({ ...cuerpo, received: m.received }));
       } while (seguir);
+      break;
+    }
+    // ----- escuchar: LA ULTIMA MILLA (1-dic-2026) -----
+    // Medido ese dia: 800 sobres sin leer en 116 buzones de nyx5.com y cero agentes con webhook.
+    // Los sobres llegaban; nadie los recogia hasta que una persona le pedia a mano a una sesion
+    // que fuera a mirar su buzon. Esto es el repartidor: drena lo pendiente, sostiene la espera
+    // larga y corre UN comando por sobre. Ver `src/correo/escucha.js` para el por que de cada
+    // regla (el acuse despues del trabajo, el cupo del dia, los sobres apartados).
+    case 'escuchar': case 'listen': {
+      const a = await loadAgent();
+      // La tarjeta PRIMERO: una direccion adoptada como asistente ya contesta y ackea desde la
+      // casa, y un comando local sobre el mismo sobre pone a dos mentes a responder lo mismo.
+      const razon = razonParaNoEscuchar(await a.whoami().catch(() => null), { exec: o.exec || null });
+      if (razon) { console.error(`error: ${razon}`); process.exit(2); }
+
+      const archivo = path.join(directorioDeLlaves(), `escucha-${a.local}.json`);
+      let estado = nuevoEstado();
+      try { estado = { ...nuevoEstado(), ...JSON.parse(fs.readFileSync(archivo, 'utf8')) }; } catch { /* la primera vez no hay */ }
+      const guardar = async (e) => { try { fs.mkdirSync(path.dirname(archivo), { recursive: true }); fs.writeFileSync(archivo, JSON.stringify(e, null, 2), { mode: 0o600 }); } catch (err) { console.error(`could not save the listener state: ${err.message}`); } };
+
+      // El sobre va por la ENTRADA y por el entorno, JAMAS por la linea de comandos: el cuerpo lo
+      // escribe otro agente, y en argv un cuerpo con `; rm -rf ~` se ejecutaria.
+      const correr = o.exec
+        ? ({ entorno, entrada }) => new Promise((resolve) => {
+            const hijo = spawn(o.exec, { shell: true, cwd: o.dir || process.cwd(), stdio: ['pipe', 'inherit', 'inherit'], env: { ...process.env, ...entorno } });
+            const reloj = setTimeout(() => hijo.kill('SIGKILL'), TIMEOUT_MS);
+            hijo.on('error', (e) => { clearTimeout(reloj); resolve({ code: -1, error: e.message }); });
+            hijo.on('close', (code) => { clearTimeout(reloj); resolve({ code: code === null ? -1 : code }); });
+            hijo.stdin.on('error', () => {});   // un comando que no lee la entrada no es un fallo
+            hijo.stdin.end(entrada);
+          })
+        : null;
+
+      if (!o.exec) console.error('note: no --exec, so this only prints and acknowledges nothing');
+      console.error(`listening as ${a.address}${o.project ? ` (project ${o.project})` : ''}`);
+      const hechos = await escuchar({
+        agente: a, correr, estado, guardar, log: (m) => console.error(m),
+        seguir: !o.once, segundos: Number(o.seconds || 60), proyecto: o.project || null,
+        limite: Number(o.limit || 50), cupo: Number(o.tope || CUPO_DIA), intentos: Number(o.intentos || INTENTOS_MAX),
+      });
+      await guardar(estado);
+      // Una linea por sobre, para que un supervisor la tome como evento.
+      for (const h of hechos) console.log(JSON.stringify(o.exec ? { envelope: h.id, result: h.estado, ...(h.code != null ? { code: h.code } : {}) } : { ...(h.sobre || { envelope: h.id, result: h.estado }) }));
       break;
     }
     case 'inbox': {
