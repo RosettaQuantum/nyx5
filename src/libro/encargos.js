@@ -62,6 +62,13 @@ export const RAZON_MAX = 500;
 export const DETALLE_MAX = 4000;
 // `verify` llega de afuera y se guarda: sin tope, un remitente decide cuánto ocupa una fila.
 export const VERIFY_MAX = 10;
+// Rondas de revisión antes de escalar. Lo pidió Nicholas el 23-nov-2026 con la fase 1: el ciclo
+// entregar <-> devolver era INFINITO por construcción, y dos agentes pueden sostenerlo solos para
+// siempre sin que nadie se entere. Al llegar al tope la devolución NO vuelve a `working`: el
+// encargo se queda en `input-required` y marca `escalado`, que es lo que lo pone a la vista de una
+// persona. No se rechaza el paso: rechazarlo dejaría al que revisa sin forma de decir que algo
+// sigue mal, y la observación es justamente lo que hay que leer.
+export const RONDAS_MAX = 5;
 
 // Los campos que convertirían un encargo en un contrato por la puerta de atrás. La lista es
 // CORTA a propósito: precisión sobre cobertura, porque un falso positivo retiene trabajo bueno.
@@ -205,12 +212,45 @@ export function aplicarPaso(encargo, paso, opciones = {}, ahora = Date.now()) {
     if (!encargo.assignee && paso !== 'tomar') throw new LibroError(409, 'this encargo has no owner yet: somebody has to take it first');
   }
 
-  const e = { ...encargo, rev: Number(encargo.rev || 0) + 1, updated: iso(ahora), state: p.a, log: [...(encargo.log || []), { at: iso(ahora), by: String(por), paso, state: p.a, ...(note ? { note: texto(note, DETALLE_MAX, 'note') } : {}) }] };
+  // LO QUE CADA LADO TIENE QUE DECIR (fase 1, R4). Hasta hoy `entregar` pasaba sin enlace y sin
+  // nota, y `devolver` sin observaciones: el otro lado recibía el aviso de que la pelota cambió de
+  // mano y nada que mirar ni que corregir. Se exige ACÁ, en la máquina de estados, y no en una
+  // superficie: la CLI, el puente MCP y el conector alojado son tres puertas al mismo paso, y un
+  // guardia en una deja las otras dos abiertas.
+  // Precisión sobre cobertura: a `entregar` le basta UNA de las dos formas de resultado —un enlace
+  // o el hash de la evidencia—, porque hay trabajo cuyo resultado es un archivo que ya viajó.
+  if (paso === 'entregar') {
+    if (!url && !evidence_sha256) throw new LibroError(400, 'delivering needs the result: url (where it is) or evidence_sha256 (its hash)');
+    if (!note || !String(note).trim()) throw new LibroError(400, 'delivering needs a note saying what was done');
+  }
+  if (paso === 'devolver' && (!note || !String(note).trim())) throw new LibroError(400, 'sending it back needs a note with what has to change');
+
+  // Las rondas se CUENTAN, no se derivan al leer: el tablero las muestra y un contador que cada
+  // lector recalcula a partir del log es un número que dos superficies pueden decir distinto.
+  const rondas = Number(encargo.rondas || 0) + (paso === 'devolver' ? 1 : 0);
+  const tope = paso === 'devolver' && rondas > RONDAS_MAX;
+  const estado = tope ? encargo.state : p.a;
+
+  const e = { ...encargo, rev: Number(encargo.rev || 0) + 1, rondas, updated: iso(ahora), state: estado, log: [...(encargo.log || []), { at: iso(ahora), by: String(por), paso, state: estado, ...(tope ? { tope: RONDAS_MAX } : {}), ...(note ? { note: texto(note, DETALLE_MAX, 'note') } : {}) }] };
   if (paso === 'tomar') e.assignee = String(por);
-  if (paso === 'entregar') e.delivered = { at: iso(ahora), by: String(por), note: note ? texto(note, DETALLE_MAX, 'note') : null, evidence_sha256: evidence_sha256 || null, url: url || null };
-  // Devolver borra la entrega: si quedara, el tablero contaría como entregado algo que volvió
-  // a estar en curso, que es exactamente la clase de número maquillado que no se reporta.
-  if (paso === 'devolver') e.delivered = null;
+  if (paso === 'entregar') {
+    const entrega = { at: iso(ahora), by: String(por), note: texto(note, DETALLE_MAX, 'note'), evidence_sha256: evidence_sha256 || null, url: url || null };
+    e.delivered = entrega;
+    // El HISTÓRICO, que es el arreglo del defecto de al lado: `devolver` borraba `delivered` y con
+    // eso se perdía el enlace de la primera entrega PARA SIEMPRE (el log guardaba la nota, nunca la
+    // url). Quien revisa la segunda entrega no podía comparar con la primera.
+    e.deliveries = [...(encargo.deliveries || []), entrega];
+  }
+  // Devolver deja `delivered` en null —si quedara, el tablero contaría como entregado algo que
+  // volvió a estar en curso, que es la clase de número maquillado que no se reporta— pero la
+  // entrega sigue en `deliveries`, y la observación de la devolución queda en `returned`.
+  if (paso === 'devolver') {
+    e.delivered = null;
+    e.returned = { at: iso(ahora), by: String(por), note: texto(note, DETALLE_MAX, 'note'), ronda: rondas, ...(tope ? { escalado: true } : {}) };
+    // Al pasar el tope el encargo NO vuelve al trabajo: se queda donde está, esperando a una
+    // persona. Se marca en el encargo para que el tablero pueda decirlo sin leer el log.
+    if (tope) e.escalado = { at: iso(ahora), rondas, tope: RONDAS_MAX, por: String(por) };
+  }
   if (paso === 'cerrar' || paso === 'cancelar') e.closed = { at: iso(ahora), by: String(por), verdict: verdict || (paso === 'cerrar' ? 'done' : 'cancelled'), note: note || null };
   return sinPlata(e);
 }
@@ -348,6 +388,19 @@ export function tablero(encargos = [], ahora = Date.now(), topes = TOPES_H, { es
     atascado: atascado(e, ahora, topes),
     senal: senalDeEncargo(e),
     progreso: hijosDe.has(e.id) ? progreso(hijosDe.get(e.id)) : null,
+    // LO QUE EL QUE REVISA NECESITA VER, y era el bloqueador de la fase 1: el tablero decía
+    // `input-required` y el aviso decía `step: entregar`, y NI EL ENLACE NI LA NOTA viajaban en
+    // ninguno de los dos. El revisor sabía que le tocaba y no qué mirar, así que la revisión
+    // seguía pasando por que alguien reenviara las cosas a mano — justo lo que esto viene a quitar.
+    // Va la entrega VIGENTE (null después de una devolución, para no contar como entregado lo que
+    // volvió al trabajo) y, aparte, cuántas entregas hubo: el histórico completo no entra en una
+    // fila de tablero, y quien lo necesite pide el encargo.
+    entrega: e.delivered ? { at: e.delivered.at, by: e.delivered.by, url: e.delivered.url || null, evidence_sha256: e.delivered.evidence_sha256 || null, note: e.delivered.note || null } : null,
+    entregas: (e.deliveries || []).length,
+    // La devolución con sus observaciones: es el «qué hay que corregir» del lado que trabaja.
+    devuelto: e.returned ? { at: e.returned.at, by: e.returned.by, note: e.returned.note || null, ronda: e.returned.ronda || null } : null,
+    rondas: Number(e.rondas || 0),
+    escalado: e.escalado ? { at: e.escalado.at, rondas: e.escalado.rondas, tope: e.escalado.tope } : null,
   }));
   // Lo atascado primero y lo más viejo arriba: el tablero se lee de arriba hacia abajo y lo que
   // pide una decisión no puede estar al final.

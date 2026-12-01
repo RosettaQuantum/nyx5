@@ -98,7 +98,7 @@ test('la autoridad sale de la firma: un tercero no mueve el encargo de otro', as
   await entregar(obrero.encargoPaso('e.test', 'tomar', id));
   assert.equal((await casa.store.encargoGet(id)).state, 'working');
   // El que hace no se cierra su propio encargo: eso lo decide quien lo pidió.
-  await entregar(obrero.encargoPaso('e.test', 'entregar', id, { note: 'listo' }));
+  await entregar(obrero.encargoPaso('e.test', 'entregar', id, { note: 'listo', url: 'https://example.test/pr/1' }));
   await entregar(obrero.encargoPaso('e.test', 'cerrar', id));
   assert.equal((await casa.store.encargoGet(id)).state, 'input-required', 'el obrero no puede cerrar');
   await entregar(jefe.encargoPaso('e.test', 'cerrar', id));
@@ -201,7 +201,7 @@ test('ni un encargo ni su ciclo completo mueven el Libro de la casa', async () =
   const antes = await casa.store.libroState();
   const r = await entregar(jefe.encargar('e.test', { concept: 'nada de esto cuesta', assignee: 'obrero@e.test' }));
   for (const [paso, quien] of [['tomar', obrero], ['entregar', obrero], ['cerrar', jefe]]) {
-    await entregar(quien.encargoPaso('e.test', paso, r.envelope.id));
+    await entregar(quien.encargoPaso('e.test', paso, r.envelope.id, paso === 'entregar' ? { note: 'listo', url: 'https://example.test/pr/1' } : {}));
   }
   assert.equal((await casa.store.encargoGet(r.envelope.id)).state, 'completed');
   // El terreno: se le pregunta al Libro, no al encargo.

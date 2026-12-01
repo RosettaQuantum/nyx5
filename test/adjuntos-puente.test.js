@@ -98,7 +98,7 @@ test('un delegado con lista de tipos SI puede tomar y mover un encargo', async (
   // Esto es exactamente lo que fallaba: `agente delegado: solo puede enviar type message|result|receipt`.
   await entregar(limitado.encargoPaso(CASA, 'tomar', id));
   assert.equal((await jefe.tablero(CASA)).filas.find((f) => f.id === id)?.state, 'working', 'el delegado no pudo TOMAR el encargo');
-  await entregar(limitado.encargoPaso(CASA, 'entregar', id, { note: 'listo' }));
+  await entregar(limitado.encargoPaso(CASA, 'entregar', id, { note: 'listo', url: 'https://example.test/pr/1' }));
   assert.equal((await jefe.tablero(CASA)).filas.find((f) => f.id === id)?.state, 'input-required', 'el delegado no pudo ENTREGAR');
   // Y la senal, que es como dice que algo lo tiene detenido sin mover el estado.
   // La senal: dice QUE lo tiene detenido sin que el delegado tenga que mover el estado por su

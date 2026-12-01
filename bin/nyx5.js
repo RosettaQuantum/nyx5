@@ -21,7 +21,11 @@
 //   --- encargos: el trabajo interno de la casa, sin dinero ---
 //   nyx5 tablero  [--agent ./keys/mio.json] [--state open,taken] [--json]   (qué pedí, qué me pidieron, qué está atascado)
 //   nyx5 encargar --concept "revisar el candado" [--to quien@casa] [--parent <id>] [--detail "..."]
-//   nyx5 encargo  --op tomar|entregar|cerrar|devolver|rendirse|rechazar|cancelar --id <id> [--note "..."]
+//   nyx5 encargo  --op tomar|cerrar|rendirse|rechazar|cancelar --id <id> [--note "..."]
+//   nyx5 encargo  --op entregar --id <id> --note "what you did" --url <where it is>   (or --evidence <sha256>)
+//   nyx5 encargo  --op devolver --id <id> --note "what has to change"
+//   `entregar` needs the result and a note, and `devolver` needs the note: an example without
+//   them is a published promise that fails at the house.
 //   nyx5 senal    --id <id|contrato> --kind input-required|auth-required|resumed|progress [--note "por que"]
 //   nyx5 trabajo  [--state working,input-required] [--json]   (TODO: contratos Y encargos juntos)
 //   nyx5 consola  [--json]                      (abre el tablero en el navegador, 12 h; la llave no sale de aqui)

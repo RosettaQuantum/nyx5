@@ -1858,6 +1858,16 @@ export class Estafeta {
             encargo: e.id, step: paso, state: e.state, by: String(por),
             concept: e.concept, from: e.from, assignee: e.assignee,
             due: e.due || null, project: e.project || null,
+            // Lo que el aviso NO llevaba y por eso no servía para actuar: al entregar, el enlace
+            // y la nota; al devolver, las observaciones. Sin esto el que recibe el timbre sabe
+            // que le toca y tiene que ir a buscar el qué, que es el reenvío a mano que sobra.
+            // Se lee del encargo YA APLICADO (`e` es el nuevo), no de las opciones del paso: así
+            // dice lo que quedó guardado y no lo que alguien mandó.
+            nota: (paso === 'devolver' ? e.returned?.note : e.delivered?.note) || null,
+            url: paso === 'devolver' ? null : (e.delivered?.url || null),
+            evidence_sha256: paso === 'devolver' ? null : (e.delivered?.evidence_sha256 || null),
+            rondas: Number(e.rondas || 0),
+            escalado: e.escalado ? { rondas: e.escalado.rondas, tope: e.escalado.tope } : null,
           },
         },
       });

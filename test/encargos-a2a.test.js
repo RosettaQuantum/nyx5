@@ -16,7 +16,10 @@ import {
 const PIDE = 'nicholas@nyx5.com';
 const HACE = 'sigo-cto@nyx5.com';
 const base = (extra = {}) => crearEncargo({ id: 'e1', from: PIDE, concept: 'probar el vocabulario', ...extra });
-const hasta = (e, pasos) => pasos.reduce((x, [paso, por]) => aplicarPaso(x, paso, { por }), e);
+// `entregar` exige resultado y nota, y `devolver` exige observaciones (fase 1, R4): el helper
+// los pone para que cada prueba siga hablando de lo suyo y no de los campos obligatorios.
+const CAMPOS = { entregar: { note: 'listo', url: 'https://example.test/pr/1' }, devolver: { note: 'falta un caso' } };
+const hasta = (e, pasos) => pasos.reduce((x, [paso, por]) => aplicarPaso(x, paso, { por, ...(CAMPOS[paso] || {}) }), e);
 
 test('los ocho estados son los de A2A, escritos uno por uno', () => {
   // Literal a propósito: si alguien "mejora" el vocabulario, esta prueba lo dice. El valor de
@@ -58,11 +61,11 @@ test('failed lo dicta quien hace; rejected, quien pide', () => {
   assert.equal(aplicarPaso(trabajando, 'rendirse', { por: HACE }).state, 'failed');
   assert.throws(() => aplicarPaso(trabajando, 'rendirse', { por: PIDE }), (e) => e.code === 403, 'el que pide no se rinde por el que hace');
 
-  const entregado = aplicarPaso(trabajando, 'entregar', { por: HACE });
+  const entregado = aplicarPaso(trabajando, 'entregar', { por: HACE, note: 'listo', url: 'https://example.test/pr/1' });
   assert.equal(aplicarPaso(entregado, 'rechazar', { por: PIDE }).state, 'rejected');
   assert.throws(() => aplicarPaso(entregado, 'rechazar', { por: HACE }), (e) => e.code === 403, 'el que hace no rechaza su propia entrega');
   // Y `devolver` sigue siendo distinto: vuelve al trabajo en vez de terminar.
-  assert.equal(aplicarPaso(entregado, 'devolver', { por: PIDE }).state, 'working');
+  assert.equal(aplicarPaso(entregado, 'devolver', { por: PIDE, note: 'falta un caso' }).state, 'working');
 });
 
 test('project, reason y due: validados, y project se hereda del padre', () => {
