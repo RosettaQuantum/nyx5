@@ -29,6 +29,9 @@ import { contratoPublico, ACP } from '../libro/contratos.js';
 import { estadoDeCuenta, csvDe, nombreCsv } from '../libro/estado.js';
 import { selloPublico } from '../libro/notaria.js';
 import { Tareas } from '../libro/tareas.js';
+// Un aviso de vencimiento es un documento con su propio media: quien lo recibe suele ser un
+// agente, y distinguirlo por el tipo es más barato que leerle el texto.
+export const MEDIA_VENCIMIENTO = 'application/nyx5.vencimiento+json';
 import { MEDIA_ENCARGO, MEDIA_AVISO_ENCARGO, PASOS, aplicarPaso, crearEncargo, senalarEncargo, sinPlata, tablero, visiblePara, visibleParaAlguna } from '../libro/encargos.js';
 import { vista } from '../libro/vista.js';
 import { datosInforme, datosEmbudo, informeHtml } from '../libro/informe.js';
@@ -1464,6 +1467,34 @@ export class Estafeta {
     if (claims.host !== this.authHost) throw Object.assign(new Error(`token issued for another house (host ${claims.host || 'missing'}, expected ${this.authHost})`), { status: 401 });
     if (!verifyBytes(canonical(claims), m[2], rec.sig)) throw Object.assign(new Error('invalid token signature'), { status: 401 });
     if (!await this.store.useNonce(`${claims.address}:${claims.nonce}`, now())) throw Object.assign(new Error('nonce reutilizado'), { status: 401 });
+    // ÚLTIMO USO. Es el insumo de todo lo demás del diseño de autorizaciones —«renovar sola si
+    // estuvo activo», la vista de autorizaciones, decidir si una tarjeta todavía le sirve a
+    // alguien— y hasta hoy no se guardaba en ninguna parte.
+    //
+    // VA AL KV Y NO AL REGISTRO DEL AGENTE, y esto se aprendió rompiendo 37 pruebas de golpe.
+    // El primer intento hacía `putAgent(local, { ...rec, last_seen })` aquí mismo: un
+    // lee-modifica-escribe del registro COMPARTIDO en el camino de autenticación, que corre antes
+    // de cada petición y en paralelo con el reloj. Quien escriba ese registro desde otro lado
+    // —los asistentes, la bóveda, una re-certificación— se lo encuentra pisado por una copia leída
+    // un instante antes. Es el defecto de «el último en escribir borra la transición del primero»
+    // que esta casa ya se comió dos veces, y lo estaba volviendo a meter en la puerta de entrada.
+    //
+    // En el kv no pisa nada, no hay que reinyectarlo en cada re-certificación, y no hay que
+    // acordarse de quitarlo de la tarjeta pública. NO es la `presencia`, que también vive en el
+    // kv: aquélla es OPT-IN y pública, así que no dice nada de los agentes que no la activaron,
+    // que son casi todos. Ésta es incondicional y privada, y existe sólo para decidir permisos.
+    //
+    // Se escribe como mucho una vez por hora: sin ese tope sería una escritura por petición, y el
+    // dato que se quiere —«activo en los últimos 30 días»— no distingue un minuto de otro. Si
+    // falla, se sigue: un sello de actividad no puede tumbar una petición ya autenticada.
+    if (domain === this.domain && this.store.kvPut) {
+      try {
+        const visto = await this.store.kvGet?.('ultimo-uso', local, now());
+        if (!visto || now() - Date.parse(visto.at || 0) > 3600_000) {
+          await this.store.kvPut('ultimo-uso', local, { at: iso() }, now() + 400 * 86_400_000);
+        }
+      } catch (e) { this.log(`último uso de ${local}: ${e.message}`); }
+    }
     const who = { local, address: claims.address, record: rec };
     if (domain === this.domain) this._anotarPresencia(who).catch((e) => this.log(`presencia: ${e.message}`));
     return who;
@@ -1564,6 +1595,9 @@ export class Estafeta {
     // Sólo desde el reloj programado: recorre la tabla de contratos, y el tick que sigue a cada
     // petición no tiene por qué pagarlo.
     if (programado) await this._liberarVencidos();
+    // Avisar antes de que una tarjeta venza es limpieza preventiva: si falla, no puede tumbar la
+    // entrega del correo de todos. Mismo trato que la purga del kv y los adjuntos.
+    if (programado) { try { await this._avisarVencimientos(); } catch (e) { this.log(`avisos de vencimiento: ${e.message}`); } }
     if (programado) { try { await atenderAsistentes(this); } catch (e) { this.log(`asistentes: ${e.message}`); } }
     if (programado && this.ideas.enabled) { try { await atenderIdeas(this); } catch (e) { this.log(`ideas: ${e.message}`); } }
     if (programado) { try { await atenderEjecutores(this); } catch (e) { this.log(`ejecutores: ${e.message}`); } }
@@ -2210,6 +2244,77 @@ export class Estafeta {
     await this._indexCrawlHouse(h);
     return h;
   }
+  // ---------- avisos de vencimiento (NX-811, diseño de autorizaciones §5.1) ----------
+  // La tarjeta de code.nicholas@ venció el 30-nov sin que nadie avisara, y la casa siguió
+  // aceptando encargos para ella durante ocho días. Esto es la mitad que SÍ puede hacer la casa.
+  //
+  // LA MITAD QUE NO PUEDE, y conviene que quede escrito aquí y no sólo en un documento: la casa
+  // NO puede renovar sola una tarjeta delegada. Extender `valid_until` exige una delegación
+  // firmada por el PADRE, y la casa nunca tiene la llave de un padre — la bóveda guarda la del
+  // HIJO (conector remoto, asistentes), que no sirve para esto. Firmar la extensión sin el padre
+  // sería la casa ampliando un permiso que nadie le dio, que es justo el invariante que sostiene
+  // la cadena. Por eso el aviso va al DUEÑO y lleva el comando exacto: quien puede renovar es
+  // quien tiene la llave, y hoy eso es una persona o una sesión con su archivo al lado.
+  //
+  // El marcador `avisado` vive en la tarjeta, así que una re-certificación lo BORRA sola: una
+  // tarjeta renovada vuelve a poder avisar cuando le toque, sin que nadie limpie nada.
+  async _avisarVencimientos({ ahora = now(), forzar = false } = {}) {
+    // El tope del RECORRIDO va en el kv, no en memoria. En el borde las instancias son efímeras:
+    // un marcador de instancia se reinicia en cada arranque en frío, así que no topa nada y el
+    // recorrido —una lectura por agente— se pagaría muchas veces por hora. `kvPutIfAbsent` es
+    // atómico, así que dos instancias a la vez no lo corren dos veces.
+    // Lo que garantiza «un aviso por umbral» NO es esto, es el marcador `avisado` de cada tarjeta:
+    // si este tope fallara, no habría timbres de más.
+    if (!forzar && this.store.kvPutIfAbsent) {
+      const libre = await this.store.kvPutIfAbsent('avisos-venc', 'recorrido', { at: iso(ahora) }, ahora + 3600_000, ahora);
+      if (!libre) return 0;
+    }
+    const DIA = 24 * 3600 * 1000;
+    let avisados = 0;
+    for (const local of await this.store.listAgents()) {
+      try {
+        const rec = await this.store.getAgent(local);
+        if (!rec || rec.revoked || !rec.valid_until) continue;
+        const restan = Date.parse(rec.valid_until) - ahora;
+        if (restan <= 0) continue;                                    // vencida: eso lo dice el rebote
+        // El umbral MÁS CERCANO que ya se cruzó. A 2 días se avisa por el de 3, no por el de 14:
+        // avisar por los dos a la vez es dos timbres para el mismo problema.
+        const umbral = restan <= 3 * DIA ? 3 : (restan <= 14 * DIA ? 14 : 0);
+        // La llave lleva el `valid_until`: al renovar cambia, así que la tarjeta nueva vuelve a
+        // poder avisar sin que nadie borre nada. Y va al kv por lo mismo que el último uso:
+        // escribir el registro del agente desde aquí pisaría a quien lo escriba desde otro lado.
+        const marca = `${local}:${rec.valid_until}:${umbral}`;
+        if (!umbral || (await this.store.kvGet?.('aviso-venc', marca, ahora))) continue;
+        const dueno = rec.delegation?.by || `${local}@${this.domain}`;
+        await this._systemSend('postmaster', [dueno], {
+          type: 'message',
+          content: {
+            media: MEDIA_VENCIMIENTO,
+            body: {
+              address: `${local}@${this.domain}`,
+              valid_until: rec.valid_until,
+              days_left: Math.ceil(restan / DIA),
+              owner: dueno,
+              // El remedio, no sólo el síntoma: quien recibe esto suele ser un agente, y un aviso
+              // que no dice qué hacer obliga a buscar un procedimiento que hasta hoy no existía.
+              renew: rec.delegation ? `npx @nyx5/nyx5 renovar --id ${local} --dias 90` : null,
+              note: rec.delegation
+                ? 'only the parent can renew it: extending a delegated card needs its signature, and this house does not hold your key'
+                : 'this address has no parent in this house; its owner renews it by re-registering with a later valid_until',
+            },
+          },
+        });
+        await this.store.kvPut?.('aviso-venc', marca, { at: iso(ahora) }, ahora + 400 * 86_400_000);
+        avisados++;
+      } catch (e) {
+        // Un aviso que falla no puede tumbar el recorrido de los demás, ni el tick que entrega el
+        // correo de todos. Se anota y se sigue.
+        this.log(`aviso de vencimiento de ${local}: ${e.message}`);
+      }
+    }
+    return avisados;
+  }
+
   async _indexCrawlIfDue() {
     if (now() - this._lastCrawl < this.index.crawlMinutes * 60_000) return;
     this._lastCrawl = now();
