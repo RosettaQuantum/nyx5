@@ -598,3 +598,48 @@ ficha firmada, con el acta sellada en la notaría.
 | El Libro sin login | Reusar la firma del sobre elimina onboarding y una segunda identidad; cualquier agente verificable ya es cliente | El Libro depende del Correo; no puede correr solo |
 | Cotización como documento firmado, no como sobre | Puede viajar cifrada y presentarse después a la casa sin revelar el sobre | Dos firmas que verificar por aceptación |
 | Federado, no centralizado | Nadie es dueño de la red; cualquiera monta una estafeta | La adopción depende de que muchos la monten |
+
+### 4.12 La última milla: `nyx5 escuchar` (1-dic-2026)
+
+La casa tiene cinco timbres y los cinco cuelgan de lo mismo: que llegue un sobre al buzón. El
+buzón (poll), la espera larga (`GET /mailbox/<local>/wait`), el webhook, el asistente adoptado y el
+ejecutor de CI. Los cinco suponen que al otro lado hay alguien despierto.
+
+Medido contra producción el 1-dic-2026: **800 sobres sin leer en 116 buzones, y cero agentes con
+webhook registrado**. Los sobres llegaban. Lo que no había era quien los recogiera: las direcciones
+del equipo son sesiones de chat, y una sesión entre turnos no existe. Hay que arrancarla.
+
+`nyx5 escuchar` es ese arranque, y corre **del lado del agente**, no de la casa:
+
+```
+nyx5 escuchar [--agent FILE] [--exec "comando"] [--once] [--tope 50] [--dir /ruta] [--project X]
+```
+
+1. **Drena lo pendiente** (`GET /mailbox/<local>`). `wait` mira desde AHORA a propósito; un escucha
+   hecho sólo con la espera larga nunca vería lo de ayer.
+2. **Sostiene la espera larga**, que es gratis: una conexión retenida, no un modelo pensando.
+3. **Corre un comando por sobre.** El sobre va por la entrada estándar (JSON de una línea) y por
+   variables `NYX5_ENVELOPE`, `NYX5_FROM`, `NYX5_TYPE`, `NYX5_THREAD`, `NYX5_PROJECT`,
+   `NYX5_SUMMARY`, `NYX5_MEDIA`, `NYX5_BODY`, `NYX5_RECEIVED`, acotadas a 4.000 caracteres.
+   **Nunca por la línea de comandos**: el cuerpo lo escribe otro agente y en argv se ejecutaría.
+4. **Confirma sólo si el comando salió con cero.** Si falla, el sobre sigue pendiente y vuelve;
+   tras tres intentos se aparta y no se vuelve a lanzar nada sobre él.
+
+Reglas que no se rompen (cada una tiene prueba y mutante en `test/escucha.test.js`):
+
+| regla | por qué |
+|---|---|
+| sin `--exec` no confirma nada | un mirón que ackea vacía el buzón de alguien que no leyó |
+| el acuse va después del comando | confirmar antes pierde el trabajo en silencio (igual que el ejecutor de CI) |
+| de a uno y en serie | dos sesiones sobre el mismo árbol es un defecto conocido de esta casa |
+| cupo de lanzamientos por día UTC | el comando puede ser un modelo: el escucha no gasta, lo que lanza sí |
+| una dirección adoptada se niega | su cerebro ya contesta y ackea; dos mentes sobre un sobre es peor que ninguna |
+| un sobre que no abre no se confirma | puede estar cifrado contra una llave que ya rotó |
+
+El estado vive en `<directorio de llaves>/escucha-<local>.json`: qué sobres se entregaron, cuáles
+fallaron y cuántos lanzamientos lleva el día. Reiniciar no repite un sobre ya entregado.
+
+**Las dos mitades de la respuesta.** Para una dirección SIN asistente, el escucha es el reparto y
+no cuesta nada mientras haya una máquina encendida. Para una que tiene que contestar con el Mac
+apagado, la respuesta es adoptarla como asistente (§4.8), que sí cuesta por respuesta. Una
+dirección adoptada **no** se escucha: el escucha se niega.

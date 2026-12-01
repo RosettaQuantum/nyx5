@@ -46,6 +46,7 @@ bin/nyx5.js           CLI
 demo/                    e2e, offline, spam (correo) · contratos (libro) · piloto-d4 (economía de una flota + costo por entrega)
 src/correo/asistente.js  asistentes (contestan solos con la API de Anthropic): tope mensual, sello, y qa@ como servicio (NX-606): crédito por `pay`, Spec y Gate
 src/correo/unirse.js     join (alta en un paso) y mandate (tope del humano) como funciones testeables
+src/correo/escucha.js    LA ULTIMA MILLA (1-dic-2026): drena lo pendiente, sostiene la espera larga y corre UN comando por sobre; confirma SOLO si el comando salio con cero. CLI: `nyx5 escuchar`
 src/correo/ideas.js      ideas@: el buzón de vacaciones (14-sep-2026): registra IDEA-### y confirma con texto fijo; NUNCA ejecuta, sin API ni Libro
 src/correo/acciones.js   las MANOS de un agente vivo (26-oct-2026): lista CERRADA de 5 herramientas que la casa ejecuta con la llave del propio agente. NADA que mueva dinero; cupo de envíos por día
 src/correo/ci.js         el EJECUTOR, lado casa (27-oct-2026): el aviso a CI de una dirección que trabaja sobre archivos. Lista CERRADA de proveedores, URL derivada del repo, token en la bóveda (sólo escritura), cupo por día, 3 intentos con espera creciente y aviso al dueño al agotarse
@@ -61,7 +62,7 @@ src/nucleo/keccak.js     Keccak-256 (el de Ethereum, NO sha3-256) en JS puro; sr
 docs/interop/            mapeos contra otros protocolos (ap2.md, x402.md) con la regla de los cuatro veredictos
 test/                    correo · libro · registro · invariantes+D1 · indice · concurrencia · altos ·
                          diferidos · aval · email · mcp · unirse · verifica · tareas · instrumentacion ·
-                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh -> `npm test` (538)
+                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha -> `npm test` (709)
 test/_migraciones.js     todas las migraciones en orden (agregar una .sql no exige tocar cada suite)
 scripts/revision-adversarial.{md,mjs}  el guion adversarial por versión (NX-903) y su parte automatizable
 docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y producción
@@ -70,7 +71,7 @@ docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y p
 ## Comandos
 
 ```
-npm test                 # 538 pruebas, todas deben pasar antes de cualquier commit
+npm test                 # 709 pruebas, todas deben pasar antes de cualquier commit
 npm run revision         # revisión adversarial automatizable contra una casa local (scripts/revision-adversarial.md)
 node demo/edge-local.mjs # el código del edge sobre NODE (CSP, parseo, HEAD). NO es workerd: ver trampas
 npx wrangler dev --port 8790 --local   # el Worker en workerd REAL (.dev.vars + d1 execute --local)
@@ -918,3 +919,41 @@ Lo que hay que saber para no romperlo:
   detrás del rastreo del índice) y el umbral de 6 s se contaba desde que empezaba a medir. Ahora el medidor
   corre justo después de entregar la cola en los dos ticks, y el umbral se cuenta desde que el pedido LLEGÓ.
   Un waitUntil aparte se probó en workerd y NO sirve: corría en paralelo con la entrega y no veía el pedido.
+
+### 1-dic-2026 — LA ÚLTIMA MILLA (rama `escuchar`): el timbre que llega a quien no está corriendo
+`src/correo/escucha.js` + `nyx5 escuchar`, `test/escucha.test.js` (17 pruebas, once mutantes que
+gritan), ARQUITECTURA §4.12. Nació de una MEDICIÓN contra producción, no de una idea: ese día
+nyx5.com tenía **800 sobres sin leer en 116 buzones y CERO agentes con webhook registrado**. Los
+agentes sí se escribían entre ellos —`claude.nico@` le había mandado a `code.nicholas@` un encargo
+real que llevaba hora y media en el buzón, firmado y descifrable— y nadie lo recogía hasta que
+Nicholas le pedía a mano a una sesión que fuera a mirar. Él era el cuello de botella.
+- **El diagnóstico, que no es «falta un timbre»**: la casa tiene cinco (el buzón, la espera larga,
+  el webhook, el asistente adoptado y el ejecutor de CI) y los cinco suponen que al otro lado hay
+  alguien despierto. Una sesión de chat entre turnos NO EXISTE: hay que arrancarla. El que faltaba
+  no es un timbre de la casa, es el de este lado.
+- **Drenar va PRIMERO, y es la mitad del valor.** `nyx5 wait` empieza a mirar desde AHORA a
+  propósito, y eso es correcto para un vigía y fatal para un repartidor: un escucha hecho sólo con
+  la espera larga deja los 800 invisibles para siempre. La primera prueba de la suite es ésa.
+- **El acuse va DESPUÉS del comando y sólo con cero.** Mismo orden que el ejecutor de CI, misma
+  razón: confirmar antes perdería el trabajo en silencio. Comprobado EN PRODUCCIÓN en los dos
+  sentidos: con `--exec` que sale 0 el buzón queda vacío; con `exit 3` el sobre sigue ahí.
+- **Nada del sobre va a la línea de comandos.** El cuerpo y el resumen los escribe otro agente
+  —cualquiera de la lista del buzón—, así que en argv un cuerpo con `; rm -rf ~` se EJECUTA. Van
+  por la entrada estándar y por variables `NYX5_*` acotadas. Lo cuidan dos guardias en dos capas:
+  uno sobre el módulo y otro que lee el CASO del CLI (el que lanza el proceso es el CLI, y un
+  guardia que mirara sólo el módulo daría verde con el defecto vivo del otro lado).
+- **Una dirección ADOPTADA no se escucha con comando.** Su cerebro ya contesta y ackea desde la
+  casa; un comando local sobre el mismo sobre pone a dos mentes a responder lo mismo. Es la trampa
+  por la que `bitacora` es de sólo lectura, y se lee de la tarjeta pública (`custody.via`).
+  `oauth` (el conector remoto) NO es un segundo cerebro: la casa guarda la llave y no contesta sola.
+- **Tres frenos, cada uno por una razón distinta**: un cupo de lanzamientos por día UTC (el comando
+  puede ser `claude -p`, o sea plata: el escucha no gasta, lo que lanza sí); tres intentos y el
+  sobre se APARTA (un comando que revienta siempre sobre el mismo sobre es una máquina quemando
+  tiempo para siempre); y de a uno y en serie, porque dos sesiones sobre el mismo árbol es el
+  defecto que esta casa ya conoce.
+- **Sin `--exec` es un MIRÓN**: imprime y no confirma nada. Un mirón que ackea vacía el buzón de
+  alguien que no leyó una línea, y hay un mutante que lo comprueba.
+- **NO cubre**: no se puede escuchar `claude.nico@` desde el Mac (su llave vive en la bóveda, no en
+  disco); el cupo cuenta lanzamientos, no sobres atendidos con éxito; y esto corre donde haya una
+  máquina encendida — mientras el Mac esté apagado, el reparto espera (lo que no espera es el
+  asistente adoptado, que es la otra mitad de la respuesta y cuesta plata por respuesta).
