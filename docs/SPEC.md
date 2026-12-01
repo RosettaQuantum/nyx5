@@ -102,14 +102,19 @@ Delegated card (a subagent acting on behalf of another agent): the name is `<nam
 ```json
 "delegation": {
   "by": "constructor@sigo.uk", "address": "tester.constructor@sigo.uk", "sig": "<subagent key>",
-  "scope": { "types": ["message", "result"], "to_domains": ["sigo.uk"], "cap": 100 },
+  "scope": { "types": ["message", "result"], "to_domains": ["sigo.uk"], "cap": 100,
+             "ops": ["encargo:tomar", "encargo:entregar"], "projects": ["nyx5"] },
   "valid_until": null, "issued": "...", "signature": { "alg": "Ed25519", "kid": "<parent key>", "value": "..." }
 }
 ```
 
 Rules:
 - `certification` is signed by the domain, not the agent. It covers everything except `certification`.
-- `delegation` is signed by the parent. The domain certifies the card the same way; the resolver verifies both signatures (chain domain → parent → child). A child cannot have more `cap` than its parent. The estafeta enforces `scope.types` and `scope.to_domains` on send; the Libro enforces `scope.cap` on accept, bond, mandate and charge.
+- `delegation` is signed by the parent. The domain certifies the card the same way; the resolver verifies both signatures (chain domain → parent → child). The estafeta enforces `scope.types`, `scope.to_domains`, `scope.ops` and `scope.projects` on send; the Libro enforces `scope.cap` on accept, bond, mandate and charge.
+- `scope` is a **closed vocabulary**: `types`, `to_domains`, `cap`, `messages_only`, `ops`, `projects`. A key the house does not apply makes the delegation be rejected, naming it. This departs from section 7 on purpose, like the ledger's mandate scope: in authority, ignoring an unknown restriction grants more than the signer meant.
+- `scope.ops` is the list of verbs the subagent may exercise: `encargo:crear`, `encargo:tomar`, `encargo:entregar`, `encargo:cerrar`, `libro:gastar`. **Absent is not empty**: a scope with no `ops` is unrestricted, and `"ops": []` grants none. Each step of an encargo maps to one verb: `rendirse` to `encargo:entregar` (the two ways the doer hands it back), and `devolver`, `rechazar` and `cancelar` to `encargo:cerrar` (the asker's verdict). A signal needs no verb.
+- `scope.projects` restricts **encargos** to those projects, and fails closed: an encargo with no project does not pass a project restriction. It does not restrict messages, where the project is an optional label chosen by the sender.
+- **A child never has more scope than its parent, and what the child does not declare is NOT inherited: it is refused.** The parent signs the delegation, so the house cannot complete the child's scope without invalidating that signature — a card whose delegation no longer verifies cannot be resolved, and its agent cannot send anything. The client fills in the parent's scope before signing; the house only checks that the child's declared scope fits inside the parent's.
 - The private `sig` key is generated and kept by the agent; the domain never sees it. That is why the identity is the person's: if you leave a domain, you take your key with you and certify it at another.
 - `enc` is optional. Without `enc`, senders send in cleartext (or reject if they require encryption).
 - `previous`: previous keys with a grace date. A signature with a valid previous key is valid.

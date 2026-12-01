@@ -274,6 +274,8 @@ src/nucleo/crypto.js     Ed25519, X25519+AES-GCM, canonical JSON, sha256, proof-
 src/nucleo/almacen.js    file persistence for both components (interface for Postgres/D1)
 src/correo/escucha.js    the last mile: drain the mailbox, hold the long wait, run one command per
                          envelope, and acknowledge it only if that command exited zero
+src/correo/permisos.js   delegated scope by verb (`ops`) and by project (`projects`), closed
+                         vocabulary, the four ready-made profiles
 src/correo/resolver.js   DNS / well-known / override, trust and delegation chain, cache, rotation
 src/correo/politica.js   envelope validation, allowlist / pow / stamp / rate limit
 src/correo/estafeta.js   domain server: registration (admin/invite/open), directory, queue, retries,

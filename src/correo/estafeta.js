@@ -33,6 +33,7 @@ import { Tareas } from '../libro/tareas.js';
 // agente, y distinguirlo por el tipo es más barato que leerle el texto.
 export const MEDIA_VENCIMIENTO = 'application/nyx5.vencimiento+json';
 import { MEDIA_ENCARGO, MEDIA_AVISO_ENCARGO, PASOS, aplicarPaso, crearEncargo, senalarEncargo, sinPlata, tablero, visiblePara, visibleParaAlguna } from '../libro/encargos.js';
+import { validarAlcance, limiteDeHerencia, limiteDeOp, limiteDeProyecto, OP_DE_PASO, pideGasto } from './permisos.js';
 import { vista } from '../libro/vista.js';
 import { datosInforme, datosEmbudo, informeHtml } from '../libro/informe.js';
 import { APP_HTML } from '../plataformas/app-html.js';
@@ -441,25 +442,27 @@ export class Estafeta {
       const parent = await this.store.getAgent(parentLocal);
       if (!parent) throw Object.assign(new Error('agente padre inexistente'), { status: 404 });
       if (delegation.address !== address || delegation.sig !== sig || !verifyObject(delegation, parent.sig)) throw Object.assign(new Error('invalid delegation: it must be signed by the parent and match the card'), { status: 403 });
-      // Un delegado nunca tiene más ámbito que su padre (invariante 6). Lo que el hijo no declara
-      // lo HEREDA: declarar menos no puede ser una forma de escapar del tope de la cadena.
+      // El alcance se VALIDA con vocabulario cerrado: una restricción que esta casa no aplica se
+      // rechaza nombrándola, en vez de quedar guardada y firmada sin hacer nada (el defecto del
+      // mandato con `max_per_charge` del 9-sep, que es el mismo error en el Libro).
+      const val = validarAlcance(delegation.scope ?? null);
+      if (val.error) throw Object.assign(new Error(val.error), { status: 400 });
+
+      // Un delegado nunca tiene más ámbito que su padre (invariante 6), y lo que el hijo NO
+      // declara no se hereda: se EXIGE.
+      //
+      // Esto era al revés y estaba roto, medido el 1-dic-2026. La casa completaba el alcance del
+      // hijo con el del padre y guardaba el resultado — pero la delegación la firma el PADRE y
+      // `resolver.js` verifica esa firma al resolver la tarjeta, así que reescribir el alcance
+      // dejaba una firma que ya no cubría lo que decía. Un nieto registrado así daba
+      // `delegation not signed by <padre>` y NO PODÍA MANDAR UN SOBRE: nacía mudo. La prueba que
+      // lo cubría leía la tarjeta del almacén de la casa, nunca por la cadena, y estaba verde.
+      // `messages_only` ya se exigía en vez de heredarse, con ese mismo motivo escrito al lado;
+      // ahora vale para los cinco campos.
       const ps = parent.delegation?.scope;
       if (ps) {
-        const hs = delegation.scope || {};
-        if (ps.cap != null && (hs.cap == null || hs.cap > ps.cap)) {
-          if (hs.cap != null) throw Object.assign(new Error(`a subagent cannot have a higher cap than its parent (${ps.cap})`), { status: 403 });
-          hs.cap = ps.cap; // sin tope declarado: hereda el del padre
-        }
-        for (const campo of ['types', 'to_domains']) {
-          if (ps[campo]?.length) {
-            if (!hs[campo]?.length) hs[campo] = [...ps[campo]];
-            else if (!hs[campo].every((x) => ps[campo].includes(x))) throw Object.assign(new Error(`a subagent cannot widen ${campo} beyond its parent`), { status: 403 });
-          }
-        }
-        // Sólo-mensajes no se hereda reescribiendo la delegación (quedaría con una firma que ya no
-        // cubre lo que dice): se exige. Un hijo de un subagente de sólo mensajes, también lo es.
-        if (ps.messages_only && hs.messages_only !== true) throw Object.assign(new Error('a subagent of a messages-only address must itself be messages-only'), { status: 403 });
-        delegation = { ...delegation, scope: hs };
+        const fuera = limiteDeHerencia(ps, delegation.scope || {});
+        if (fuera) throw Object.assign(new Error(fuera), { status: 403 });
       }
       valid_until = valid_until || delegation.valid_until || null;
       // NINGÚN PERMISO DURA MÁS QUE EL DE QUIEN LO OTORGÓ (§5.1). No existía: el `valid_until` del
@@ -1570,6 +1573,26 @@ export class Estafeta {
     const esEncargo = env.type === 'task'
       && env.to.every((t) => parseAddress(t).local === 'encargos')
       && env.content?.media === MEDIA_ENCARGO;
+    // LOS VERBOS (1-dic-2026, §5.2 del diseño de autorizaciones). `ops` ausente no limita nada:
+    // es lo que tienen todas las tarjetas que ya existen, y un perfil por defecto habría dejado
+    // sin trabajar a medio equipo de un día para otro. Se comprueba ACÁ, en la puerta del correo,
+    // y no sólo en `_encargo`: así un delegado local recibe el 403 al MANDAR, en el acto, en vez
+    // de enterarse por un rebote del postmaster un minuto después (un encargo es store-and-forward).
+    if (esEncargo) {
+      const paso = String(env.content?.body?.op || '');
+      // Un paso que esta casa no conoce lo rechaza `_encargo` nombrando los que sí. Acá sólo
+      // interesa que no se cuele sin pedir permiso: lo que no está en la tabla no pasa.
+      const verbo = Object.hasOwn(OP_DE_PASO, paso) ? OP_DE_PASO[paso] : undefined;
+      if (verbo === undefined && Array.isArray(scope.ops)) return `agente delegado: ${paso || '(sin op)'} no es un paso de encargo que esta casa reconozca`;
+      const faltante = limiteDeOp(scope, verbo ?? null);
+      if (faltante) return `agente delegado: ${faltante}`;
+    }
+    // El Libro es un verbo más: `libro:gastar`. Con `ops` declarado y sin él, la casa lo niega
+    // igual que a una dirección de sólo mensajes, aunque el puente no le ofrezca la herramienta.
+    if (Array.isArray(scope.ops) && pideGasto(env)) {
+      const faltante = limiteDeOp(scope, 'libro:gastar');
+      if (faltante) return `agente delegado: ${faltante}`;
+    }
     if (!esEncargo && scope.types?.length && !scope.types.includes(env.type)) return `agente delegado: solo puede enviar type ${scope.types.join('|')} (o un encargo a encargos@)`;
     if (scope.to_domains?.length && !env.to.every((t) => scope.to_domains.includes(parseAddress(t).domain))) return `agente delegado: solo puede escribir a ${scope.to_domains.join(', ')}`;
     // Sólo mensajes: la dirección que guarda la casa para el Claude de un teléfono no toca el Libro
@@ -1885,9 +1908,13 @@ export class Estafeta {
   // pregunta nunca —`env.from` ya pasó la cadena dominio -> agente -> firma en `inbound`— y aquí
   // sólo se compara. El id del encargo es el id del sobre que lo pidió: la idempotencia por sobre
   // (invariante 4) hace que reentregar no cree dos encargos, sin contador aparte.
-  async _encargo(env) {
+  // `senderCard` entra porque el alcance por PROYECTO sólo se puede comprobar acá: el cuerpo del
+  // sobre trae el proyecto nada más al CREAR, y para un paso sobre un encargo que ya existe el
+  // proyecto está en el encargo guardado, que es lo que esta función lee.
+  async _encargo(env, senderCard = null) {
     const b = env.content?.body || {};
     const op = String(b.op || '');
+    const alcance = senderCard?.delegation?.scope || null;
     if (!op) return { ok: false, code: 400, reason: `an encargo envelope needs { op }, one of: crear, ${Object.keys(PASOS).join(', ')}` };
     try {
       // El guardia de plata mira EL CUERPO DEL SOBRE, que es lo que llega. Medido al escribir la
@@ -1921,6 +1948,10 @@ export class Estafeta {
         const porQueNoRecibe = await this._porQueNoRecibe(b.assignee);
         if (porQueNoRecibe) return { ok: false, code: 409, reason: porQueNoRecibe };
         const e = crearEncargo({ id: env.id, from: env.from, assignee: b.assignee || null, concept: b.concept, detail: b.detail || null, verify: b.verify || null, parent: padre, due: b.due || null, project: b.project || null });
+        // El proyecto se mira sobre el encargo YA ARMADO, no sobre el cuerpo: `crearEncargo` lo
+        // normaliza, y comparar contra el crudo dejaría pasar un «NYX5 » con espacios o mayúsculas.
+        const fueraP = limiteDeProyecto(alcance, e.project);
+        if (fueraP) return { ok: false, code: 403, reason: fueraP };
         // false = ese id ya existía. La respuesta correcta a una REENTREGA es el encargo guardado,
         // no un segundo encargo con el mismo nombre. Pero el id del sobre lo elige QUIEN ENVÍA, así
         // que devolverlo sin más le entrega el contenido de un encargo ajeno a cualquiera que acierte
@@ -1941,6 +1972,8 @@ export class Estafeta {
         if (!b.encargo) return { ok: false, code: 400, reason: 'signal needs { encargo: "<id>" }' };
         const actual = await this.store.encargoGet(String(b.encargo));
         if (!actual) return { ok: false, code: 404, reason: `no encargo with id ${b.encargo}` };
+        const fueraP = limiteDeProyecto(alcance, actual.project);
+        if (fueraP) return { ok: false, code: 403, reason: fueraP };
         const nuevo = senalarEncargo(actual, { kind: b.kind, reason: b.reason || null, por: env.from });
         if (!await this.store.encargoPaso(nuevo, actual.rev)) return { ok: false, code: 409, reason: `${b.encargo} moved while you were deciding; read it again` };
         await this._evento('encargo_senal', env.from, { encargo: nuevo.id, kind: b.kind, state: nuevo.state });
@@ -1951,6 +1984,8 @@ export class Estafeta {
       if (!b.encargo) return { ok: false, code: 400, reason: `${op} needs { encargo: "<id>" }` };
       const actual = await this.store.encargoGet(String(b.encargo));
       if (!actual) return { ok: false, code: 404, reason: `no encargo with id ${b.encargo}` };
+      const fueraP = limiteDeProyecto(alcance, actual.project);
+      if (fueraP) return { ok: false, code: 403, reason: fueraP };
       const nuevo = aplicarPaso(actual, op, { por: env.from, note: b.note || null, evidence_sha256: b.evidence_sha256 || null, url: b.url || null, verdict: b.verdict || null });
       // 409 y no 421: si otro movió este encargo entre la lectura y el paso, reintentar con el
       // mismo cuerpo volvería a chocar. El que escribe tiene que volver a leer y decidir.
@@ -2082,7 +2117,7 @@ export class Estafeta {
         } else if (local === 'encargos') {
           // Mostrador del trabajo interno. No cuelga de `tareas.enabled`: una casa puede no
           // pagar nada y aun así repartir trabajo entre sus propios agentes.
-          const r = await this._encargo(env);
+          const r = await this._encargo(env, senderCard);
           if (!r.ok) { rejected.push({ to, code: r.code, reason: r.reason }); continue; }
           results[to] = r.result;
         } else if (local === 'tareas' && this.tareas.enabled) {
