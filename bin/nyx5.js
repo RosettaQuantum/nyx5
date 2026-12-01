@@ -737,6 +737,7 @@ try {
       const a = await loadAgent();
       const r = await a.renew(need('id'), { days: Number(o.dias || o.days || 90) });
       console.log(`${r.address}\n  was : ${r.antes || '(no expiry)'}\n  now : ${r.valid_until}`);
+      if (r.recortado) console.error(`note: capped at your own card's expiry (${r.recortado}); renew yourself first for a longer one`);
       if (r.rotated) console.error('WARNING: the key changed; this was meant to renew, not to rotate');
       break;
     }

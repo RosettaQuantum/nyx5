@@ -126,7 +126,16 @@ function estafetaDesde(env) {
     // binding la casa NO aloja adjuntos y /blob lo dice con un 503, en vez de aceptar un archivo
     // que se perdería. El bucket y el binding los pone Nicholas al desplegar (ARQUITECTURA §4.9).
     objetos: env.BLOBS ? new ObjetosR2(env.BLOBS) : null,
-    policy: { registration: cfg('REGISTRATION') || 'invite' },
+    // La vigencia es «configurable por casa» (diseño §5.1), y una casa que corre en el edge se
+    // configura por variable de entorno: sin estas dos líneas el techo existía pero NO se podía
+    // mover sin tocar el código, que es prometer configurable y no serlo. `0` las apaga y la casa
+    // vuelve al comportamiento viejo (sin techo, sin vencimiento por defecto); ausentes, valen los
+    // defaults del protocolo (365 y 90).
+    policy: {
+      registration: cfg('REGISTRATION') || 'invite',
+      ...(cfg('MAX_VALIDITY_DAYS') != null ? { max_validity_days: Number(cfg('MAX_VALIDITY_DAYS')) || null } : {}),
+      ...(cfg('DEFAULT_VALIDITY_DAYS') != null ? { default_validity_days: Number(cfg('DEFAULT_VALIDITY_DAYS')) || null } : {}),
+    },
     // /terms existe sólo si la casa lo enciende: son declaraciones vinculantes del dueño (aprobadas 14-sep-2026).
     terms: cfg('TERMS') === 'on' ? TERMS_HTML : null,
     libro: { welcome: Number(cfg('WELCOME') || 0), feeBps: Number(cfg('FEE_BPS') || 1000),

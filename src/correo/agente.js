@@ -390,8 +390,20 @@ export class Agent {
     if (domain !== this.domain) throw new Error(`${address} is not in this house (${this.domain}); its own house renews it`);
     if (!local.endsWith(`.${this.local}`)) throw new Error(`${local}@${domain} is not a subagent of ${this.address}: only its parent can renew it`);
     const previa = await this._call('GET', `/agents/${encodeURIComponent(local)}`, undefined, { noAuth: true });
-    const hasta = valid_until || new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
-    if (Date.parse(hasta) <= Date.now()) throw new Error(`valid_until must be in the future: ${hasta}`);
+    let hasta = valid_until || new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
+    // NINGÚN PERMISO DURA MÁS QUE EL DE QUIEN LO OTORGÓ, y la casa lo RECHAZA. Desde que una casa
+    // pone vencimiento por defecto, el padre también tiene fecha, así que pedir los 90 días
+    // completos para un hijo falla por milisegundos cuando el padre también lleva 90.
+    // Que la casa sea estricta está bien; lo que no puede es que el cliente pida algo inválido
+    // sabiendo cuál es el techo. Se recorta aquí, y el resultado lo DICE: un recorte callado es
+    // una renovación que duró menos de lo que el que la pidió cree.
+    let recortado = null;
+    const mia = await this._call('GET', `/agents/${encodeURIComponent(this.local)}`, undefined, { noAuth: true }).catch(() => null);
+    if (mia?.valid_until && Date.parse(hasta) > Date.parse(mia.valid_until)) {
+      recortado = mia.valid_until;
+      hasta = mia.valid_until;
+    }
+    if (Date.parse(hasta) <= Date.now()) throw new Error(`your own card expires on ${hasta}: renew yourself before renewing ${local}`);
     const delegation = signObject({
       by: this.address, address: previa.address, sig: previa.sig,
       scope: scope || previa.delegation?.scope || {}, valid_until: hasta, issued: iso(),
@@ -401,7 +413,7 @@ export class Agent {
       capabilities: previa.capabilities, inbox: previa.inbox,   // sin esto se pierden: ver arriba
       delegation,
     });
-    return { address: card.address, valid_until: card.valid_until, antes: previa.valid_until || null, rotated: card.sig !== previa.sig };
+    return { address: card.address, valid_until: card.valid_until, antes: previa.valid_until || null, rotated: card.sig !== previa.sig, recortado };
   }
 
   // ---------- Libro: cotizaciones y contratos ----------
