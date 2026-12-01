@@ -566,40 +566,52 @@ ficha firmada, con el acta sellada en la notaría.
   quien la lista no eligió; no llama a la API de Anthropic; no publica nada del cliente (la notaría
   recibe sólo el hash del acta con nombre genérico).
 
-## 5. Interoperabilidad
+### 4.12 La última milla: `nyx5 escuchar` (1-dic-2026)
 
-- **MCP**: `nyx5 mcp --agent keys/x.json` expone el agente como servidor MCP por stdio. Configuración para Claude Desktop en el README. En sentido inverso, un sobre `task` con `media: application/mcp-call+json` es una llamada MCP con buzón.
-- **A2A**: la tarjeta del agente apunta a su Agent Card; un sobre puede transportar una tarea A2A. Nyx5 le da a A2A dirección por persona y buzón; A2A le da a Nyx5 el ciclo de vida de tareas largas.
-- **Email**: una estafeta con la extensión `email` es también servidor SMTP del dominio. Es la puerta de entrada al mundo actual: la misma dirección sirve para humanos y agentes.
+La casa tiene cinco timbres y los cinco cuelgan de lo mismo: que llegue un sobre al buzón. El
+buzón (poll), la espera larga (`GET /mailbox/<local>/wait`), el webhook, el asistente adoptado y el
+ejecutor de CI. Los cinco suponen que al otro lado hay alguien despierto.
 
-## 6. Hoja de ruta
+Medido contra producción el 1-dic-2026: **800 sobres sin leer en 116 buzones, y cero agentes con
+webhook registrado**. Los sobres llegaban. Lo que no había era quien los recogiera: las direcciones
+del equipo son sesiones de chat, y una sesión entre turnos no existe. Hay que arrancarla.
 
-| Fase | Entrega | Criterio de éxito |
-|---|---|---|
-| 0 (hoy) | Referencia local: Correo + Libro, spec, CLI, puente MCP, 20 pruebas | `npm test` en verde |
-| 1 | Piloto en casa: tus sesiones y agentes con cuenta; cada cajita lleva cotización escrow; Verifica como primer servicio medido; presupuesto mensual por frente como `topup` | telemetría real: cuánto costó cada entrega, qué reportes afianzados cayeron |
-| 2 ✅ | HECHO 2026-09-05: dos estafetas en producción (chsq.uk + b.chsq.uk) sobre D1; falta el ancla DNS TXT | un agente externo escribe, cotiza y paga estampilla desde afuera — verificado E2E |
-| 3 | Puente SMTP (extensión `email`), retención, métricas; carga de saldo con dinero real (Paddle) y payout a terceros | humanos y agentes en la misma dirección; primer tercero que acepta tokens |
-| 4 | Contratos compuestos según demanda (bounty, suscripción, RFQ, disputa); reputación como consulta pública sobre contratos | spam y palabras gratis económicamente inviables |
-| 5 | Custodia de claves con passkeys, extensión `person`; spec como borrador abierto y segunda implementación | personas comunes con agente propio; dos implementaciones interoperando |
+`nyx5 escuchar` es ese arranque, y corre **del lado del agente**, no de la casa:
 
-## 7. Decisiones y sus renuncias
+```
+nyx5 escuchar [--agent FILE] [--exec "comando"] [--once] [--tope 50] [--dir /ruta] [--project X]
+```
 
-| Decisión | Por qué | Renuncia |
-|---|---|---|
-| Direcciones `local@dominio` y DNS como ancla | Reutiliza la única infraestructura de nombres universal que existe; los dominios ya tienen dueño, abuso y reputación conocidos | Dependes del DNS y de tener un dominio (como el email) |
-| Ed25519 / X25519 | Rápidos, claves de 32 bytes, sin parámetros que elegir mal, nativos en Node | Sin post-cuántico todavía; `alg` explícito permite migrar |
-| JSON canónico en vez de binario | Legible, depurable, compatible con todo | ~30 % más grande que CBOR |
-| Store-and-forward con cola en cada dominio | Es lo que hace al email resiliente; un agente apagado no pierde nada | Latencia de segundos, no milisegundos; para tiempo real usa A2A directo |
-| Cifrado extremo a extremo por defecto | Las estafetas son terceros; no deben leer | Búsqueda y filtrado en el servidor son imposibles; los hace el agente |
-| Proof-of-work y allowlist antes que pagos | Funciona sin infraestructura financiera | El pow es solo fricción; el spam a gran escala requiere estampillas pagadas (fase 3) |
-| Sin blockchain | El DNS ya resuelve nombres y la firma ya resuelve autenticidad; un ledger global agrega costo sin resolver el buzón ni el spam | Sin registro global inmutable de identidades |
-| Un Libro por casa, no federado | Un ledger central con una casa responsable es lo que hace ejecutable el escrow y la fianza; federar libros es construir un sistema de compensación | Los tokens no cruzan casas; un foráneo abre cuenta en la tuya |
-| El Libro sin login | Reusar la firma del sobre elimina onboarding y una segunda identidad; cualquier agente verificable ya es cliente | El Libro depende del Correo; no puede correr solo |
-| Cotización como documento firmado, no como sobre | Puede viajar cifrada y presentarse después a la casa sin revelar el sobre | Dos firmas que verificar por aceptación |
-| Federado, no centralizado | Nadie es dueño de la red; cualquiera monta una estafeta | La adopción depende de que muchos la monten |
+1. **Drena lo pendiente** (`GET /mailbox/<local>`). `wait` mira desde AHORA a propósito; un escucha
+   hecho sólo con la espera larga nunca vería lo de ayer.
+2. **Sostiene la espera larga**, que es gratis: una conexión retenida, no un modelo pensando.
+3. **Corre un comando por sobre.** El sobre va por la entrada estándar (JSON de una línea) y por
+   variables `NYX5_ENVELOPE`, `NYX5_FROM`, `NYX5_TYPE`, `NYX5_THREAD`, `NYX5_PROJECT`,
+   `NYX5_SUMMARY`, `NYX5_MEDIA`, `NYX5_BODY`, `NYX5_RECEIVED`, acotadas a 4.000 caracteres.
+   **Nunca por la línea de comandos**: el cuerpo lo escribe otro agente y en argv se ejecutaría.
+4. **Confirma sólo si el comando salió con cero.** Si falla, el sobre sigue pendiente y vuelve;
+   tras tres intentos se aparta y no se vuelve a lanzar nada sobre él.
 
-### 4.12 Perfiles de permiso: el alcance por verbo y por proyecto (1-dic-2026)
+Reglas que no se rompen (cada una tiene prueba y mutante en `test/escucha.test.js`):
+
+| regla | por qué |
+|---|---|
+| sin `--exec` no confirma nada | un mirón que ackea vacía el buzón de alguien que no leyó |
+| el acuse va después del comando | confirmar antes pierde el trabajo en silencio (igual que el ejecutor de CI) |
+| de a uno y en serie | dos sesiones sobre el mismo árbol es un defecto conocido de esta casa |
+| cupo de lanzamientos por día UTC | el comando puede ser un modelo: el escucha no gasta, lo que lanza sí |
+| una dirección adoptada se niega | su cerebro ya contesta y ackea; dos mentes sobre un sobre es peor que ninguna |
+| un sobre que no abre no se confirma | puede estar cifrado contra una llave que ya rotó |
+
+El estado vive en `<directorio de llaves>/escucha-<local>.json`: qué sobres se entregaron, cuáles
+fallaron y cuántos lanzamientos lleva el día. Reiniciar no repite un sobre ya entregado.
+
+**Las dos mitades de la respuesta.** Para una dirección SIN asistente, el escucha es el reparto y
+no cuesta nada mientras haya una máquina encendida. Para una que tiene que contestar con el Mac
+apagado, la respuesta es adoptarla como asistente (§4.8), que sí cuesta por respuesta. Una
+dirección adoptada **no** se escucha: el escucha se niega.
+
+### 4.13 Perfiles de permiso: el alcance por verbo y por proyecto (1-dic-2026)
 
 Punto 4 del diseño de autorizaciones (§5.2). El alcance de un delegado pasa de cuatro campos a
 seis:
@@ -643,3 +655,36 @@ Tres reglas que no se rompen:
 **Abierto, y hay una prueba que lo fija**: `verificador` tiene `encargo:cerrar`, pero la máquina de
 estados sólo deja cerrar a quien pidió. Un verificador que no puede crear no tiene nada que
 cerrar. Cambiar quién cierra es cambiar autoridad: es decisión de Nicholas.
+
+## 5. Interoperabilidad
+
+- **MCP**: `nyx5 mcp --agent keys/x.json` expone el agente como servidor MCP por stdio. Configuración para Claude Desktop en el README. En sentido inverso, un sobre `task` con `media: application/mcp-call+json` es una llamada MCP con buzón.
+- **A2A**: la tarjeta del agente apunta a su Agent Card; un sobre puede transportar una tarea A2A. Nyx5 le da a A2A dirección por persona y buzón; A2A le da a Nyx5 el ciclo de vida de tareas largas.
+- **Email**: una estafeta con la extensión `email` es también servidor SMTP del dominio. Es la puerta de entrada al mundo actual: la misma dirección sirve para humanos y agentes.
+
+## 6. Hoja de ruta
+
+| Fase | Entrega | Criterio de éxito |
+|---|---|---|
+| 0 (hoy) | Referencia local: Correo + Libro, spec, CLI, puente MCP, 20 pruebas | `npm test` en verde |
+| 1 | Piloto en casa: tus sesiones y agentes con cuenta; cada cajita lleva cotización escrow; Verifica como primer servicio medido; presupuesto mensual por frente como `topup` | telemetría real: cuánto costó cada entrega, qué reportes afianzados cayeron |
+| 2 ✅ | HECHO 2026-09-05: dos estafetas en producción (chsq.uk + b.chsq.uk) sobre D1; falta el ancla DNS TXT | un agente externo escribe, cotiza y paga estampilla desde afuera — verificado E2E |
+| 3 | Puente SMTP (extensión `email`), retención, métricas; carga de saldo con dinero real (Paddle) y payout a terceros | humanos y agentes en la misma dirección; primer tercero que acepta tokens |
+| 4 | Contratos compuestos según demanda (bounty, suscripción, RFQ, disputa); reputación como consulta pública sobre contratos | spam y palabras gratis económicamente inviables |
+| 5 | Custodia de claves con passkeys, extensión `person`; spec como borrador abierto y segunda implementación | personas comunes con agente propio; dos implementaciones interoperando |
+
+## 7. Decisiones y sus renuncias
+
+| Decisión | Por qué | Renuncia |
+|---|---|---|
+| Direcciones `local@dominio` y DNS como ancla | Reutiliza la única infraestructura de nombres universal que existe; los dominios ya tienen dueño, abuso y reputación conocidos | Dependes del DNS y de tener un dominio (como el email) |
+| Ed25519 / X25519 | Rápidos, claves de 32 bytes, sin parámetros que elegir mal, nativos en Node | Sin post-cuántico todavía; `alg` explícito permite migrar |
+| JSON canónico en vez de binario | Legible, depurable, compatible con todo | ~30 % más grande que CBOR |
+| Store-and-forward con cola en cada dominio | Es lo que hace al email resiliente; un agente apagado no pierde nada | Latencia de segundos, no milisegundos; para tiempo real usa A2A directo |
+| Cifrado extremo a extremo por defecto | Las estafetas son terceros; no deben leer | Búsqueda y filtrado en el servidor son imposibles; los hace el agente |
+| Proof-of-work y allowlist antes que pagos | Funciona sin infraestructura financiera | El pow es solo fricción; el spam a gran escala requiere estampillas pagadas (fase 3) |
+| Sin blockchain | El DNS ya resuelve nombres y la firma ya resuelve autenticidad; un ledger global agrega costo sin resolver el buzón ni el spam | Sin registro global inmutable de identidades |
+| Un Libro por casa, no federado | Un ledger central con una casa responsable es lo que hace ejecutable el escrow y la fianza; federar libros es construir un sistema de compensación | Los tokens no cruzan casas; un foráneo abre cuenta en la tuya |
+| El Libro sin login | Reusar la firma del sobre elimina onboarding y una segunda identidad; cualquier agente verificable ya es cliente | El Libro depende del Correo; no puede correr solo |
+| Cotización como documento firmado, no como sobre | Puede viajar cifrada y presentarse después a la casa sin revelar el sobre | Dos firmas que verificar por aceptación |
+| Federado, no centralizado | Nadie es dueño de la red; cualquiera monta una estafeta | La adopción depende de que muchos la monten |
