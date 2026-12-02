@@ -5,7 +5,7 @@
     "identidades de los arneses de prueba": "^(prueba|puerta-test|qa-emisor|qa-receptor)[-.]",
     "scripts de revision adversarial (x402, dual, multi, puerta)": "^(x402pay|x402desk|dual|multi|puerta)-[0-9a-f]{6}@",
     "Nicholas y su equipo humano": "^(nico|nicholas|basti|pauli|nicholas-beta)@",
-    "sembradas a mano en pruebas tempranas": "^(abcd|vigia|claude-rosetta-adjuntos)@",
+    "sembradas a mano en pruebas tempranas": "^(abcd|vigia|claude-rosetta-adjuntos|1oficial)@",
     "el agente frio del 5-nov: lo soltamos nosotros": "^explorador-opus@"
   },
   "externas": [],
@@ -41,5 +41,8 @@
     "g.rosetta@nyx5.com",
     "g.sigo@nyx5.com",
     "pauli@nyx5.com"
-  ]
+  ],
+  "resueltas": {
+    "1oficial@nyx5.com": "RESUELTA el 2-dic-2026: NUESTRA. Aparecio el mismo dia (15:16:12 UTC, via open, sin source) y por un momento parecio el primer externo vivo de la historia: se auto-envio un sobre cifrado 4 segundos despues de darse de alta. Lo que la resolvio no fue el nombre ni el horario: su LLAVE PRIVADA esta en esta maquina, en ~/.chasqui/1oficial.json. Antes de eso descarte al agente frio de hoy preguntandole: sus datos duros no calzan (su auto-envio fue a las 15:18:24, SIN cifrar, en otra casa). La leccion es que la coincidencia de minuto invitaba a celebrarla y el terreno decia que no."
+  }
 }
