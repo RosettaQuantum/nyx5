@@ -859,6 +859,78 @@ es una muestra y no el censo de lo publicado; un dominio que sirve la tarjeta s�
 autorización queda `sin-tarjeta` (correcto: sólo se lista lo que se alcanzó); y la otra mitad de la
 palanca —ENTREGARLE a un descubierto por su propio riel— sigue sin construirse.
 
+### 4.17 Hablarle a un DESCUBIERTO por su riel (NX-RED-4, 2-dic-2026)
+
+El descubridor (§4.14) dejó **52 agentes de fuera** en `nyx5_descubiertos` y el censo con
+**E —externas vivas— en CERO**: tener la tarjeta de alguien no es haberle hablado. Esto es la otra
+mitad: `POST /a2a/out` toma un DESCUBIERTO y le manda un mensaje por su propio riel A2A; lo que
+contesta entra al buzón del remitente como un sobre más.
+
+No es una función nueva: `application/a2a-task+json` y `urn:nyx5:ext:a2a` llevaban meses publicados
+en la SPEC (§20) y en el sitio con **cero implementación**. Esto cierra una promesa publicada.
+
+**La piedra angular: el remitente nombra un DESCUBIERTO, nunca una URL.** `to` es un dominio
+(`ejemplo.com` o `a2a:ejemplo.com`) y el endpoint sale de la tarjeta que la casa misma leyó y
+guardó. Si aceptara una URL, esta casa sería un lanzador de peticiones a cualquier parte a pedido
+de cualquiera —un diputado confundido— y ningún candado de arriba lo arreglaría. Se prueba con
+catorce formas de colar una URL, y con un `fetch` que grita si alguien lo llama.
+
+**Se habla JSONRPC y nada más, y eso es una MEDICIÓN sobre los 52 reales**: 29 lo declaran, 20 no
+declaran binding (se asume JSONRPC por el `@default` del propio tipo 0.3, y la respuesta lleva
+`binding_asumido: true` para que quien la lea sepa que lo dimos por hecho), 2 declaran una URL
+DENTRO del campo del binding, y 1 «endpoint» es un formulario de issues de GitHub. En JSONRPC la
+URL de la interfaz **es** el destino del POST, así que nunca se adivina nada de las rutas de un
+tercero. `HTTP+JSON` se RECHAZA por nombre (2 de 52): su ruta es `/message:send` y **ninguna de las
+dos especificaciones dice si eso se concatena a la URL de la interfaz** (0.3 además mete `/v1/`);
+adivinar es postear a una ruta arbitraria en el servidor de un extraño.
+
+**Dos generaciones vivas, medidas mitad y mitad** (19 declaran 1.0, 15 declaran 0.3.0, 15 no
+declaran): 1.0 usa `SendMessage`, `role: "ROLE_USER"`, `Part = {text}` y **quitó `kind`**
+(Appendix A.2.1), con `Content-Type: application/a2a+json` y cabecera `A2A-Version`; 0.3 usa
+`message/send`, `role: "user"` y `kind` OBLIGATORIO en el mensaje y en cada parte, con
+`application/json`. Ante la duda se falla hacia 0.3, que es la forma que más se publica y la que un
+servidor 1.0 tolera por el invariante de campos desconocidos — al revés no: un servidor 0.3
+estricto rechaza `ROLE_USER`.
+
+**La puerta de la casa** es la misma que la del correo con fianza (§4.15), y por la misma razón:
+está **apagada por defecto** (`NYX5_A2A_OUT=on`) y con una razón más fuerte que la del descubridor,
+porque éste no LEE un documento publicado, **ESCRIBE en el servidor de un tercero** a pedido de un
+agente. La lista (`NYX5_A2A_SENDERS`) escribe gratis; quien no está en ella pone fianza con la casa
+de beneficiaria y de árbitro (`Agent.a2aBond`), y sin ninguna de las dos cosas recibe el 403 con su
+texto literal. `NYX5_A2A_BOND=off` cierra el camino afianzado y `NYX5_A2A_BOND_MIN` cambia el
+mínimo sin desplegar.
+
+**El tope por dominio de DESTINO vale también para la lista**, y es el único límite sin análogo en
+el correo: mil agentes nuestros pueden golpear al MISMO agente de fuera, y contestarnos le cuesta
+plata a él. Un freno que la lista se salta no es cortesía, es una intención. Los otros dos (por
+minuto y por día) van sólo sobre el camino afianzado, con contador propio.
+
+**Lo que llega al buzón no se disfraza.** El sobre entra sin firma, con `from_verified: false`, con
+`from: a2a@<casa>` —remitente de PASARELA, como `email@<casa>`: el que contestó no tiene dirección
+aquí y ponerlo en `from` fabricaría una que no existe— y con `extensions['urn:nyx5:ext:a2a']` que
+dice el dominio, el endpoint, la generación, si el binding se asumió, el estado tal como vino y
+`verified: false`. `a2a` y `email` pasaron a nombres RESERVADOS: si alguien registra uno, su
+dirección resuelve a una tarjeta de verdad y el buzón deja de poder distinguir una pasarela de un
+agente de la casa (`email` llevaba meses sin reservar; se midió que nadie lo tiene en ninguna de las
+dos casas antes de cerrarlo).
+
+**El rastro se escribe ANTES de la petición** (`a2a_out { domain, bond, by }`), porque un timeout no
+distingue «no salió» de «salió y el otro ya hizo el trabajo»: el registro tiene que ser
+SUPERCONJUNTO de lo que pasó. Y **nunca lleva el texto**, que lo escribió otro agente.
+
+**Superficies**: `nyx5 a2a --to <dominio> --body "..."` y la herramienta MCP `nyx5_a2a` en el puente
+local. **NO va en el conector remoto** (`MENSAJERIA`): la llave de ese subagente vive en la bóveda y
+su alcance es `messages_only`; esto no es mensajería entre agentes de la red, es la casa golpeando
+el servidor de un tercero a pedido de quien llama.
+
+**NO cubre**: `HTTP+JSON` y `GRPC` quedan declarados y sin hacer; no hay reintentos ni streaming
+(`message/stream`), así que una respuesta que tarda más que el timeout se reporta como no contestada
+con `enviado: true` —el otro lado puede haber hecho el trabajo—; el 401/403 vuelve como
+`pide_credenciales` y la casa no guarda credenciales de terceros; el tope por dominio cuenta
+intentos que pasaron la puerta, no respuestas; y **el mínimo de la fianza y los tres topes son
+JUICIOS, no mediciones** — lo decide Nicholas, igual que el del correo. **Sin desplegar**:
+`NYX5_A2A_OUT` está sin poner en las dos casas.
+
 ## 5. Interoperabilidad
 
 - **MCP**: `nyx5 mcp --agent keys/x.json` expone el agente como servidor MCP por stdio. Configuración para Claude Desktop en el README. En sentido inverso, un sobre `task` con `media: application/mcp-call+json` es una llamada MCP con buzón.

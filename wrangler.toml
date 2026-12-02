@@ -67,6 +67,20 @@ NYX5_DISCOVER = "on"
 # lo fijo en 2.000 tok DECLARANDO que el numero no esta medido; se cambia sin desplegar.
 EMAIL_BOND = "on"
 EMAIL_BOND_MIN = "2000"
+# EL RIEL AJENO (NX-RED-4, 2-dic-2026): hablarle a un DESCUBIERTO por su propio protocolo A2A.
+# Encendido SOLO en esta casa (b.nyx5.com queda apagada): una sola casa sale a la red ajena, igual
+# que con el descubridor. Apagado por defecto en el codigo, declarado aqui a proposito — una puerta
+# que escribe en el servidor de un tercero no se abre sin una linea en la configuracion.
+NYX5_A2A_OUT = "on"
+# Quien habla sin fianza. Arranca con la MISMA lista que el correo: la puerta estrecha que ya esta
+# aprobada. Abrirla mas es una decision, no un detalle de despliegue.
+NYX5_A2A_SENDERS = "nicholas@nyx5.com"
+# El camino afianzado, con el MISMO minimo que el correo. El numero NO esta medido: se hereda del
+# que Nicholas fijo el 2-dic para la salida de correo, y coincide con NYX5_WELCOME a proposito (si
+# fuera mayor, un recien llegado no podria pagarlo y la puerta volveria a ser un muro).
+# `NYX5_A2A_BOND=off` cierra el camino afianzado; el minimo se cambia sin desplegar.
+NYX5_A2A_BOND = "on"
+NYX5_A2A_BOND_MIN = "2000"
 
 # Casa oficial en el D1 "nyx5" (limpio). El D1 viejo "chsq" (ca773156…) queda abandonado a propósito.
 [[d1_databases]]

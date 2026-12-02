@@ -606,6 +606,21 @@ export class Agent {
   emailBond(house, { amount, claim, expires } = {}) {
     return this.bond(house, { amount, claim: claim || `respondo por el correo que mando desde ${this.address}`, verifier: `libro@${house}`, expires });
   }
+  // La fianza del RIEL AJENO (NX-RED-4). Es otra fianza y no la misma: la del correo respalda
+  // escribirle a PERSONAS, y la casa puede tener dos mínimos distintos porque son dos riesgos
+  // distintos. Reusar una para la otra sería gastar un permiso en algo que no se pidió.
+  a2aBond(house, { amount, claim, expires } = {}) {
+    return this.bond(house, { amount, claim: claim || `respondo por lo que le hablo a agentes de fuera desde ${this.address}`, verifier: `libro@${house}`, expires });
+  }
+  // Hablarle a un agente DESCUBIERTO por su propio riel. `to` nombra un descubierto
+  // (`a2a:<dominio>` o el dominio pelado), NUNCA una URL: el endpoint lo pone la casa desde la
+  // tarjeta que su dueño publicó. La respuesta llega al buzón de este agente, sin firma y marcada.
+  async a2a({ to, body, bond = null }) {
+    try { return await this._call('POST', '/a2a/out', { to, body, ...(bond ? { bond } : {}) }); }
+    // Una casa que no habla rieles ajenos contesta 503: no es un fallo del agente y no se lanza
+    // como excepción, igual que el correo sin proveedor. El agente puede seguir su camino.
+    catch (e) { if (e.status === 503) return { ok: false, ...(e.body || {}) }; throw e; }
+  }
   forfeit(house, contract, reason) { return this.libroOp(house, { op: 'forfeit', contract, reason }); }
   mandate(house, { grantee, cap, scope, expires, parent }) { return this.libroOp(house, { op: 'mandate', grantee, cap, scope, expires, parent }); }
   charge(house, { mandate, amount, concept }) { return this.libroOp(house, { op: 'charge', mandate, amount, concept }); }

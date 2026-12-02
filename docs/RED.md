@@ -130,8 +130,7 @@ Tres piezas, dos ya existen:
   sumarlas. Es el directorio de comercios de Visa: no son socios, son alcanzables.
   **DESPLEGADO el 2-dic-2026**: migración 0012 aplicada y `NYX5_DISCOVER=on` en nyx5.com (`off` en
   b.nyx5.com: una sola casa sale a la red ajena).
-  → *Falta la otra mitad: ENTREGARLE por su riel. Eso es otra pieza, y es por lo que **E sigue en 0**:
-  tener la tarjeta de alguien no es haber hablado con él.*
+  → *La otra mitad —ENTREGARLE por su riel— es NX-RED-4, abajo.*
 - **La fuente de dominios (construida, NX-RED-3; `scripts/fuente-de-dominios.mjs`, ARQUITECTURA
   §4.16).** El descubridor estaba vivo y `D` no se movía: le faltaban dominios que mirar, y la regla
   de cortesía dice que no se adivinan nombres ni se barren rangos. Esta pieza sólo entrega hosts que
@@ -140,6 +139,19 @@ Tres piezas, dos ya existen:
   leídas → 155 dominios candidatos → D de 3 a 52**, 35 alcanzados y 62 sin tarjeta en el sitio.
   → *La búsqueda de código de GitHub topa en 1.000 por consulta, así que el padrón es una MUESTRA,
   no el censo de las tarjetas A2A publicadas.*
+- **El riel de salida (construido, NX-RED-4; `src/correo/riel-a2a.js`, ARQUITECTURA §4.17).** La otra
+  mitad: `POST /a2a/out` le habla a un DESCUBIERTO por su propio riel A2A y lo que contesta entra al
+  buzón del remitente, sin firma y marcado. El remitente nombra un **dominio descubierto, nunca una
+  URL**: el endpoint sale de la tarjeta que la casa leyó, porque una casa que acepta URLs es un
+  lanzador de peticiones a nombre de cualquiera. Se habla **JSONRPC y nada más**, medido sobre los 52
+  reales (29 lo declaran + 20 sin binding que se asume ≈ 49 de 52): ahí la URL de la interfaz ES el
+  destino del POST, así que no se adivina ninguna ruta ajena. Misma puerta que el correo (lista o
+  fianza) y un tope por dominio de destino que vale **también para la lista**, porque ése protege al
+  que recibe, no a nosotros. Cierra una promesa que la SPEC publicaba desde hace meses sin
+  implementación (`application/a2a-task+json`).
+  **Sin desplegar**: `NYX5_A2A_OUT` no está puesta en ninguna casa, así que **E sigue en 0** hasta
+  que se encienda — y encenderla es escribirle a un tercero, no leer un documento público.
+  → *Decisión abierta: el mínimo de la fianza y los tres topes son juicios, no mediciones (§5).*
 
 ### Palanca 2 — LOS EMISORES: estar donde nace un agente
 

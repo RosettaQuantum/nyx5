@@ -16,6 +16,9 @@
 //   NYX5_IDEAS         'on' para el buzón ideas@ (registra y confirma, nunca ejecuta; exige NYX5_VAULT_KEY)
 //   NYX5_MEDIDOR       'on' para el medidor (atiende pedidos de medición sin modelo; exige NYX5_VAULT_KEY)
 //   NYX5_DISCOVER      'on' para el descubridor (POST /admin/descubrir y GET /descubiertos; NX-RED-1)
+//   NYX5_A2A_OUT       'on' para hablarle a un descubierto por su riel (POST /a2a/out; NX-RED-4)
+//   NYX5_A2A_SENDERS   direcciones que hablan por el riel ajeno sin fianza (coma)
+//   NYX5_A2A_BOND      'off' cierra el camino con fianza  ·  NYX5_A2A_BOND_MIN  el mínimo en tokens
 //   DB                    binding D1
 
 import { Estafeta } from '../correo/estafeta.js';
@@ -165,6 +168,14 @@ function estafetaDesde(env) {
     // Nyx5. Se enciende por casa, nunca por estar en el módulo: las dos casas comparten este
     // archivo, y hace peticiones a dominios de terceros.
     descubridor: { enabled: cfg('DISCOVER') === 'on' },
+    // EL RIEL AJENO (src/correo/riel-a2a.js, NX-RED-4): hablarle a un descubierto por su propio
+    // protocolo. Se enciende por casa y APAGADO por defecto, por una razón más fuerte que la del
+    // descubridor: éste no LEE un documento publicado, ESCRIBE en el servidor de un tercero a
+    // pedido de un agente. `A2A_SENDERS` son las direcciones que hablan gratis; el resto pone
+    // fianza (`A2A_BOND=off` cierra ese camino). `A2A_BOND_MIN` es un PRECIO y lo decide Nicholas,
+    // así que vive en la configuración y se cambia sin desplegar.
+    a2a: { enabled: cfg('A2A_OUT') === 'on', senders: String(cfg('A2A_SENDERS') || '').split(','),
+      bond: cfg('A2A_BOND') !== 'off', bond_min: /^\d{1,9}$/.test(String(cfg('A2A_BOND_MIN') || '')) ? Number(cfg('A2A_BOND_MIN')) : undefined },
     log: (...a) => console.log(...a),
   });
   return instancia;
