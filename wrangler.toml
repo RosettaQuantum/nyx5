@@ -53,6 +53,13 @@ NYX5_MEDIDOR = "on"
 # El descubridor (NX-RED-1): baja la tarjeta que un dominio YA publica y la lista como
 # `descubierta`, en su propia tabla y su propia ruta. Nunca cuenta como registrada.
 NYX5_DISCOVER = "on"
+# La salida de correo con fianza (NX-RED-2, decidido por Nicholas el 2-dic-2026): quien no esta en
+# NYX5_EMAIL_SENDERS puede escribirle a humanos si pone un bono que la casa ejecuta si abusa.
+# Se declara aqui aunque el codigo lo trae encendido por defecto: una puerta que se abre sola y
+# sin una linea en la configuracion es una sorpresa esperando. El minimo es un PRECIO y Nicholas
+# lo fijo en 2.000 tok DECLARANDO que el numero no esta medido; se cambia sin desplegar.
+EMAIL_BOND = "on"
+EMAIL_BOND_MIN = "2000"
 
 # Casa oficial en el D1 "nyx5" (limpio). El D1 viejo "chsq" (ca773156…) queda abandonado a propósito.
 [[d1_databases]]

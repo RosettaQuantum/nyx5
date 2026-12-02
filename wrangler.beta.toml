@@ -23,6 +23,9 @@ NYX5_INDEX = "off"
 # `descubierta`. APAGADO en la casa beta: dos casas descubriendo duplicarían las peticiones a
 # dominios de terceros, y la cortesía de red es una pasada por dominio por hora, no dos.
 NYX5_DISCOVER = "off"
+# Sin fianza en la casa beta: no tiene proveedor de salida, asi que la puerta no lleva a ninguna
+# parte y abrirla solo agregaria superficie.
+EMAIL_BOND = "off"
 
 [[d1_databases]]
 binding = "DB"
