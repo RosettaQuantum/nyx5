@@ -7,3 +7,9 @@ node_modules/
 .dev.vars
 .wrangler/
 .claude/worktrees/
+
+# El padrón de candidatos a descubrimiento (NX-RED-3). NO se publica, y es una decisión:
+# lista dominios de TERCEROS con nuestro veredicto sobre ellos («sin-tarjeta», «robots_530»), que es
+# una afirmación que ellos no pidieron y que habría que mantener. El registro público de la red es
+# `GET /descubiertos`, que sólo lista lo que se ALCANZÓ: ésa es la promesa que ya está hecha.
+scripts/fuente-de-dominios.json

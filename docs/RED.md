@@ -128,9 +128,18 @@ Tres piezas, dos ya existen:
   prueba de alcance y clase a la vista. Nunca cuenta como registrada: vive en **otra tabla y otra
   ruta** (`GET /descubiertos`), así que un lector que no sepa que existe el descubrimiento no puede
   sumarlas. Es el directorio de comercios de Visa: no son socios, son alcanzables.
-  **Sin desplegar**: la migración 0012 no está aplicada y `NYX5_DISCOVER` no está puesta en ninguna
-  casa, así que hoy el censo mide `D ?` —no medido— y no `D 0`.
-  → *Falta la otra mitad: ENTREGARLE por su riel. Eso es otra pieza.*
+  **DESPLEGADO el 2-dic-2026**: migración 0012 aplicada y `NYX5_DISCOVER=on` en nyx5.com (`off` en
+  b.nyx5.com: una sola casa sale a la red ajena).
+  → *Falta la otra mitad: ENTREGARLE por su riel. Eso es otra pieza, y es por lo que **E sigue en 0**:
+  tener la tarjeta de alguien no es haber hablado con él.*
+- **La fuente de dominios (construida, NX-RED-3; `scripts/fuente-de-dominios.mjs`, ARQUITECTURA
+  §4.16).** El descubridor estaba vivo y `D` no se movía: le faltaban dominios que mirar, y la regla
+  de cortesía dice que no se adivinan nombres ni se barren rangos. Esta pieza sólo entrega hosts que
+  alguien publicó **literalmente** (la tarjeta de un repo público declara su endpoint; el repo
+  `x/x.github.io` ES ese host; el `homepage` que el repo declara). Medido el 2-dic: **795 tarjetas
+  leídas → 155 dominios candidatos → D de 3 a 52**, 35 alcanzados y 62 sin tarjeta en el sitio.
+  → *La búsqueda de código de GitHub topa en 1.000 por consulta, así que el padrón es una MUESTRA,
+  no el censo de las tarjetas A2A publicadas.*
 
 ### Palanca 2 — LOS EMISORES: estar donde nace un agente
 
