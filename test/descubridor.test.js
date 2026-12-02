@@ -299,7 +299,10 @@ test('una tarjeta a la que le faltan los campos obligatorios de la spec no deja 
 });
 
 test('un endpoint http, privado o con credenciales no se publica', () => {
-  for (const url of ['http://agents.ml', 'https://127.0.0.1/a2a', 'https://localhost/a2a', 'https://169.254.169.254/latest/meta-data', 'https://metadata.google.internal/x', 'https://u:p@agents.ml/a2a', 'https://interno.internal/a2a']) {
+  for (const url of ['http://agents.ml', 'https://127.0.0.1/a2a', 'https://localhost/a2a', 'https://169.254.169.254/latest/meta-data', 'https://metadata.google.internal/x', 'https://u:p@agents.ml/a2a', 'https://interno.internal/a2a',
+    // Un nombre SIN punto es de la red de quien lo lea: `localhost` ya caía, pero cualquier otro
+    // nombre interno pasaba por el borde.
+    'https://intranet/a2a', 'https://router/']) {
     assert.equal(esHttpsPublica(url), false, `${url} pasó como endpoint publicable`);
     assert.deepEqual(interfacesDe({ supportedInterfaces: [{ url, protocolBinding: 'JSONRPC', protocolVersion: '1.0' }] }), [], `${url} entró como interfaz`);
   }
@@ -380,6 +383,54 @@ test('robots.txt: se obedece el grupo que nos nombra, y la regla más larga gana
   assert.equal(robotsPermite('User-agent: *\nDisallow: /*.json$\n', '/agent-card.json.txt'), true);
   // Un comentario no es una regla.
   assert.equal(robotsPermite('# Disallow: /\nUser-agent: *\nAllow: /\n', '/x'), true);
+});
+
+test('el grupo que nos nombra se reconoce por BORDE de nombre, no por cualquier prefijo', () => {
+  // Un grupo que nos nombra manda sobre el `*` también cuando es MÁS permisivo, así que un
+  // prefijo libre convierte una línea de otro en un permiso que su dueño no nos dio.
+  const mas = (ua) => `User-agent: *\nDisallow: /\n\nUser-agent: ${ua}\nAllow: /\n`;
+  assert.equal(robotsPermite(mas('nyx5-descubridor'), '/x'), true, 'el nombre exacto tiene que valer');
+  assert.equal(robotsPermite(mas('nyx5'), '/x'), true, 'un prefijo hasta un guion tiene que valer');
+  assert.equal(robotsPermite(mas('NYX5-Descubridor'), '/x'), true, 'el nombre no distingue mayúsculas');
+  for (const ajeno of ['n', 'ny', 'nyx', 'nyx5-d', 'nyx5-desc', 'x', 'nyx6']) {
+    assert.equal(robotsPermite(mas(ajeno), '/x'), false, `«${ajeno}» nos dio un permiso que no es nuestro`);
+  }
+  // Y en el sentido prohibitivo pasa lo mismo: un prefijo ajeno no nos prohíbe tampoco.
+  const menos = (ua) => `User-agent: *\nAllow: /\n\nUser-agent: ${ua}\nDisallow: /\n`;
+  assert.equal(robotsPermite(menos('nyx5'), '/x'), false);
+  assert.equal(robotsPermite(menos('n'), '/x'), true);
+});
+
+test('un cuerpo SIN FIN se corta y la llamada vuelve; no se buferea entero', async () => {
+  // El servidor miente en `content-length` (dice 12) y manda para siempre. Por eso el tope cuenta
+  // lo que LLEGA y no la cabecera. Y por eso se lee en flujo: un `res.text()` pelado sobre este
+  // mismo cuerpo NO VUELVE NUNCA — el mutante de esta prueba no falla, se CUELGA, así que la
+  // carrera contra el reloj es parte del guardia.
+  let cancelado = false;
+  const trozo = new TextEncoder().encode('x'.repeat(64 * 1024));
+  const f = async (url) => {
+    if (String(url).endsWith('/robots.txt')) return new Response(ABIERTO, { status: 200 });
+    return new Response(new ReadableStream({
+      pull(c) { c.enqueue(trozo.slice()); },
+      cancel() { cancelado = true; },
+    }), { status: 200, headers: { 'content-type': 'application/json', 'content-length': '12' } });
+  };
+  const reloj = new Promise((_, mal) => setTimeout(() => mal(new Error('la bajada no volvio en 10 s: el cuerpo se esta leyendo entero')), 10_000).unref?.());
+  const r = await Promise.race([descubrirAgentes('infinito.com', { fetchImpl: f, guardar: false, respetarEspera: false }), reloj]);
+  assert.deepEqual(r.found, []);
+  assert.ok(r.skipped.some((s) => s.reason === `cuerpo_mayor_a_${CUERPO_MAX}`), JSON.stringify(r.skipped));
+  assert.ok(cancelado, 'no se cancelo la descarga: el otro lado sigue mandando');
+});
+
+test('un robots.txt que no se puede leer entero se lee como prohibición, igual que un 5xx', async () => {
+  const gigante = 'User-agent: *\nAllow: /\n' + '#'.repeat(CUERPO_MAX + 10);
+  const f = falso({
+    'https://robots-gigante.com/robots.txt': { status: 200, body: gigante, headers: { 'content-type': 'text/plain' } },
+    'https://robots-gigante.com/.well-known/agent-card.json': { status: 200, body: CARD_AGENTS_ML },
+  });
+  const r = await descubrirAgentes('robots-gigante.com', { fetchImpl: f, guardar: false, respetarEspera: false });
+  assert.deepEqual(r.found, []);
+  assert.deepEqual(r.skipped.map((s) => s.reason), [`robots_mayor_a_${CUERPO_MAX}`]);
 });
 
 test('un robots.txt que prohíbe deja la tarjeta sin bajar, y un 5xx también', async () => {

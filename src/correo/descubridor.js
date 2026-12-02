@@ -88,7 +88,13 @@ const NO_PUBLICOS = /\.(local|localhost|internal|test|example|invalid|onion|lan|
 export const esHttpsPublica = (u) => {
   try {
     const x = new URL(String(u || ''));
-    return x.protocol === 'https:' && !HOST_PRIVADO.test(x.hostname) && !NO_PUBLICOS.test(`.${x.hostname}`) && !x.username && !x.password;
+    // El punto es parte de la lista: un nombre SIN punto es de la red de quien lo lea
+    // (`https://intranet/a2a`, `https://router/`), así que ni se publica ni se pide. `localhost`
+    // ya lo cazaba `HOST_PRIVADO`, pero cualquier otro nombre interno se colaba por el borde.
+    const corchetes = x.hostname.startsWith('[');
+    return x.protocol === 'https:' && (corchetes || x.hostname.includes('.'))
+      && !HOST_PRIVADO.test(x.hostname) && !NO_PUBLICOS.test(`.${x.hostname}`)
+      && !x.username && !x.password;
   } catch { return false; }
 };
 
@@ -125,6 +131,15 @@ const patronRuta = (p) => {
   return new RegExp(`^${esc}${anclaFin ? '$' : ''}`);
 };
 
+// ¿Nos nombra a nosotros el `user-agent` de un grupo? Exacto, o un prefijo que termine en un
+// BORDE de nombre (`nyx5` sí, porque lo que sigue en el nuestro es un guion; `n` no).
+//
+// Por qué el borde y no un `startsWith` pelado, que es lo que hace medio mundo: el grupo que nos
+// nombra MANDA sobre el `*`, también cuando es más permisivo. Con prefijo libre, un
+// `User-agent: n` con `Allow: /` nos habilitaría a entrar donde el `*` dice `Disallow: /`, o sea
+// una línea de otro nos daría permiso que su dueño no nos dio. Falla hacia obedecer al `*`.
+const nosNombra = (valor, token) => valor === token || (token.startsWith(valor) && /[-_/.]/.test(token[valor.length] || ''));
+
 export function robotsPermite(txt, ruta, ua = UA) {
   const token = String(ua).split('/')[0].toLowerCase();
   // Grupos: líneas `user-agent` consecutivas abren (o siguen abriendo) un grupo; la primera
@@ -153,7 +168,7 @@ export function robotsPermite(txt, ruta, ua = UA) {
   for (const g of grupos) {
     for (const a of g.agentes) {
       if (a === '*') { if (mejor < 0) { elegido = g; mejor = 0; } continue; }
-      if (token.startsWith(a) && a.length > mejor) { elegido = g; mejor = a.length; }
+      if (nosNombra(a, token) && a.length > mejor) { elegido = g; mejor = a.length; }
     }
   }
   if (!elegido) return true;                      // nadie habla de nosotros: se puede
@@ -176,9 +191,15 @@ export async function leerRobots(dominio, { fetchImpl = globalThis.fetch, timeou
   try {
     const res = await fetchImpl(`https://${dominio}${RUTA_ROBOTS}`, { method: 'GET', redirect: 'manual', headers: { 'user-agent': UA, accept: 'text/plain' }, signal: AbortSignal.timeout(timeoutMs) });
     if (res.status >= 500) return { abierto: false, razon: `robots_${res.status}` };
-    if (!res.ok) return { abierto: true, txt: '' };               // 404, 403, un 301 que no seguimos
-    const txt = (await res.text()).slice(0, CUERPO_MAX);
-    return { abierto: true, txt };
+    // 404, 403 y también un 3xx que no seguimos: el RFC manda tratar un robots.txt que no se
+    // alcanza por redirecciones como «no disponible», que es la misma rama del 4xx. Declarado:
+    // un sitio que sirva su robots.txt por 301 nos sale como sitio sin robots.txt.
+    if (!res.ok) return { abierto: true, txt: '' };
+    const r = await leerAcotado(res, CUERPO_MAX);
+    // Un robots.txt más grande que el tope no se puede leer entero, así que no se puede saber si
+    // nos dejan: misma rama que el 5xx.
+    if (r.grande) return { abierto: false, razon: `robots_mayor_a_${CUERPO_MAX}` };
+    return { abierto: true, txt: r.crudo };
   } catch (e) {
     return { abierto: false, razon: `robots_inalcanzable:${e.name || 'error'}` };
   }
@@ -250,12 +271,37 @@ export function normalizarA2A(card, { domain, source_url, fetched_at, sha256, by
 }
 
 // ---------- el descubrimiento ----------
+// Lee hasta `CUERPO_MAX` bytes y CORTA LA DESCARGA ahí. No es un detalle de estilo: un
+// `res.text()` pelado se traga lo que el otro lado quiera mandar, así que un dominio hostil tumba
+// la casa con un cuerpo de un giga. `content-length` no sirve de guardia (lo escribe el mismo
+// servidor y puede mentir o no venir): se cuenta lo que LLEGA, como `size` en verifica@.
+//
+// La misma lógica vive en `leerCuerpo` de `src/libro/verifica.js` y no está compartida a
+// propósito: para compartirla hay que exportarla desde el árbitro de los escrows o mudarla a un
+// módulo nuevo, y ninguna de las dos cosas se hace de pasada en esta pieza. Está declarado.
+const leerAcotado = async (res, max) => {
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    const bytes = new TextEncoder().encode(String(await res.text()));
+    return bytes.byteLength > max ? { grande: true } : { crudo: new TextDecoder().decode(bytes) };
+  }
+  const lector = res.body.getReader();
+  const partes = []; let n = 0;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { try { await lector.cancel(); } catch { /* ya no hace falta lo que falta */ } return { grande: true }; }
+    partes.push(value);
+  }
+  const buf = new Uint8Array(n); let o = 0;
+  for (const p of partes) { buf.set(p, o); o += p.byteLength; }
+  return { crudo: new TextDecoder().decode(buf) };
+};
+
 const bajar = async (url, { fetchImpl, timeoutMs, accept = 'application/json' }) => {
   const res = await fetchImpl(url, { method: 'GET', redirect: 'manual', headers: { 'user-agent': UA, accept }, signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) return { status: res.status };
-  const crudo = await res.text();
-  if (crudo.length > CUERPO_MAX) return { status: res.status, grande: true };
-  return { status: res.status, crudo };
+  return { status: res.status, ...(await leerAcotado(res, CUERPO_MAX)) };
 };
 
 /**
