@@ -63,7 +63,7 @@ src/nucleo/keccak.js     Keccak-256 (el de Ethereum, NO sha3-256) en JS puro; sr
 docs/interop/            mapeos contra otros protocolos (ap2.md, x402.md) con la regla de los cuatro veredictos
 test/                    correo · libro · registro · invariantes+D1 · indice · concurrencia · altos ·
                          diferidos · aval · email · mcp · unirse · verifica · tareas · instrumentacion ·
-                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo -> `npm test` (744)
+                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · email-fianza -> `npm test` (759)
 test/_migraciones.js     todas las migraciones en orden (agregar una .sql no exige tocar cada suite)
 scripts/revision-adversarial.{md,mjs}  el guion adversarial por versión (NX-903) y su parte automatizable
 docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y producción
@@ -72,7 +72,7 @@ docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y p
 ## Comandos
 
 ```
-npm test                 # 744 pruebas, todas deben pasar antes de cualquier commit
+npm test                 # 759 pruebas, todas deben pasar antes de cualquier commit
 npm run revision         # revisión adversarial automatizable contra una casa local (scripts/revision-adversarial.md)
 node demo/edge-local.mjs # el código del edge sobre NODE (CSP, parseo, HEAD). NO es workerd: ver trampas
 npx wrangler dev --port 8790 --local   # el Worker en workerd REAL (.dev.vars + d1 execute --local)
@@ -1062,3 +1062,62 @@ completa— sino que la revisión pudiera ocurrir sin que alguien reenviara las 
   descarta sin procesar. Para el ciclo de la demo eso se cubre con `nyx5 escuchar --exec` del lado
   del ejecutor, que entrega el aviso completo al comando. Tampoco hay campo `reviewer`: el revisor
   sigue siendo quien encargó, y cambiar quién cierra es autoridad y lo decide Nicholas.
+
+### 2-dic-2026 — LA SALIDA DE CORREO CON FIANZA (rama `email-fianza`, NX-RED-2)
+`emailOut` + `_fianzaDeCorreo` + `_frenosDeCorreo` + `decomisarFianzaCorreo` en la estafeta,
+`FIANZA_CORREO` en `src/puentes/email.js`, `Agent.emailBond`, el campo `bond` en `nyx5_email` y en
+`POST /email/out`, `test/email-fianza.test.js` (15 pruebas, 19 mutantes que gritan), SPEC §10,
+ARQUITECTURA §4.14. Sale de `docs/RED.md` §1 («Visa no cerró el fraude: le puso precio») y §5: la
+palanca de alcance más grande que tenemos es el puente de correo, y estaba CERRADA.
+
+- **La lista sigue mandando.** Una dirección de `email.senders` escribe sin fianza y sin topes
+  nuevos: es la puerta que Nicholas aprobó el 11-sep y no se le cambia el caudal. La fianza es un
+  camino ADICIONAL y el 403 de siempre —con su texto, byte a byte— sigue siendo el default.
+- **La fianza se declara EN EL ENVÍO, no en la tarjeta**, y no es gusto: hay que releer el contrato
+  del Libro en cada envío (puede quedar ejecutado un segundo después), y un campo así no gana nada
+  viviendo en un documento que el resolutor y las otras casas CACHEAN y FIJAN. Además la tarjeta es
+  pública y certificada. El aval de ENTRADA ya lleva su `{voucher, bond}` en el sobre: un
+  mecanismo, un solo lugar.
+- **Las mismas comprobaciones del aval de entrada**, que es el modelo y no se reinventa, más dos:
+  la beneficiaria tiene que ser la cuenta de la casa, y la casa (`libro@<casa>`) su verificador o su
+  árbitro. Lo último no es formalidad: `forfeit` sólo lo corren el verificador o el árbitro, así que
+  sin eso la casa mira la plata y no la puede tocar. **Un bono que nadie puede ejecutar es un
+  depósito, no una fianza.**
+- **`expires` NO se mira, a propósito**: el Libro tampoco lo mira al ejecutar, y es la única forma
+  que tiene el agente de recuperar su plata sin pedírsela a la casa (pasada la fecha, el afianzado
+  libera la suya); al liberarla el estado deja de ser `posted` y la puerta se cierra sola. Una regla
+  más estricta aquí retendría trabajo bueno sobre un campo que el Libro ignora.
+- **El mínimo (2.000 tok) es un PRECIO y NO está medido**, y hay que decirlo: no hay ni un caso de
+  abuso de esta puerta —nunca estuvo abierta— ni una medición de lo que vale una corrida de spam. El
+  número es un juicio con una referencia real (bienvenida CERO desde el 10-sep, y el catálogo
+  sembrado completo da 800 netos: 2.000 es ese catálogo dos veces). **Lo decide Nicholas**;
+  `NYX5_EMAIL_BOND_MIN` lo cambia sin desplegar y `EMAIL_BOND=off` apaga el camino entero.
+- **EL DECOMISO ES MANUAL, dicho sin maquillar.** La casa no tiene ninguna evidencia honesta de que
+  un correo que salió fue abuso: el único testigo es el que lo recibe, y su queja no llega aquí —el
+  `Reply-To` apunta al buzón DEL AGENTE (es lo que hace que la respuesta vuelva, y no se toca) y del
+  proveedor de salida no se ingiere nada, no hay ruta de webhook de Resend en esta casa. Disparar un
+  decomiso con lo que sí observamos (volumen, destinatarios) le saca plata real a un agente que
+  puede no haber hecho nada: precisión sobre cobertura. Así que es un depósito que la casa PUEDE
+  ejecutar cuando una persona decide que hubo abuso, por `POST /admin/email-bond/forfeit` (razón
+  OBLIGATORIA, autorización ANTES de mirar si existe para que la ruta no sea un oráculo), y por
+  dentro el camino de siempre: un sobre firmado de `libro@` a `libro@` por `inbound` (invariante 2).
+  **Automatizarlo exige primero ingerir las quejas del proveedor, y eso es otra pieza.**
+- **El rastro va ANTES de llamar al proveedor** (`email_out_bonded { bond, amount, to_domain }`): un
+  502 no distingue «no salió» de «salió y no contestó», así que el rastro tiene que ser
+  SUPERCONJUNTO de lo que salió, no un subconjunto. Va el DOMINIO del destinatario y no su
+  dirección: el registro de eventos de la casa no es lugar para el correo de un tercero.
+- **Dos frenos, sólo sobre el camino afianzado** y con contador PROPIO (`tasa-correo`): 10 por
+  minuto y 50 por día UTC, por dirección. Reusar el límite de la casa (120 sobres/min) habría dejado
+  que una fianza comprara un estallido de 120 correos a personas. Una dirección mal escrita se
+  rechaza antes de los frenos: no es un envío y no puede comerle el día a quien sí puso fianza.
+- **Trampa del guard de puertos**: un contador `let puerto = N` tiene reservado un bloque de DIEZ, y
+  esta suite levanta quince casas. `npm test` se cayó en `puertos.test.js`, no en la suite nueva.
+  Los puertos van declarados uno a uno (`const P1 = 4935, …, P15 = 4949`), que es lo que el guard
+  puede ver; una lista en un array quedaría invisible para él, que es justo el agujero que cierra.
+- **NO cubre**: el agente lleva el id de la fianza en cada envío (no hay campo en la tarjeta); el
+  cupo del día cuenta intentos que pasaron la puerta, no correos entregados (un 503 por falta de
+  proveedor ya lo gastó); el rastro guarda el dominio, así que dos quejas del mismo dominio no se
+  distinguen; y la fianza se identifica por su FORMA (puesta por el remitente, con la casa de
+  beneficiaria y de árbitro), no por un campo de propósito — si algún día hay un segundo tipo de
+  fianza hacia la casa, hará falta ese campo. **Sin desplegar**: ninguna casa tiene el camino
+  probado contra producción y el mínimo sigue esperando el número de Nicholas.

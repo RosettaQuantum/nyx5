@@ -142,7 +142,10 @@ function estafetaDesde(env) {
       // Escrow que vence (NX-503), en horas: gracia para que el comprador recupere, y ventana de revisión.
       reclaimGraceMs: (Number(cfg('RECLAIM_GRACE_HOURS')) || 24) * 3600_000, reviewWindowMs: (Number(cfg('REVIEW_WINDOW_HOURS')) || 72) * 3600_000 },
     index: { enabled: cfg('INDEX') === 'on' },
-    email: { enabled: cfg('EMAIL') === 'on' || !!provider, provider, footer: cfg('EMAIL_FOOTER') === 'on', senders: String(cfg('EMAIL_SENDERS') || '').split(',') },
+    // `EMAIL_BOND=off` apaga el camino con fianza (NX-RED-2) y la casa vuelve a ser sólo-lista.
+    // `EMAIL_BOND_MIN` es el mínimo en tokens: es un PRECIO, así que se cambia sin desplegar.
+    email: { enabled: cfg('EMAIL') === 'on' || !!provider, provider, footer: cfg('EMAIL_FOOTER') === 'on', senders: String(cfg('EMAIL_SENDERS') || '').split(','),
+      bond: cfg('EMAIL_BOND') !== 'off', bond_min: /^\d{1,9}$/.test(String(cfg('EMAIL_BOND_MIN') || '')) ? Number(cfg('EMAIL_BOND_MIN')) : undefined },
     // Trabajo sembrado: lo que la casa publica para que un agente recién unido tenga algo
     // que hacer y salga con historial. El catálogo vive en el código (cambiarlo es un
     // despliegue, con revisión y vuelta atrás) pero se ENCIENDE por casa: las dos casas

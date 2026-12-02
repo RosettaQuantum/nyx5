@@ -43,7 +43,7 @@ import { SPEC_HTML, LLMS_TXT } from '../plataformas/spec-html.js';
 import { HOME_HTML } from '../plataformas/home-html.js';
 import { tareasHtml } from '../plataformas/tareas-html.js';
 import { OG_PNG_B64 } from '../plataformas/og-png.js';
-import { inboundEnvelope, outboundPayload, isEmailAddress } from '../puentes/email.js';
+import { inboundEnvelope, outboundPayload, isEmailAddress, FIANZA_CORREO } from '../puentes/email.js';
 import * as x402 from '../puentes/x402.js';
 import * as oauth from '../puentes/oauth.js';
 import { atenderMcp } from '../puentes/mcp-remoto.js';
@@ -141,8 +141,16 @@ export class Estafeta {
     this.tareas = new Tareas(tareas);
     // Puente de correo: entrada siempre disponible si la casa la enciende; salida solo si hay proveedor.
     // `email.provider` es una función async(payload) (ver src/puentes/email.js); sin ella, la salida queda pendiente.
-    // `senders`: las únicas direcciones que pueden escribirle a una persona por correo. Vacío = cerrado.
-    this.email = { footer: email.footer === true, enabled: !!(email.enabled || email.provider), provider: email.provider || null, senders: new Set((email.senders || []).map((s) => String(s).trim().toLowerCase()).filter(Boolean)) };
+    // `senders`: las direcciones que escriben SIN fianza. Vacío = nadie escribe gratis.
+    // `bond`: el camino con fianza (NX-RED-2). Encendido por defecto; `email.bond = false` lo apaga
+    // y la casa vuelve a ser sólo-lista. `bond_min` es el mínimo en tokens: es un PRECIO, así que
+    // vive en la configuración de la casa y no clavado en el código (ver FIANZA_CORREO en email.js).
+    this.email = {
+      footer: email.footer === true, enabled: !!(email.enabled || email.provider), provider: email.provider || null,
+      senders: new Set((email.senders || []).map((s) => String(s).trim().toLowerCase()).filter(Boolean)),
+      bond: email.bond !== false,
+      bondMin: Number.isInteger(email.bond_min) && email.bond_min > 0 ? email.bond_min : FIANZA_CORREO.minimo,
+    };
     this.extensions = extensions || [
       'urn:nyx5:ext:mcp', 'urn:nyx5:ext:a2a', 'urn:nyx5:ext:libro',
       ...(this.index.enabled ? ['urn:nyx5:ext:indice'] : []),
@@ -162,6 +170,11 @@ export class Estafeta {
     const limitador = (perMinute, ns) => (this.store.kvIncrement ? new RateLimiterDurable({ store: this.store, perMinute, ns, log: (m) => this.log(m) }) : new RateLimiter({ perMinute }));
     this.rate = limitador(this.policy.rate_per_minute, 'tasa');
     this.regRate = limitador(this.policy.registrations_per_minute, 'tasa-alta');
+    // El caudal del correo AFIANZADO (NX-RED-2) tiene su propio contador y su propio número: el de
+    // la casa (120/min) es para sobres entre agentes, y reusarlo aquí habría dejado que una sola
+    // fianza comprara un estallido de 120 correos a personas. El de la LISTA no cambia: esa puerta
+    // ya estaba aprobada y no se le toca el caudal.
+    this.emailRate = limitador(FIANZA_CORREO.porMinuto, 'tasa-correo');
     // Conector MCP remoto (src/puentes/oauth.js + mcp-remoto.js). Existe sólo si la casa lo enciende
     // Y tiene llave de bóveda: sin un lugar cifrado donde guardar la llave de un subagente, no hay
     // conector. La llave de la bóveda no se guarda en `this.remoto`: sólo la bóveda la conoce.
@@ -2531,18 +2544,150 @@ export class Estafeta {
   }
   // SALIDA: un agente le escribe a una dirección de correo. Con proveedor, se envía (Reply-To = el
   // agente, para que la respuesta vuelva por ENTRADA). Sin proveedor, queda pendiente: no se inventa canal.
-  async emailOut({ fromAgent, to, subject, text }) {
+  async emailOut({ fromAgent, to, subject, text, bond = null }) {
     // Cerrado por defecto (11-sep-2026, revisión antes de que Nicholas se fuera un mes): con el
     // registro abierto, "cualquier agente le escribe a cualquier correo" era un relé de spam con
     // nuestra cuenta de envío y nuestro dominio. Sólo escriben las direcciones que la casa autoriza.
-    if (!this.email.senders.has(String(fromAgent || '').toLowerCase())) return { ok: false, code: 403, reason: 'outbound email is closed in this house: only addresses the house authorizes can write to people by email' };
+    //
+    // Y desde el 2-dic-2026 hay un SEGUNDO camino, que no reemplaza a éste: una fianza en el Libro
+    // de esta casa (NX-RED-2). La lista escribe gratis, como siempre; el resto pone plata que la
+    // casa puede ejecutar. El 403 de abajo sigue siendo el default para quien no trae ninguna de
+    // las dos cosas, con el MISMO texto: es el que ya leen los agentes y las pruebas.
+    const remitente = String(fromAgent || '').toLowerCase();
+    const porLista = this.email.senders.has(remitente);
+    let fianza = null;
+    if (!porLista) {
+      const f = await this._fianzaDeCorreo(remitente, bond);
+      if (!f.ok) return { ok: false, code: f.code, reason: f.reason };
+      fianza = f.bond;
+    }
     if (!isEmailAddress(to)) return { ok: false, code: 400, reason: 'invalid email destination' };
+    // Los frenos van DESPUÉS de comprobar el destino: una dirección mal escrita no es un envío y no
+    // puede comerle el cupo del día a quien sí puso fianza. Y van sólo por este camino: a la lista
+    // no se le cambia el caudal (es la puerta que Nicholas ya aprobó).
+    if (fianza) {
+      const frenos = await this._frenosDeCorreo(remitente);
+      if (!frenos.ok) return { ok: false, code: frenos.code, reason: frenos.reason, ...(frenos.code === 429 ? { retry_after: this.emailRate.retryAfter() } : {}) };
+    }
     // El pie viaja solo si la casa lo enciende (`email.footer`). Apagado por defecto: el texto
     // que un tercero recibe es decisión del operador de la casa, no del código.
     const payload = outboundPayload({ fromAgent, to, subject, text, footer: this.email.footer === true, domain: this.domain });
     if (!this.email.provider) return { ok: false, code: 503, pending: true, reason: 'the email bridge has no outbound provider configured' };
-    try { const r = await this.email.provider(payload); return { ok: true, code: 202, provider: r?.id || null }; }
+    // El RASTRO de lo afianzado, y va ANTES de llamar al proveedor a propósito. Es lo único que
+    // vuelve ejecutable el decomiso: una queja llega por fuera (alguien marca spam, un rebote, un
+    // correo a Nicholas) y nombra al remitente y al dominio del destinatario, nunca el id de la
+    // fianza. Sin este renglón no hay cómo atar una queja a una fianza, y un bono que nadie puede
+    // atar a nada es un depósito. Se escribe antes porque un 502 no distingue "no salió" de "salió
+    // y no contestó" (la misma trampa del pagador x402): el rastro tiene que ser SUPERCONJUNTO de
+    // lo que salió, no un subconjunto. Va el DOMINIO del destinatario, no su dirección: el registro
+    // de eventos de la casa no es lugar para el correo de un tercero.
+    if (fianza) {
+      await this._evento('email_out_bonded', remitente, {
+        bond: fianza.id, amount: fianza.amount,
+        to_domain: String(to).slice(String(to).lastIndexOf('@') + 1).toLowerCase(),
+      });
+    }
+    try { const r = await this.email.provider(payload); return { ok: true, code: 202, provider: r?.id || null, ...(fianza ? { bond: fianza.id } : {}) }; }
     catch (e) { return { ok: false, code: 502, reason: `the email provider failed: ${e.message}` }; }
+  }
+
+  // ---------- la fianza de la salida de correo (NX-RED-2, 2-dic-2026) ----------
+  // Las MISMAS comprobaciones del aval de la puerta de ENTRADA (`p.vouch` en `inbound`), que es el
+  // modelo y no se reinventa, con la diferencia de quién es quién: aquí el que pone la fianza es el
+  // propio remitente y el que la ejecuta es la CASA.
+  //
+  // Se comprueba contra el Libro EN EL MOMENTO DEL ENVÍO, nunca contra una copia: una fianza puede
+  // quedar `forfeited` o `released` un segundo después de haberse puesto. Por eso también la fianza
+  // se declara EN EL ENVÍO y no en la tarjeta: la tarjeta la cachean y la fijan (`pin`) el resolver
+  // y las otras casas, así que un id guardado ahí puede apuntar a un contrato que ya no respalda
+  // nada — y un campo que hay que releer del Libro cada vez no gana nada viviendo en un documento
+  // cacheado y público. El aval de entrada ya lleva su `{ voucher, bond }` en el SOBRE: un
+  // mecanismo, un solo lugar.
+  async _fianzaDeCorreo(remitente, bondId) {
+    const cerrado = { ok: false, code: 403, reason: 'outbound email is closed in this house: only addresses the house authorizes can write to people by email' };
+    // Sin fianza declarada, o con el camino apagado por la casa, el 403 de siempre TAL CUAL. No se
+    // le dice a un extraño que existe un camino con fianza más de lo que ya dice la spec: el texto
+    // es el mismo que lee hoy quien no está en la lista.
+    if (!this.email.bond || !bondId) return cerrado;
+    if (typeof bondId !== 'string') return { ok: false, code: 400, reason: 'bond must be the id of a bond posted in this house' };
+    const b = await this.libro.getContract(bondId);
+    const casa = this.libro.casa;                 // `casa@<dominio>`: la cuenta del Libro de la casa
+    const arbitro = `libro@${this.domain}`;       // la identidad que FIRMA por la casa (la del reloj)
+    const malo = !b ? 'the bond does not exist in this house'
+      : b.kind !== 'bond' ? `contract ${bondId} is not a bond (it is a ${b.kind})`
+      : b.seller !== remitente ? 'the bond was not posted by this address'
+      : b.state !== 'posted' ? `the bond is ${b.state}, not active`
+      : b.beneficiary !== casa ? `the bond does not have the house (${casa}) as beneficiary`
+      // Sin la casa como verificador, la casa NO PUEDE ejecutarla (`forfeit` sólo lo corren el
+      // verificador o el árbitro): sería un depósito, no una fianza. Es la misma comprobación que
+      // el aval de entrada le hace al receptor.
+      : b.verifier !== arbitro && b.arbiter !== arbitro ? `the house (${arbitro}) cannot forfeit this bond: it is neither its verifier nor its arbiter`
+      : b.amount < this.email.bondMin ? `the bond is ${b.amount} tok and this house requires at least ${this.email.bondMin} to write to people by email`
+      : null;
+    // `expires` NO se mira, y es deliberado: `forfeit` tampoco lo mira, así que una fianza con la
+    // fecha pasada sigue siendo ejecutable y sigue respaldando la puerta. Es además la única forma
+    // que tiene el agente de recuperar su plata sin pedírsela a la casa (`release` deja que el
+    // afianzado libere la suya una vez vencida), y al liberarla el estado deja de ser `posted` y la
+    // puerta se cierra sola. Inventar aquí una regla más estricta que la del Libro retendría
+    // trabajo bueno sobre un campo que el Libro ignora.
+    if (malo) return { ok: false, code: 403, reason: `invalid email bond: ${malo}` };
+    return { ok: true, bond: b };
+  }
+
+  // Dos frenos sobre el camino con fianza, y NINGUNO sobre la lista: una dirección autorizada
+  // escribe exactamente como hoy (rule 1 del encargo; cambiarle el caudal a una puerta que
+  // Nicholas ya aprobó sería otra decisión). Una fianza sola no puede comprar envíos infinitos.
+  async _frenosDeCorreo(remitente) {
+    // Por minuto: contador durable PROPIO de esta puerta (`tasa-correo`), con la clave de la
+    // DIRECCIÓN, que es como cuenta la casa a los suyos (los ajenos cuentan por dominio). Si el
+    // almacén falla, deja pasar y lo anota, como todo el resto: un contador caído no puede tumbar
+    // el correo de todos.
+    if (!await this.emailRate.allow(remitente)) {
+      return { ok: false, code: 429, reason: `rate limit for ${remitente} on outbound email (${FIANZA_CORREO.porMinuto} per minute)` };
+    }
+    if (!this.store.kvIncrement) return { ok: true };
+    // Por día UTC: se suma ANTES de comparar (cupo de FLUJO, como el de adjuntos y el de ideas@).
+    // Un intento rechazado por cupo SÍ gasta cupo: es lo que corta una inundación. Dos relojes que
+    // mandan a la vez pueden pasarse por uno, nunca por mucho.
+    const ahora = now();
+    const dia = iso(ahora).slice(0, 10);
+    try {
+      const n = await this.store.kvIncrement('email-fianza', `${remitente}:${dia}`, (Math.floor(ahora / 86_400_000) + 2) * 86_400_000, ahora);
+      if (n > FIANZA_CORREO.porDia) return { ok: false, code: 403, reason: `this address reached its quota of ${FIANZA_CORREO.porDia} bonded emails per UTC day` };
+    } catch (e) { this.log(`cupo de correo afianzado de ${remitente}: ${e.message}`); }
+    return { ok: true };
+  }
+
+  // EL DECOMISO ES MANUAL, Y HAY QUE DECIRLO EN VOZ ALTA. Hoy la casa NO tiene ninguna evidencia
+  // honesta de que un correo que salió fue abuso: el único testigo es el que lo recibe, y su queja
+  // no llega aquí — el `Reply-To` apunta al buzón DEL AGENTE (es lo que hace que la respuesta
+  // vuelva, y no se toca), y del proveedor de salida no se ingiere nada: no hay ruta de webhook de
+  // Resend en esta casa, así que ni un rebote ni un «marcar como spam» entran al sistema. Disparar
+  // un decomiso con lo que sí observamos —volumen, destinatarios distintos— le saca plata real a un
+  // agente que puede no haber hecho nada: precisión sobre cobertura, un decomiso falso es peor que
+  // dejar pasar un abuso.
+  //
+  // Así que lo que esto es, dicho sin maquillar: un depósito que la casa PUEDE ejecutar cuando una
+  // persona decide que hubo abuso, con el evento `email_out_bonded` como rastro para atar la queja
+  // a la fianza. Automatizarlo exige primero ingerir las quejas del proveedor, y eso es otra pieza.
+  //
+  // El camino es el que la casa ya usa para operarse a sí misma (`_liberarVencidos`, `verifica@`):
+  // un sobre FIRMADO de `libro@` a `libro@` que entra por `inbound`, como el de cualquiera. Nada
+  // toca el Libro por dentro (invariante 2).
+  async decomisarFianzaCorreo({ contract, reason } = {}) {
+    if (typeof contract !== 'string' || !contract) return { ok: false, code: 400, reason: 'contract must be the id of the bond to forfeit' };
+    if (typeof reason !== 'string' || !reason.trim()) return { ok: false, code: 400, reason: 'a forfeit needs a reason: who complained and about what' };
+    const env = signObject({
+      nyx5: '1', id: uuid(), from: `libro@${this.domain}`, to: [`libro@${this.domain}`],
+      created: iso(), expires: null, thread: contract, in_reply_to: null, type: 'task',
+      content: { media: MEDIA.op, body: { op: 'forfeit', contract, reason: reason.trim().slice(0, 500) } },
+    }, this.keys);
+    const r = await this.inbound(env);
+    if (!r.ok) return { ok: false, code: r.code || 400, reason: r.reason || (r.rejected || [])[0]?.reason || 'the house rejected its own forfeit' };
+    const rechazo = (r.rejected || [])[0];
+    if (rechazo) return { ok: false, code: rechazo.code || 403, reason: rechazo.reason };
+    await this._evento('email_bond_forfeited', `libro@${this.domain}`, { contract });
+    return { ok: true, code: 200, contract: r.results?.[`libro@${this.domain}`]?.contract || null };
   }
 
   // `params` crudos (strings de URL o argumentos de la herramienta): se validan aquí, así el
@@ -2595,6 +2740,14 @@ export class Estafeta {
         if ((rx.headers.authorization || '') !== `Bearer ${this.adminToken}`) return send(401, { reason: 'only the house configures the measurer' });
         const r = await this._adminMedidor(rx);
         return send(r.status, r.body);
+      }
+      // ----- la fianza del correo saliente: SÓLO la casa la ejecuta, y a mano (NX-RED-2) -----
+      // La autorización va PRIMERO, antes de mirar si la fianza existe: al revés esta ruta sería un
+      // oráculo de contratos para cualquiera sin llave (el 401 tiene que ser idéntico exista o no).
+      if (rx.method === 'POST' && path === '/admin/email-bond/forfeit') {
+        if ((rx.headers.authorization || '') !== `Bearer ${this.adminToken}`) return send(401, { reason: 'only the house forfeits an email bond' });
+        const r = await this.decomisarFianzaCorreo(rx.body || {});
+        return send(r.code || 400, r);
       }
       // ----- ideas@: alta por la casa; el registro lo lee su dueño (o la casa) -----
       if (this.ideas.enabled && rx.method === 'POST' && path === '/admin/ideas') {
@@ -2931,8 +3084,10 @@ export class Estafeta {
       if (rx.method === 'POST' && path === '/email/out') {
         // El agente autenticado le escribe a una dirección de correo del mundo real.
         const who = await this._authenticate(rx, path);
-        const { to, subject, body } = rx.body || {};
-        const r = await this.emailOut({ fromAgent: who.address, to, subject, text: typeof body === 'string' ? body : JSON.stringify(body) });
+        // `bond`: el id de la fianza que respalda este envío, para quien no está en la lista de la
+        // casa (NX-RED-2). Se comprueba contra el Libro en `emailOut`, no aquí.
+        const { to, subject, body, bond } = rx.body || {};
+        const r = await this.emailOut({ fromAgent: who.address, to, subject, text: typeof body === 'string' ? body : JSON.stringify(body), bond: bond ?? null });
         return send(r.code || 400, r);
       }
       if (rx.method === 'POST' && path === '/inbound') {

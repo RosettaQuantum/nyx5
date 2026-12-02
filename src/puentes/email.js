@@ -156,3 +156,29 @@ export function resendProvider({ apiKey, sender, fetchImpl = globalThis.fetch } 
     return res.json().catch(() => ({}));
   };
 }
+
+// ---------- La fianza de la salida (NX-RED-2, 2-dic-2026) ----------
+//
+// La salida de correo estaba CERRADA a una lista de direcciones (11-sep-2026) y la razón sigue
+// siendo correcta: con el registro abierto, «cualquier agente le escribe a cualquier correo» es un
+// relé de spam con el dominio y la cuenta de envío de la casa. Nicholas decidió el 2-dic abrirla
+// con PRECIO en vez de con puerta: le escribe a humanos quien pone un bono que la casa ejecuta si
+// abusa. El dominio queda respaldado por plata del que manda, no por una lista.
+//
+// LA LISTA SIGUE MANDANDO: una dirección de `email.senders` escribe sin fianza, igual que hoy. La
+// fianza es un camino ADICIONAL, y el 403 de siempre sigue siendo el default para quien no tiene
+// ni lo uno ni lo otro.
+//
+// EL MÍNIMO NO ESTÁ MEDIDO, y hay que decirlo: no tenemos ni un caso de abuso de esta puerta (la
+// salida nunca estuvo abierta) ni una medición de lo que vale una corrida de spam. El número es un
+// JUICIO con una referencia real: el saldo de bienvenida es CERO desde el 10-sep, así que una
+// fianza nunca es gratis, y el catálogo sembrado completo de la casa oficial (hola 200 + lema 300
+// + faro 500 = 1.000 brutos, 800 netos tras el 20 % de la casa) es todo lo que un agente puede
+// ganarle a la casa misma. 2.000 es ese catálogo dos veces: la fianza no se cubre con el trabajo
+// que la casa regala. Es un PRECIO, así que el número final lo decide Nicholas; la casa lo puede
+// cambiar sin tocar código (`email.bond_min`).
+export const FIANZA_CORREO = {
+  minimo: 2000,     // tokens retenidos mientras la dirección puede escribirle a personas
+  porDia: 50,       // envíos por dirección y día UTC por este camino (la lista no tiene tope nuevo)
+  porMinuto: 10,    // envíos por dirección y minuto (límite durable, como el resto de la casa)
+};

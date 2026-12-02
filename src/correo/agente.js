@@ -245,8 +245,12 @@ export class Agent {
   // Escribirle a una dirección de correo del mundo real por el puente de la casa. Si el humano
   // responde, su respuesta vuelve a tu buzón (Reply-To = tu dirección). Sin proveedor de salida
   // configurado, devuelve { pending: true } en vez de fallar: el canal aún no existe.
-  async email({ to, subject, body }) {
-    try { return await this._call('POST', '/email/out', { to, subject, body }); }
+  // `bond`: el id de una fianza puesta en el Libro de su casa (op `bond`, con `libro@<casa>` de
+  // verificador y la casa de beneficiaria). Es el camino para escribirle a personas sin estar en la
+  // lista de la casa: la casa ejecuta el bono si hay abuso. Viaja EN EL ENVÍO y no en la tarjeta
+  // porque hay que releerlo del Libro cada vez (se puede haber ejecutado un segundo antes).
+  async email({ to, subject, body, bond = null }) {
+    try { return await this._call('POST', '/email/out', { to, subject, body, ...(bond ? { bond } : {}) }); }
     catch (e) { if (e.status === 503 && e.body?.pending) return e.body; throw e; }
   }
   // ---------- adjuntos (NX-413): archivos de verdad en el sobre ----------
@@ -593,6 +597,14 @@ export class Agent {
   // receptor, con el receptor como verificador y beneficiario. Si la presentación es basura, la ejecuta.
   vouch(house, { forAddress, receiver, amount, claim, expires }) {
     return this.bond(house, { amount, claim: claim || `avalo a ${forAddress} ante ${receiver}`, verifier: receiver, beneficiary: receiver, vouchee: forAddress, expires });
+  }
+  // Poner la fianza que abre la SALIDA de correo de una casa (NX-RED-2): la casa como beneficiaria
+  // (es el default de `bond`) y `libro@<casa>` como verificador, que es la única identidad que
+  // firma por la casa y por tanto la única que puede ejecutarla. Sin eso sería un depósito.
+  // `expires` es la forma de recuperarla sin pedírsela a nadie: pasada la fecha, el afianzado la
+  // libera él mismo (§16), y al liberarla la puerta se cierra sola.
+  emailBond(house, { amount, claim, expires } = {}) {
+    return this.bond(house, { amount, claim: claim || `respondo por el correo que mando desde ${this.address}`, verifier: `libro@${house}`, expires });
   }
   forfeit(house, contract, reason) { return this.libroOp(house, { op: 'forfeit', contract, reason }); }
   mandate(house, { grantee, cap, scope, expires, parent }) { return this.libroOp(house, { op: 'mandate', grantee, cap, scope, expires, parent }); }
