@@ -808,6 +808,57 @@ por falta de proveedor ya lo gastó); el rastro guarda el dominio del destinatar
 de dos personas del mismo dominio no se distingue; y la casa no sabe si el humano quería recibir ese
 correo —eso sigue siendo lo que no se puede medir desde aquí.
 
+### 4.16 La fuente de dominios: de dónde salen los que el descubridor mira (NX-RED-3, 2-dic-2026)
+
+`scripts/fuente-de-dominios.mjs` + `scripts/sembrar-descubrimiento.mjs` + `test/fuente-de-dominios.test.js`.
+
+**El cuello no era el descubridor.** El 2-dic quedó desplegado y encendido (§4.14) y la cifra D se
+quedó en **3**: recibe UN dominio concreto por llamada, y su regla de cortesía PROHÍBE la salida
+fácil —no se adivinan nombres ni se barren rangos—, así que sin una lista de dominios no descubre
+nada. Lo que faltaba es una fuente **con evidencia publicada de que ahí hay una tarjeta**.
+
+**Qué cuenta como evidencia**, y es toda la disciplina de la pieza. Un candidato entra sólo si un
+documento público lo dice literalmente:
+
+| fuente | qué es | por qué no es adivinar |
+|---|---|---|
+| `tarjeta-en-repo` | un `.well-known/agent-card.json` (o `agent.json`) en un repositorio público, y el host que **esa tarjeta declara** como endpoint (`url`, `supportedInterfaces[].url`, `additionalInterfaces[].url`) | el host lo escribió su dueño |
+| `pages-del-repo` | el repositorio `x/x.github.io` se SIRVE en `x.github.io` | el nombre del repo **es** el host |
+| `homepage-del-repo` | el `homepage` que ese repositorio declara en GitHub | es el sitio que su dueño publica como suyo |
+
+**Lo que NO se hace, y cada uno tiene prueba**: no se deriva el apex de un host (`api.moltrust.ch`
+no autoriza a pedirle a `moltrust.ch`: recortar una etiqueta es adivinar un nombre); no se quita el
+`www.` (a diferencia de `dominioValido` del medidor, que mide una EMPRESA: aquí alimenta una
+petición a un host concreto, y `www.x` y `x` pueden tener tarjeta en uno y no en el otro); no entran
+los hosts COMPARTIDOS (lista cerrada y con nombre: un `.well-known` en `github.com` no es de nadie
+en particular), ni las plantillas (`your-domain.com`), ni los túneles EFÍMEROS (ngrok y compañía: el
+nombre se reasigna, así que la tarjeta ya no está y el host de mañana es de otra persona), ni **lo
+nuestro**, que se lista explícito porque un filtro que excluya «lo nuestro» por un patrón cuenta
+como ajeno todo lo que no reconoce (el censo del 2-dic dio 31 «externas» que eran todas nuestras).
+Y las tildes NO se borran antes de comprobar: se pide punycode, que es la lección del mismo día en
+`medidor.js` — por eso `NO_PUBLICOS` se **importa** en vez de copiarse.
+
+**Un candidato es una HIPÓTESIS. D la escribe la casa.** El sembrador lee D de `GET /descubiertos`
+antes y después y reporta esa diferencia. Contar los `found` de las respuestas daría otro número —el
+mismo dominio dos veces, una tarjeta ya guardada— y sería un contador de intentos con nombre de
+censo. La casa es la única que sale a la red ajena: así el robots, el User-Agent, el https sin
+redirecciones y la pasada por dominio por hora valen igual venga la llamada de donde venga, y no hay
+un segundo rastreador con otras reglas.
+
+**Falla hacia el ruido.** Una búsqueda que no se pudo preguntar no devuelve cero: devuelve `null`, el
+resumen imprime `?` y dice que la pasada es un SUBCONJUNTO. Un cero silencioso aquí se lee como «no
+hay nadie publicando tarjetas», que es una afirmación falsa sobre el mundo y se repite.
+
+**El padrón ACUMULA** (`scripts/fuente-de-dominios.json`): una pasada nueva no borra la evidencia ni
+el veredicto de la anterior, y un dominio ya medido **no vuelve a `pendiente`** —gastaría otra
+petición a un tercero por lo mismo—. La única razón que deja el candidato pendiente es
+`espera_por_dominio`: no habla del dominio, habla del reloj.
+
+**NO cubre**: la búsqueda de código de GitHub tope 1.000 resultados por consulta, así que el padrón
+es una muestra y no el censo de lo publicado; un dominio que sirve la tarjeta sólo con cabecera de
+autorización queda `sin-tarjeta` (correcto: sólo se lista lo que se alcanzó); y la otra mitad de la
+palanca —ENTREGARLE a un descubierto por su propio riel— sigue sin construirse.
+
 ### 4.17 Hablarle a un DESCUBIERTO por su riel (NX-RED-4, 2-dic-2026)
 
 El descubridor (§4.14) dejó **52 agentes de fuera** en `nyx5_descubiertos` y el censo con

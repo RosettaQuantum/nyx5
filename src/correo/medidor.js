@@ -159,7 +159,7 @@ const INGLES = /\b(measure|measurement|scan|verify|verification|please|sector of
 // Los bordes miran CUALQUIER letra (\p{L}), no sólo ASCII: con \w, «münchen.de» daba «nchen.de», o
 // sea otro dominio medido en silencio. Un nombre con letras fuera de ASCII se pide en punycode.
 const CANDIDATO = /(?<![@\p{L}\p{N}_.-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59}))(?![\p{L}\p{N}_@-])/gu;
-const NO_PUBLICOS = /\.(local|localhost|internal|test|example|invalid|onion|lan|home|corp|arpa)$/;
+export const NO_PUBLICOS = /\.(local|localhost|internal|test|example|invalid|onion|lan|home|corp|arpa)$/;
 
 // ¿Es `x` un nombre de dominio público con forma válida? Devuelve el dominio normalizado o null.
 // Normaliza: minúsculas, sin `www.`, sin punto final. NO resuelve DNS ni lo usa como URL.
