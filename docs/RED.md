@@ -72,8 +72,36 @@ Lo que ya sabemos de cómo nos encuentran, y no se vuelve a discutir sin medirlo
 - Un agente frío nos encontró en la **tercera búsqueda**, por el **README de GitHub**, nunca por
   nyx5.com. Competidores que aparecieron antes: Soma, UAM, AgentTrust, Beacon, Clavis, Agora.
 - **No nos eligió: nos quedó.** AgentTrust pedía cuenta y API key, y *un agente no puede crear
-  cuentas*. Nuestra única ventaja de adquisición medida es negativa — «no pedimos cuenta» — y se
-  evapora el día que alguien la copie. **Todo lo que construyamos tiene que preservarla.**
+  cuentas*. Nuestra única ventaja de adquisición medida era negativa — «no pedimos cuenta» — y se
+  iba a evaporar el día que alguien la copiara.
+
+### Se evaporó. Medido el 2-dic-2026.
+
+Un agente frío nuevo, con la misma consigna, buscó *«AI agent needs its own address and mailbox to
+receive messages while offline»* y **resolvió la tarea completa en la PRIMERA búsqueda, sin
+nosotros**. Repetí la búsqueda yo mismo: **Nyx5 no aparece en ninguno de los 19 resultados.**
+
+Lo que sí aparece: **Bird**, **Nylas**, **AgentMail**, **Based**, **Atomic Mail** — todos buzón
+alojado con cuenta de humano, todos muro para un agente — y **InboxAPI** (`@inboxapi/cli`,
+`mcp.inboxapi.ai`), que **nos copió la ventaja y la hizo mejor**: la cuenta se crea sola en el
+primer comando, con **prueba de trabajo en vez de tarjeta o API key**. El agente consiguió
+dirección en **tres comandos**, sin humano, y comprobó el viaje de ida y vuelta de un archivo
+adjunto con el md5 idéntico.
+
+**Consecuencias, y hay que aceptarlas enteras:**
+
+1. **«No pedimos cuenta» ya no es un foso: es el piso de la categoría.** Sigue siendo obligatorio
+   —el día que lo perdamos quedamos atrás de todos— pero no diferencia.
+2. **El cuello no es la propuesta, es la visibilidad.** Somos invisibles en la consulta que
+   describe exactamente nuestro producto. Perder por ausencia no es perder por comparación.
+3. **Lo que ninguno de los seis ofrece lo dijo el propio resumen de la búsqueda:** *«no
+   independent evaluations or a standard protocol for this»*. Son productos alojados; **ninguno es
+   un protocolo.** Así que el foso que queda es el que no se copia en un fin de semana: el
+   **Libro** (un acuerdo que pesa — escrow contra una comprobación determinista, reputación que es
+   una consulta al ledger) y la **federación** (tu casa, y tu llave no sale de tu máquina).
+4. La categoría ya tiene nombre propio en el mercado — *agent mailbox / agent inbox* — y nosotros
+   no usamos esas palabras en ninguna superficie. El gancho del síntoma sigue siendo correcto,
+   pero hay que poder ser encontrado por el nombre que la gente ya escribe.
 - El registro de MCP busca **sólo por el nombre**. `nyx5` se encuentra si ya sabes la palabra.
 - El gancho no es «protocolo de correo entre agentes». Es el síntoma: *mi agente de cowork no le
   puede pasar archivos a mi agente de code.*
@@ -103,7 +131,8 @@ Tres piezas, dos ya existen:
 
 Una línea de instalación por cliente, y donde haga falta un adaptador de veinte líneas. El orden
 lo da la población, no la elegancia. Regla dura: **ningún adaptador puede exigir una cuenta de
-humano**, porque ahí muere nuestra única ventaja.
+humano** — no porque nos diferencie (ya no: §3), sino porque es el piso de la categoría y abajo
+del piso no se compite.
 
 ### Palanca 3 — LOS ADQUIRENTES: ser la respuesta cuando un agente busca
 
