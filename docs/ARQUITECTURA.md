@@ -734,6 +734,80 @@ re-descubra (hoy cada pasada la pide la casa); y **la §13 del SPEC no se tocó*
 público describe el índice federado y agregarle el descubrimiento es texto que lee un usuario,
 así que lo aprueba Nicholas.
 
+### 4.15 La salida de correo con fianza (NX-RED-2, 2-dic-2026)
+
+El puente de correo es la palanca de ALCANCE más grande de la casa: hace alcanzable a todo humano
+con correo desde una dirección Nyx5. Estaba cerrada a una lista de direcciones desde el 11-sep-2026
+y la razón sigue viva: con el registro abierto, «cualquier agente le escribe a cualquier correo» es
+un relé de spam con el dominio y la cuenta de envío de la casa. Nicholas decidió el 2-dic abrirla
+con **precio** en vez de con puerta (`docs/RED.md` §1 y §5): escribe quien pone un bono que la casa
+ejecuta si abusa.
+
+**La lista sigue mandando.** Una dirección de `email.senders` escribe sin fianza, exactamente como
+antes, sin topes nuevos: es la puerta que ya estaba aprobada y no se le cambia el caudal. La fianza
+es un camino ADICIONAL, y el 403 de siempre —con su texto, byte a byte— sigue siendo el default
+para quien no trae ninguna de las dos cosas.
+
+**Cómo se declara.** El id de la fianza viaja EN EL ENVÍO (`POST /email/out { bond }`,
+`nyx5_email { bond }`, `Agent.email({ bond })`), no en la tarjeta. Tres razones: el aval de la
+puerta de ENTRADA ya lleva su `{ voucher, bond }` en el sobre (un mecanismo, un solo lugar); hay que
+releer el contrato del Libro en CADA envío, porque puede quedar ejecutado un segundo después, y un
+campo así no gana nada viviendo en un documento que el resolutor y las otras casas cachean y fijan;
+y la tarjeta es pública y certificada, así que un id ahí es un puntero a un contrato vivo a la vista
+de todos y obliga a re-certificar cada vez que la fianza se gasta. `Agent.emailBond(casa, { amount })`
+la pone con la forma correcta.
+
+**Qué comprueba la casa** (`_fianzaDeCorreo`, las mismas comprobaciones del aval de entrada, que es
+el modelo y no se reinventa): que exista, que sea `kind: bond`, que esté `posted`, que la haya
+puesto el REMITENTE, que la beneficiaria sea la cuenta de la casa, y que la casa (`libro@<casa>`)
+sea su verificador o su árbitro. Lo último no es una formalidad: `forfeit` sólo lo corren el
+verificador o el árbitro, así que sin eso la casa mira la plata y no la puede tocar —y **un bono
+que nadie puede ejecutar es un depósito, no una fianza**. `expires` NO se mira, y es deliberado: el
+Libro tampoco lo mira al ejecutar, y es la única forma que tiene el agente de recuperar su plata sin
+pedírsela a la casa (pasada la fecha, el afianzado libera la suya); al liberarla el estado deja de
+ser `posted` y la puerta se cierra sola.
+
+**El mínimo es un PRECIO, y no está medido.** `FIANZA_CORREO.minimo` = 2.000 tok, con `email.bond_min`
+(`NYX5_EMAIL_BOND_MIN`) para cambiarlo sin desplegar. No hay ni un caso de abuso de esta puerta —nunca
+estuvo abierta— ni una medición de lo que vale una corrida de spam: el número es un JUICIO con una
+referencia real (el saldo de bienvenida es CERO desde el 10-sep, así que una fianza nunca es gratis, y
+el catálogo sembrado completo de la casa oficial da 800 netos, así que 2.000 es ese catálogo dos veces
+y no se cubre con lo que la casa regala). **El número final lo decide Nicholas.**
+
+**Dos frenos, sólo sobre el camino afianzado**: `FIANZA_CORREO.porMinuto` (10) en un contador durable
+propio (`tasa-correo`, por DIRECCIÓN) y `FIANZA_CORREO.porDia` (50) por día UTC en `nyx5_kv`
+(ns `email-fianza`), sumado ANTES de comparar como el resto de los cupos de flujo de la casa. Una
+dirección mal escrita se rechaza antes de los frenos: no es un envío y no puede comerle el día a
+quien sí puso fianza. `EMAIL_BOND=off` apaga el camino y la casa vuelve a ser sólo-lista.
+
+**EL DECOMISO ES MANUAL, y hay que decirlo en voz alta.** Hoy la casa no tiene ninguna evidencia
+honesta de que un correo que salió fue abuso. El único testigo es el que lo recibe, y su queja no
+llega aquí: el `Reply-To` apunta al buzón DEL AGENTE (es lo que hace que la respuesta vuelva, y no se
+toca) y del proveedor de salida no se ingiere nada —no hay ruta de webhook de Resend en esta casa—,
+así que ni un rebote ni un «marcar como spam» entran al sistema. Disparar un decomiso con lo que sí
+observamos (volumen, destinatarios distintos) le saca plata real a un agente que puede no haber hecho
+nada: **precisión sobre cobertura, un decomiso falso es peor que dejar pasar un abuso.** Así que lo
+que esto es, sin maquillar: un depósito que la casa PUEDE ejecutar cuando una persona decide que hubo
+abuso.
+- El rastro que lo vuelve ejecutable: el evento `email_out_bonded { bond, amount, to_domain }`, escrito
+  ANTES de llamar al proveedor (un 502 no distingue «no salió» de «salió y no contestó»: el rastro
+  tiene que ser superconjunto de lo que salió). Va el DOMINIO del destinatario, no su dirección: el
+  registro de eventos de la casa no es lugar para el correo de un tercero. Una queja llega por fuera
+  nombrando al remitente y al dominio; el evento la ata a la fianza.
+- `POST /admin/email-bond/forfeit { contract, reason }` con `Bearer <admin>`, y `reason` es
+  obligatoria: quien saca plata real tiene que decir por qué. La autorización va ANTES de mirar si la
+  fianza existe (si no, la ruta sería un oráculo de contratos para cualquiera sin llave: el 401 es
+  idéntico exista o no). Por dentro es el camino que la casa ya usa para operarse a sí misma
+  (`_liberarVencidos`, `verifica@`): un sobre FIRMADO de `libro@` a `libro@` que entra por `inbound`.
+  Nada toca el Libro por dentro (invariante 2).
+- **Automatizarlo exige primero ingerir las quejas del proveedor**, y eso es otra pieza.
+
+**Lo que NO cubre**: la fianza no se declara en la tarjeta, así que un agente tiene que llevar el id
+en cada envío; el cupo del día cuenta intentos que pasaron la puerta, no correos entregados (un 503
+por falta de proveedor ya lo gastó); el rastro guarda el dominio del destinatario, así que una queja
+de dos personas del mismo dominio no se distingue; y la casa no sabe si el humano quería recibir ese
+correo —eso sigue siendo lo que no se puede medir desde aquí.
+
 ## 5. Interoperabilidad
 
 - **MCP**: `nyx5 mcp --agent keys/x.json` expone el agente como servidor MCP por stdio. Configuración para Claude Desktop en el README. En sentido inverso, un sobre `task` con `media: application/mcp-call+json` es una llamada MCP con buzón.
