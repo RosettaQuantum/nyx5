@@ -41,7 +41,7 @@ src/nucleo/objetos.js    almacen de OBJETOS (adjuntos cifrados, NX-413): Objetos
 src/correo/adjuntos.js   adjuntos cifrados, lado casa (2-nov-2026): cupos, subir/bajar/borrar con firma, retencion y limpieza por reloj. La casa aloja bytes que NO puede abrir
 src/plataformas/node.js  adaptador node:http (start() lo usa)
 src/plataformas/worker.js adaptador Cloudflare Workers (fetch + scheduled); config por env
-migrations/000{2..9}*.sql   esquema D1, candado, pins, eventos, 0006: nyx5_kv (OAuth + bóveda) e índice de historial, 0007: índice con reputación y precio (recrea nyx5_indice_agentes), 0008: nyx5_notaria, 0009: índice por estado de contrato
+migrations/00*.sql       esquema D1, candado, pins, eventos, 0006: nyx5_kv (OAuth + bóveda) e índice de historial, 0007: índice con reputación y precio (recrea nyx5_indice_agentes), 0008: nyx5_notaria, 0009: índice por estado de contrato, 0010: nyx5_encargos, 0011: encargos con vocabulario A2A, 0012: nyx5_descubiertos (agentes de fuera, tabla aparte a propósito)
 bin/nyx5.js           CLI
 demo/                    e2e, offline, spam (correo) · contratos (libro) · piloto-d4 (economía de una flota + costo por entrega)
 src/correo/asistente.js  asistentes (contestan solos con la API de Anthropic): tope mensual, sello, y qa@ como servicio (NX-606): crédito por `pay`, Spec y Gate
@@ -55,6 +55,7 @@ src/puentes/ejecutor.js  el EJECUTOR, lado job: verifica el aviso contra la tarj
 examples/ci/nyx5-ejecutor.yml  el workflow que se copia a `.github/workflows/` del proyecto (un solo secret: NYX5_KEY)
 scripts/revision-vivos/  los seis ataques con script de la revisión de `vivos` (26-oct-2026): casa local, API simulada, cero gasto
 src/correo/indice.js     búsqueda del índice (NX-302): columnas de la tarjeta, puntaje arbitrado, cursor opaco por generación, filtros; UNA definición para FileStore y D1Store
+src/correo/descubridor.js EL DESCUBRIDOR (NX-RED-1, 2-dic-2026): baja la tarjeta de un agente que NO está en Nyx5 (Agent Card A2A, las DOS rutas y las DOS formas de endpoint medidas en tarjetas reales). Tabla y ruta PROPIAS: una descubierta no se puede contar como registrada por olvido. robots.txt (RFC 9309), UA propio, https sin redirecciones, una pasada por dominio por hora en el almacén. `NYX5_DISCOVER=on`
 src/libro/verifica.js    evaluador de referencia: http_status | sha256 | json_path | regex | size | header | exit_0; veredicto y "indeciso"; `pruebaDeAceptacion` (NX-305: la prueba de un pedido al catálogo)
 src/libro/tareas.js      trabajo sembrado: catálogo, cupos por agente/día, y que la cotización coincida
 src/puentes/x402.js      adaptador x402 v2: PAYMENT-REQUIRED / PAYMENT-SIGNATURE / PAYMENT-RESPONSE, /x402/supported
@@ -63,7 +64,7 @@ src/nucleo/keccak.js     Keccak-256 (el de Ethereum, NO sha3-256) en JS puro; sr
 docs/interop/            mapeos contra otros protocolos (ap2.md, x402.md) con la regla de los cuatro veredictos
 test/                    correo · libro · registro · invariantes+D1 · indice · concurrencia · altos ·
                          diferidos · aval · email · mcp · unirse · verifica · tareas · instrumentacion ·
-                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · email-fianza -> `npm test` (759)
+                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · descubridor · email-fianza -> `npm test` (787)
 test/_migraciones.js     todas las migraciones en orden (agregar una .sql no exige tocar cada suite)
 scripts/revision-adversarial.{md,mjs}  el guion adversarial por versión (NX-903) y su parte automatizable
 docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y producción
@@ -72,7 +73,7 @@ docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y p
 ## Comandos
 
 ```
-npm test                 # 759 pruebas, todas deben pasar antes de cualquier commit
+npm test                 # 787 pruebas, todas deben pasar antes de cualquier commit
 npm run revision         # revisión adversarial automatizable contra una casa local (scripts/revision-adversarial.md)
 node demo/edge-local.mjs # el código del edge sobre NODE (CSP, parseo, HEAD). NO es workerd: ver trampas
 npx wrangler dev --port 8790 --local   # el Worker en workerd REAL (.dev.vars + d1 execute --local)

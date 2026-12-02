@@ -50,6 +50,9 @@ NYX5_REMOTE_DAYS = "50"
 NYX5_IDEAS = "on"
 # El medidor (src/correo/medidor.js): rosetta@ atiende pedidos de medición sin modelo (24-nov-2026).
 NYX5_MEDIDOR = "on"
+# El descubridor (NX-RED-1): baja la tarjeta que un dominio YA publica y la lista como
+# `descubierta`, en su propia tabla y su propia ruta. Nunca cuenta como registrada.
+NYX5_DISCOVER = "on"
 
 # Casa oficial en el D1 "nyx5" (limpio). El D1 viejo "chsq" (ca773156…) queda abandonado a propósito.
 [[d1_databases]]

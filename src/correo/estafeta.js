@@ -57,6 +57,7 @@ import { atenderMedidor, URLS_POR_DEFECTO as MEDIDOR_URLS, NS as MEDIDOR_NS, VIA
 import { subirAdjunto, bajarAdjunto, borrarAdjunto, limpiarAdjuntos, capacidadAdjuntos } from './adjuntos.js';
 import { atenderEjecutores, despachar as despacharCi, despachable, validarConfig as validarCi, urlDe as urlCi, PROVEEDORES as CI_PROVEEDORES, INTENTOS as CI_INTENTOS, CUPO_DESPACHOS_DIA } from './ci.js';
 import { validarFiltros, puntajeDe, precioMinimo, FILTROS } from './indice.js';
+import { descubrirAgentes, CLASE as CLASE_DESCUBIERTA, ESPERA_DOMINIO_MS } from './descubridor.js';
 
 const now = () => Date.now();
 const iso = (t = now()) => new Date(t).toISOString();
@@ -87,7 +88,7 @@ export class Estafeta {
     port = 4000, host = '127.0.0.1', publicUrl,
     hosts = {}, fetchImpl = globalThis.fetch,
     policy = {}, retry = {}, workerIntervalMs = 1000, libro = {}, objetos, sinObjetos = false,
-    index = {}, email = {}, verifica = {}, eventos = true, tareas = {}, terms = null, remoto = {}, asistente = {}, ideas = {}, medidor = {},
+    index = {}, email = {}, verifica = {}, eventos = true, tareas = {}, terms = null, remoto = {}, asistente = {}, ideas = {}, medidor = {}, descubridor = {},
     extensions = null,
     log = (...a) => console.log(`[estafeta ${domain}]`, ...a),
   }) {
@@ -131,6 +132,11 @@ export class Estafeta {
     this.retry = { baseMs: 1000, maxMs: 60_000, giveUpMs: 3 * 24 * 3600 * 1000, ...retry };
     this.workerIntervalMs = workerIntervalMs;
     this.index = { enabled: false, crawlMinutes: 15, maxHouses: 500, ...index };
+    // EL DESCUBRIDOR (NX-RED-1). Apagado por defecto: hace peticiones a dominios de terceros, así
+    // que lo enciende la casa a propósito, con una variable, nunca por estar en el módulo (las dos
+    // casas comparten worker.js). Y la puerta que lo dispara es de ADMIN: abierta, convertiría a
+    // la casa en un proxy que cualquiera apunta a donde quiera.
+    this.descubridor = { enabled: false, timeoutMs: 10_000, ...descubridor };
     // verifica@: el evaluador de referencia. `enabled` lo enciende; `maxPorTick` acota lo que
     // el cron hace en una pasada para no comerse el minuto entero verificando.
     this.verifica = { enabled: true, maxPorTick: 10, timeoutMs: 10_000, ...verifica };
@@ -3343,8 +3349,37 @@ export class Estafeta {
       }
       if (this.index.enabled && rx.method === 'GET' && path === '/index/agents') {
         // Paginación por cursor opaco, nunca por offset; los filtros se validan en indexSearch.
+        // Esta ruta sirve SÓLO registradas: las descubiertas viven en otra tabla y salen por
+        // /descubiertos. No hay un filtro que las incluya, a propósito (NX-RED-1).
         const p = Object.fromEntries(rx.query);
         return send(200, await this.indexSearch({ ...Object.fromEntries(FILTROS.map((k) => [k, p[k]])), offset: p.offset }));
+      }
+      // ----- El descubridor (NX-RED-1): agentes de FUERA de Nyx5 a los que se llegó -----
+      // Dos rutas y ninguna se parece a las del índice. La lectura devuelve la clave `discovered`,
+      // nunca `agents`: un lector que apunte aquí por error se queda con `undefined` en vez de
+      // sumar descubiertas a una cifra de registradas.
+      if (this.descubridor.enabled && rx.method === 'POST' && path === '/admin/descubrir') {
+        if ((rx.headers.authorization || '') !== `Bearer ${this.adminToken}`) return send(401, { reason: 'only the house runs discovery' });
+        const r = await descubrirAgentes((rx.body || {}).domain, { fetchImpl: this.fetch, store: this.store, timeoutMs: this.descubridor.timeoutMs });
+        // 200 incluso sin hallazgo: «ese dominio no publica un agente» es una respuesta medida, y
+        // `found: []` con la razón nombrada dice más que un 404.
+        return send(r.domain ? 200 : 400, { class: CLASE_DESCUBIERTA, wait_ms: ESPERA_DOMINIO_MS, ...r });
+      }
+      if (this.descubridor.enabled && rx.method === 'GET' && path === '/descubiertos') {
+        if (!await this.rate.allow(`descubiertos:${rx.ip || 'x'}`)) return tarde({ reason: 'too many requests' });
+        const q = rx.query;
+        const limit = Math.min(Math.max(Number(q.get('limit')) || 50, 1), 200);
+        const page = await this.store.descubiertosList({ domain: q.get('domain') || undefined, rail: q.get('rail') || undefined, limit, after: q.get('after') || undefined });
+        return send(200, {
+          // La clase y la advertencia van en la RESPUESTA, no sólo en la documentación: quien
+          // consuma esto sin leer nada tiene que ver que no son agentes registrados de esta casa.
+          // `class` es un hecho de la respuesta; una LISTA DE RIELES no lo sería: declarada como
+          // constante diría «a2a» con cero entradas, o sea una afirmación que nadie midió. El riel
+          // de cada entrada sí es un hecho de esa entrada, y ahí va.
+          class: CLASE_DESCUBIERTA,
+          note: 'discovered agents are NOT registered in this house: nobody proved a key and nobody consented. They are reachable addresses published by their own owner, listed only because this house downloaded the card and the download succeeded.',
+          ...page,
+        });
       }
       return send(404, { reason: 'unknown route' });
     } catch (e) {

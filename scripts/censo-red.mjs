@@ -19,6 +19,8 @@
 //
 // Las cinco cifras, y ninguna se presenta sin las otras:
 //   D  descubiertas  tarjeta bajada de donde su dueño la publica. Alcanzable, nunca consintió.
+//                    Se lee de `GET /descubiertos`, que es OTRA tabla y OTRA ruta que el índice:
+//                    D y R no se pueden sumar por olvido porque no están en el mismo lugar.
 //   I  indexadas     listadas en el índice federado: alguien las puede encontrar desde fuera.
 //   R  registradas   probaron que controlan una llave en alguna casa.
 //   V  vivas         mandaron o recibieron al menos un sobre firmado.
@@ -94,7 +96,20 @@ const intentar = async (q, etiqueta) => { try { return await q(); } catch (e) { 
 const porCasa = [];
 for (const c of CASAS) porCasa.push((await intentar(() => censoDeCasa(c), `casa ${c.dominio}`))
   || { dominio: c.dominio, registradas: '?', vivas: '?', nuestras: '?', sinAlta: [], porClasificar: [], externas: [], externas_vivas: [] });
-const idx = await intentar(async () => { const d = await traer('/index/agents?limit=500'); const f = d.agents || d.rows || []; return { i: f.length, d: f.filter((a) => a.via === 'descubierto' || a.source === 'descubierto').length }; }, 'índice');
+const idx = await intentar(async () => { const d = await traer('/index/agents?limit=500'); const f = d.agents || d.rows || []; return { i: f.length }; }, 'índice');
+// D sale de SU PROPIA ruta, no del índice. Al escribir el censo supuse que una descubierta
+// viviría en `/index/agents` con una marca (`via === 'descubierto'`), y el descubridor quedó
+// hecho al revés A PROPÓSITO: tabla y ruta aparte, para que un lector que no sepa que existe el
+// descubrimiento NO PUEDA sumarlas. Con el diseño que se construyó, ese filtro no podía casar
+// nunca, o sea D habría dicho 0 para siempre con descubiertas en la base — el instrumento que
+// falla hacia el ruido. Se lee de donde están.
+// Y si la casa no corre el descubridor, la ruta da 404: eso sale como `?`, nunca como 0.
+const des = await intentar(async () => {
+  const d = await traer('/descubiertos?limit=500');
+  const f = d.discovered || [];
+  if (d.class !== 'descubierto') throw new Error(`/descubiertos no se declara descubierto (class=${JSON.stringify(d.class)})`);
+  return { d: d.total ?? f.length, rieles: [...new Set(f.map((e) => e.rail))].sort() };
+}, 'descubiertos');
 const cs = await intentar(async () => { const d = await traer('/index/houses'); return { t: d.total ?? (d.houses || []).length, p: (d.houses || []).filter((h) => /(^|\.)(nyx5\.com|chsq\.uk)$/.test(h.domain)).length }; }, 'casas');
 
 const suma = (k) => porCasa.some((c) => c[k] === '?') ? '?' : porCasa.reduce((a, c) => a + c[k], 0);
@@ -106,7 +121,7 @@ console.log(`     externas         ${junta('externas').length}`);
 console.log(`  V  vivas            ${suma('vivas')}`);
 console.log(`  R  registradas      ${suma('registradas')}   (nuestras: ${suma('nuestras')})`);
 console.log(`  I  indexadas        ${idx ? idx.i : '?'}      encontrables desde fuera`);
-console.log(`  D  descubiertas     ${idx ? idx.d : '?'}`);
+console.log(`  D  descubiertas     ${des ? des.d : '?'}${des?.rieles?.length ? `      por riel: ${des.rieles.join(', ')}` : ''}`);
 console.log(`     casas            ${cs ? cs.t : '?'}      propias: ${cs ? cs.p : '?'}`);
 console.log('\n  por casa:');
 for (const c of porCasa) console.log(`    ${c.dominio.padEnd(14)} R=${String(c.registradas).padEnd(5)} V=${String(c.vivas).padEnd(5)} nuestras=${c.nuestras}`);

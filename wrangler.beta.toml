@@ -19,6 +19,10 @@ NYX5_WELCOME = "0"
 # Mismo fee que la casa principal: 0,5% sobre el trabajo, 0% entre personas (decisión del 11-sep).
 NYX5_FEE_BPS = "50"
 NYX5_INDEX = "off"
+# El descubridor (NX-RED-1): baja la tarjeta que un dominio YA publica y la lista como
+# `descubierta`. APAGADO en la casa beta: dos casas descubriendo duplicarían las peticiones a
+# dominios de terceros, y la cortesía de red es una pasada por dominio por hora, no dos.
+NYX5_DISCOVER = "off"
 
 [[d1_databases]]
 binding = "DB"
