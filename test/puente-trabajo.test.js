@@ -82,7 +82,7 @@ test('un Claude conectado abre trabajo y lo mueve, de punta a punta por el puent
 
   // Y el que lo recibió lo mueve. Esto es lo que vuelve innecesario preguntar «¿en qué va?».
   await entregar(jefe.encargoPaso(CASA, 'tomar', id));
-  await entregar(jefe.encargoPaso(CASA, 'entregar', id, { note: 'ahi va' }));
+  await entregar(jefe.encargoPaso(CASA, 'entregar', id, { note: 'ahi va', url: 'https://example.test/pr/1' }));
   const despues = datos(await remota(remoto, 'nyx5_tablero', {})).filas.find((f) => f.id === id);
   assert.equal(despues.state, 'input-required', 'una entrega que espera revisión depende de una persona');
 
@@ -171,7 +171,7 @@ test('pedir un estado cerrado devuelve filas, no un cero imposible', async () =>
   const r = await entregar(jefe.encargar(CASA, { concept: 'algo que se termina', assignee: jefe.address }));
   const id = r.envelope.id;
   await entregar(jefe.encargoPaso(CASA, 'tomar', id));
-  await entregar(jefe.encargoPaso(CASA, 'entregar', id));
+  await entregar(jefe.encargoPaso(CASA, 'entregar', id, { note: 'ahi va', url: 'https://example.test/pr/1' }));
   await entregar(jefe.encargoPaso(CASA, 'cerrar', id));
 
   const cerrados = await jefe.tablero(CASA, { state: 'completed' });

@@ -59,7 +59,10 @@ export const TOOLS = [
     inputSchema: { type: 'object', required: ['op', 'id'], properties: {
       op: { type: 'string', enum: ['tomar', 'entregar', 'cerrar', 'devolver', 'rechazar', 'rendirse', 'cancelar', 'signal'], description: 'tomar: I am on it. entregar: done, needs review. cerrar: accepted. devolver: back to work. rechazar: not good, will not be retried. rendirse: could not be done. cancelar: withdrawn. signal: it is stuck and why, without moving it.' },
       id: { type: 'string', description: 'id of the encargo' },
-      note: { type: 'string', description: 'one line: what you did, or why not' },
+      note: { type: 'string', description: 'entregar: what you did, and it is required. devolver: what has to change, and it is required. Otherwise: one line, optional.' },
+      url: { type: 'string', description: 'entregar: where the result is (a PR, a file, a page). Required unless you send evidence_sha256.' },
+      evidence_sha256: { type: 'string', description: 'entregar: the hash of the result, when it is a file that already travelled. Required unless you send url.' },
+      verdict: { type: 'string', description: 'cerrar: what you are signing off on' },
       kind: { type: 'string', description: 'signal: what kind of thing is blocking it' },
       reason: { type: 'string', description: 'signal: why' },
       house: { type: 'string' } } } },
@@ -230,7 +233,12 @@ export async function llamar(agent, name, args = {}, { permitidas = null, espera
     case 'nyx5_encargar': return text(await agent.encargar(args.house || agent.domain, { concept: args.concept, detail: args.detail, assignee: args.assignee, due: args.due, project: args.project, parent: args.parent }));
     case 'nyx5_encargo': return text(args.op === 'signal'
       ? await agent.senalarEncargo(args.house || agent.domain, args.id, args.kind, args.reason ?? null)
-      : await agent.encargoPaso(args.house || agent.domain, args.op, args.id, { note: args.note }));
+      // `url`, `evidence_sha256` y `verdict` se DECLARAN y se PASAN: la CLI ya los mandaba
+      // (`bin/nyx5.js`) y el puente los tiraba, asi que una entrega hecha desde Cowork o desde un
+      // Claude conectado no podia adjuntar el resultado aunque la casa supiera leerlo. Es el mismo
+      // defecto del `kind` de la senal del 24-nov: la superficie ofrece la op y no manda lo que la
+      // op exige, y el que la corre se entera por un rebote del postmaster.
+      : await agent.encargoPaso(args.house || agent.domain, args.op, args.id, { note: args.note, url: args.url, evidence_sha256: args.evidence_sha256, verdict: args.verdict }));
     case 'nyx5_tablero': return text(await agent.tablero(args.house || agent.domain, { state: args.state }));
     case 'nyx5_directory': return text(await agent.directory(args.house, args));
     case 'nyx5_search': return text(await agent.search(args.index, args));

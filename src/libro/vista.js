@@ -107,6 +107,14 @@ export function filaDeEncargo(e, hijos = [], ahora = Date.now()) {
     parent_id: e.parent_id || null,
     atascado: atascado(e, ahora),
     progreso: hijos.length ? progreso(hijos) : null,
+    // Lo mismo que agrega `tablero()`, y por la misma razón: esta fila es la que ve la consola y
+    // `/trabajo`. Dos superficies que miran el mismo encargo y dicen cosas distintas es el defecto
+    // que ya pasó con `due` y `project`, guardados desde el principio y invisibles en el tablero.
+    entrega: e.delivered ? { at: e.delivered.at, by: e.delivered.by, url: e.delivered.url || null, evidence_sha256: e.delivered.evidence_sha256 || null, note: e.delivered.note || null } : null,
+    entregas: (e.deliveries || []).length,
+    devuelto: e.returned ? { at: e.returned.at, by: e.returned.by, note: e.returned.note || null, ronda: e.returned.ronda || null } : null,
+    rondas: Number(e.rondas || 0),
+    escalado: e.escalado ? { at: e.escalado.at, rondas: e.escalado.rondas, tope: e.escalado.tope } : null,
   };
 }
 

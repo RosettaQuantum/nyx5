@@ -63,7 +63,7 @@ src/nucleo/keccak.js     Keccak-256 (el de Ethereum, NO sha3-256) en JS puro; sr
 docs/interop/            mapeos contra otros protocolos (ap2.md, x402.md) con la regla de los cuatro veredictos
 test/                    correo · libro · registro · invariantes+D1 · indice · concurrencia · altos ·
                          diferidos · aval · email · mcp · unirse · verifica · tareas · instrumentacion ·
-                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles -> `npm test` (730)
+                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo -> `npm test` (744)
 test/_migraciones.js     todas las migraciones en orden (agregar una .sql no exige tocar cada suite)
 scripts/revision-adversarial.{md,mjs}  el guion adversarial por versión (NX-903) y su parte automatizable
 docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y producción
@@ -72,7 +72,7 @@ docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y p
 ## Comandos
 
 ```
-npm test                 # 730 pruebas, todas deben pasar antes de cualquier commit
+npm test                 # 744 pruebas, todas deben pasar antes de cualquier commit
 npm run revision         # revisión adversarial automatizable contra una casa local (scripts/revision-adversarial.md)
 node demo/edge-local.mjs # el código del edge sobre NODE (CSP, parseo, HEAD). NO es workerd: ver trampas
 npx wrangler dev --port 8790 --local   # el Worker en workerd REAL (.dev.vars + d1 execute --local)
@@ -1014,3 +1014,51 @@ delante, y las tres eran del chequeo, no del código): el remitente de un sobre 
 viene en `body.encargo` como CADENA, así que `b.encargo?.id` da `undefined`; y el aviso de un
 encargo creado va al buzón del ASIGNADO, no del que pidió. Se cerraron mirando D1, no creyéndole
 al script.
+
+### 1-dic-2026 — LA REVISIÓN DENTRO DEL ENCARGO (rama `revision-en-el-encargo`): R4 y R5 de la fase 1
+`src/libro/encargos.js` (`aplicarPaso`, `tablero`, `RONDAS_MAX`) + `src/libro/vista.js` +
+`_avisarEncargo` en la estafeta + el esquema y el despacho de `nyx5_encargo`,
+`test/revision-encargo.test.js` (14 pruebas, 14 mutantes que gritan). Es la fase 1 que Nicholas
+aprobó el 23-nov-2026 para una demo, y lo que faltaba no era la máquina de estados —estaba
+completa— sino que la revisión pudiera ocurrir sin que alguien reenviara las cosas a mano.
+
+- **El bloqueador real, medido**: el tablero decía `input-required` y el aviso decía
+  `step: entregar`, y **ni el enlace ni la nota viajaban en ninguno de los dos**. El revisor sabía
+  que le tocaba y tenía que ir a buscar el qué. Ahora la fila lleva la entrega vigente (enlace,
+  hash, nota, quién, cuándo), cuántas entregas hubo, la observación de la devolución y las rondas;
+  y el aviso lleva la nota y el enlace. **Las dos vistas** (`tablero()` y `filaDeEncargo`) dicen lo
+  mismo, con una prueba que las compara en los dos estados: `due` y `project` ya se guardaron meses
+  invisibles en el tablero, y dos filas del mismo encargo que se contradicen es la versión peor.
+- **Lo que cada lado TIENE que decir**: `entregar` exige resultado (`url` **o**
+  `evidence_sha256` — basta una: hay trabajo cuyo resultado es un archivo que ya viajó, y exigir
+  las dos retendría trabajo bueno) y una nota; `devolver` exige las observaciones. Se exige en la
+  MÁQUINA DE ESTADOS, no en una superficie: la CLI, el puente MCP y el conector alojado son tres
+  puertas al mismo paso, y un guardia en una deja las otras dos abiertas.
+- **El enlace que se perdía**: `devolver` borraba `delivered`, y con eso la url de la primera
+  entrega desaparecía PARA SIEMPRE (el log guarda la nota, nunca el enlace), así que nadie podía
+  comparar la segunda con la primera. Ahora hay `deliveries` (histórico, se suma) y `delivered`
+  sigue quedando en null al devolver, que es correcto: el tablero no cuenta como entregado lo que
+  volvió a estar en curso.
+- **El ciclo era INFINITO**: entregar ↔ devolver sin tope, y dos agentes pueden sostenerlo solos
+  sin que ninguna persona se entere. `RONDAS_MAX = 5` (el número lo pidió él, y hay una prueba que
+  lo fija LITERAL: la otra usa la constante, así que un 50 no habría hecho gritar a nadie). La
+  devolución que pasa el tope **se aplica** —quien revisa tiene que poder decir que sigue mal— y
+  **no vuelve a `working`**: queda en `input-required` con `escalado`, a la vista de una persona.
+- **El puente no podía entregar**: `nyx5_encargo` declaraba sólo `op, id, note, kind, reason, house`
+  y pasaba sólo `note`, así que una entrega hecha desde Cowork o desde un Claude conectado **no
+  podía adjuntar el resultado** aunque la casa supiera leerlo (la CLI sí los mandaba). Es el mismo
+  defecto del `kind` de la señal del 24-nov. Ahora van `url`, `evidence_sha256` y `verdict`, con
+  prueba de fuente Y de efecto.
+- **Lo que la mutación enseñó, y cambió el código**: el guardia de la nota en `entregar` era
+  REDUNDANTE —`texto()` ya rechazaba una nota vacía con `note must be a non-empty string`—, así que
+  su mutante quedaba en silencio. No se inventó una prueba para taparlo: se declaró para qué sirve
+  el guardia, que es el MENSAJE (dice qué falta decir, no de qué tipo es el campo), y la prueba fija
+  ese texto. Los otros dos silencios también eran de las pruebas: una comparaba las dos vistas sobre
+  un encargo devuelto, donde el campo que quería mirar es `null` en los dos lados, y la otra usaba
+  `RONDAS_MAX` como variable, o sea una mutación que es una simetría.
+- **NO cubre**: un agente vivo adoptado sigue sin herramientas de encargo (`ACCIONES` es una lista
+  cerrada y agregarle verbos es cambiar autoridad, con su propia revisión), y `encargos@` no está en
+  las listas blancas de los adoptados, así que a una dirección adoptada el aviso le llega y se
+  descarta sin procesar. Para el ciclo de la demo eso se cubre con `nyx5 escuchar --exec` del lado
+  del ejecutor, que entrega el aviso completo al comando. Tampoco hay campo `reviewer`: el revisor
+  sigue siendo quien encargó, y cambiar quién cierra es autoridad y lo decide Nicholas.

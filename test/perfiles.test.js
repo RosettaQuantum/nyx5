@@ -107,7 +107,7 @@ test('EJECUTOR: toma y entrega, y NO puede cerrar (la prueba de §6 del diseño)
 
   await entregar(eje.encargoPaso(DOM, 'tomar', id));
   assert.equal((await casa.store.encargoGet(id)).state, 'working');
-  await entregar(eje.encargoPaso(DOM, 'entregar', id, { note: 'listo' }));
+  await entregar(eje.encargoPaso(DOM, 'entregar', id, { note: 'listo', url: 'https://example.test/pr/1' }));
   assert.equal((await casa.store.encargoGet(id)).state, 'input-required');
 
   // Y acá se detiene: cerrar es el veredicto de quien pidió. El rechazo es SÍNCRONO, en la puerta
@@ -118,7 +118,7 @@ test('EJECUTOR: toma y entrega, y NO puede cerrar (la prueba de §6 del diseño)
   await assert.rejects(() => eje.encargoPaso(DOM, 'rechazar', id), /encargo:cerrar/);
   await assert.rejects(() => eje.encargoPaso(DOM, 'cancelar', id), /encargo:cerrar/);
   // Pero rendirse SÍ: es la otra forma que tiene quien hace de devolver el encargo.
-  await entregar(jefa.encargoPaso(DOM, 'devolver', id));
+  await entregar(jefa.encargoPaso(DOM, 'devolver', id, { note: 'falta un caso' }));
   await entregar(eje.encargoPaso(DOM, 'rendirse', id, { note: 'no se puede' }));
   assert.equal((await casa.store.encargoGet(id)).state, 'failed');
 });
@@ -134,7 +134,7 @@ test('VERIFICADOR: no ejecuta, y su alcance deja pasar el cierre (lo frena la AU
   await assert.rejects(() => ver.encargar(DOM, { concept: 'esto no' }), /encargo:crear/);
 
   await entregar(obrero.encargoPaso(DOM, 'tomar', id));
-  await entregar(obrero.encargoPaso(DOM, 'entregar', id));
+  await entregar(obrero.encargoPaso(DOM, 'entregar', id, { note: 'listo', url: 'https://example.test/pr/1' }));
 
   // Y acá está LO QUE EL DISEÑO DEJA ABIERTO, y conviene que lo fije una prueba en vez de que
   // aparezca el día que alguien lo use: su ALCANCE deja pasar `cerrar` —el rechazo ya no lo da el
@@ -160,7 +160,7 @@ test('COORDINADOR: crea y reparte, y cierra lo suyo; no ejecuta', async () => {
   // No lo ejecuta él.
   await assert.rejects(() => coo.encargoPaso(DOM, 'tomar', id), /encargo:tomar/);
   await entregar(obrero.encargoPaso(DOM, 'tomar', id));
-  await entregar(obrero.encargoPaso(DOM, 'entregar', id));
+  await entregar(obrero.encargoPaso(DOM, 'entregar', id, { note: 'listo', url: 'https://example.test/pr/1' }));
   // Y cierra lo suyo, porque es quien pidió.
   await entregar(coo.encargoPaso(DOM, 'cerrar', id));
   assert.equal((await casa.store.encargoGet(id)).state, 'completed');

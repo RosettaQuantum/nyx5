@@ -114,7 +114,7 @@ test('al que acaba de mover el encargo no se le avisa: su buzon no es su propio 
 
   // Y el paso avisa a la CONTRAPARTE, en los dos sentidos.
   await entregar(obrero.encargoPaso(CASA, 'tomar', r.envelope.id));
-  await entregar(obrero.encargoPaso(CASA, 'entregar', r.envelope.id, { note: 'listo' }));
+  await entregar(obrero.encargoPaso(CASA, 'entregar', r.envelope.id, { note: 'listo', url: 'https://example.test/pr/1' }));
   const alJefe = (await avisos(jefe)).filter((x) => x.encargo === r.envelope.id);
   assert.ok(alJefe.some((x) => x.step === 'entregar' && x.state === 'input-required'),
     'el que pidio no se entero de que hay algo que revisar');

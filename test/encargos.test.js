@@ -30,6 +30,8 @@ const PIDE = 'nicholas@nyx5.com';
 const HACE = 'sigo-cto@nyx5.com';
 const OTRO = 'rosetta@nyx5.com';
 const base = (extra = {}) => crearEncargo({ id: 'e1', from: PIDE, concept: 'revisar el candado del escrow', ...extra });
+// `entregar` exige resultado y nota (fase 1, R4): la forma minima que pasa la puerta.
+const ENTREGA = { por: HACE, note: 'listo', url: 'https://example.test/pr/1' };
 
 // ---------- 1. el dinero no entra ----------
 
@@ -71,7 +73,7 @@ test('el ciclo completo de un encargo no deja ni un asiento ni un contrato', asy
     assert.equal(await store.encargoCrear(e), true, `${quien}: el encargo tiene que entrar`);
     for (const [paso, por] of [['tomar', HACE], ['entregar', HACE], ['cerrar', PIDE]]) {
       const antes = await store.encargoGet(e.id);
-      e = aplicarPaso(antes, paso, { por });
+      e = aplicarPaso(antes, paso, { por, ...(paso === 'entregar' ? { note: 'listo', url: 'https://example.test/pr/1' } : {}) });
       assert.equal(await store.encargoPaso(e, antes.rev), true, `${quien}: ${paso} tiene que entrar`);
     }
     assert.equal((await store.encargoGet('e1')).state, 'completed');
@@ -87,8 +89,8 @@ test('el ciclo completo de un encargo no deja ni un asiento ni un contrato', asy
 _test('sólo el asignado entrega y sólo quien encargó cierra', () => {
   const tomado = aplicarPaso(base(), 'tomar', { por: HACE });
   assert.equal(tomado.assignee, HACE);
-  assert.throws(() => aplicarPaso(tomado, 'entregar', { por: OTRO }), (e) => e.code === 403);
-  const entregado = aplicarPaso(tomado, 'entregar', { por: HACE });
+  assert.throws(() => aplicarPaso(tomado, 'entregar', { por: OTRO, note: 'listo', url: 'https://example.test/x' }), (e) => e.code === 403);
+  const entregado = aplicarPaso(tomado, 'entregar', { por: HACE, note: 'listo', url: 'https://example.test/x' });
   assert.throws(() => aplicarPaso(entregado, 'cerrar', { por: HACE }), (e) => e.code === 403, 'el que hace no se cierra su propio encargo');
   assert.throws(() => aplicarPaso(entregado, 'cerrar', { por: OTRO }), (e) => e.code === 403);
   assert.equal(aplicarPaso(entregado, 'cerrar', { por: PIDE }).state, 'completed');
@@ -101,11 +103,11 @@ _test('un encargo con dueño no se lo queda un tercero', () => {
 });
 
 _test('ningún paso sale de un estado que no lo admite, y los finales no se mueven', () => {
-  const cerrado = aplicarPaso(aplicarPaso(aplicarPaso(base(), 'tomar', { por: HACE }), 'entregar', { por: HACE }), 'cerrar', { por: PIDE });
+  const cerrado = aplicarPaso(aplicarPaso(aplicarPaso(base(), 'tomar', { por: HACE }), 'entregar', ENTREGA), 'cerrar', { por: PIDE });
   for (const paso of Object.keys(PASOS)) {
     assert.throws(() => aplicarPaso(cerrado, paso, { por: PIDE }), (e) => e.code === 409, `un encargo done no admite ${paso}`);
   }
-  assert.throws(() => aplicarPaso(base(), 'entregar', { por: HACE }), (e) => e.code === 409, 'no se entrega lo que nadie tomó');
+  assert.throws(() => aplicarPaso(base(), 'entregar', ENTREGA), (e) => e.code === 409, 'no se entrega lo que nadie tomó');
 });
 
 // ---------- 4. el candado del paso ----------
@@ -137,7 +139,7 @@ test('crear dos veces el mismo id devuelve false en vez de pisar en silencio', a
 // ---------- 5. devolver borra la entrega ----------
 
 _test('devolver deja el encargo en curso y SIN entrega: el tablero no cuenta lo que volvió', () => {
-  const entregado = aplicarPaso(aplicarPaso(base(), 'tomar', { por: HACE }), 'entregar', { por: HACE, note: 'listo' });
+  const entregado = aplicarPaso(aplicarPaso(base(), 'tomar', { por: HACE }), 'entregar', { por: HACE, note: 'listo', url: 'https://example.test/pr/1' });
   assert.ok(entregado.delivered, 'la entrega tiene que quedar registrada');
   const devuelto = aplicarPaso(entregado, 'devolver', { por: PIDE, note: 'falta el caso del rev' });
   assert.equal(devuelto.state, 'working');
@@ -177,14 +179,14 @@ _test('no se cuelga más allá del tope, ni de un padre ya cerrado', () => {
 // ---------- 7. el tablero ----------
 
 _test('el progreso de un padre se reporta y no se cierra solo', () => {
-  const hijos = [base(), base(), base()].map((h, i) => (i === 0 ? aplicarPaso(aplicarPaso(aplicarPaso(h, 'tomar', { por: HACE }), 'entregar', { por: HACE }), 'cerrar', { por: PIDE }) : h));
+  const hijos = [base(), base(), base()].map((h, i) => (i === 0 ? aplicarPaso(aplicarPaso(aplicarPaso(h, 'tomar', { por: HACE }), 'entregar', ENTREGA), 'cerrar', { por: PIDE }) : h));
   const pr = progreso(hijos);
   assert.equal(pr.total, 3);
   assert.equal(pr.completed, 1);
   assert.equal(pr.abiertos, 2);
   assert.equal(pr.completo, false);
   // Todos cerrados: `completo` lo DICE, pero ningún paso del padre ocurre por eso.
-  const todos = hijos.map((h) => (FINALES.includes(h.state) ? h : aplicarPaso(aplicarPaso(aplicarPaso(h, 'tomar', { por: HACE }), 'entregar', { por: HACE }), 'cerrar', { por: PIDE })));
+  const todos = hijos.map((h) => (FINALES.includes(h.state) ? h : aplicarPaso(aplicarPaso(aplicarPaso(h, 'tomar', { por: HACE }), 'entregar', ENTREGA), 'cerrar', { por: PIDE })));
   assert.equal(progreso(todos).completo, true);
   assert.equal(progreso([]).completo, false, 'un padre sin hijos no está completo por no tener ninguno');
 });
