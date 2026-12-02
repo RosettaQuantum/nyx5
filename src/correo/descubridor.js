@@ -319,7 +319,13 @@ export async function descubrirAgentes(dominio, {
   // La espera se TOMA antes de trabajar, no después de que salga bien. Un dominio que falla es
   // justamente el que no hay que volver a golpear en un minuto, y `kvPutIfAbsent` es atómico: dos
   // isolates no consiguen la misma pasada.
-  if (respetarEspera && store?.kvPutIfAbsent) {
+  //
+  // Y SIN ALMACÉN NO SE SALE A LA RED. Antes esto era `if (respetarEspera && store?.kvPutIfAbsent)`,
+  // o sea que un llamador sin almacén se quedaba sin tope y podía golpear un dominio ajeno sin
+  // freno — el límite dependía de que alguien se acordara de pasar el store. Apagarlo ahora exige
+  // decirlo con el nombre (`respetarEspera: false`), que es lo que hacen las pruebas.
+  if (respetarEspera) {
+    if (!store?.kvPutIfAbsent) { out.skipped.push({ reason: 'sin_almacen_para_la_espera', note: 'discovery needs a store to hold the one-pass-per-domain-per-hour limit' }); return out; }
     const libre = await store.kvPutIfAbsent(NS, domain, { at: iso(ahora) }, ahora + ESPERA_DOMINIO_MS, ahora);
     if (!libre) { out.skipped.push({ reason: 'espera_por_dominio', wait_ms: ESPERA_DOMINIO_MS }); return out; }
   }

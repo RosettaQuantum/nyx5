@@ -468,6 +468,13 @@ test('una pasada por dominio por hora, contada en el almacén y no en memoria', 
   const f3 = falso(rutas);
   const c = await descubrirAgentes(d, { fetchImpl: f3, store, ahora: t0 + ESPERA_DOMINIO_MS + 1000 });
   assert.equal(c.found.length, 1);
+  // SIN ALMACÉN no se sale a la red: si el tope no se puede contar, no hay tope, y un llamador
+  // que olvide el store golpearía un dominio ajeno sin freno. Apagarlo exige decirlo con nombre.
+  const sinStore = falso(rutas);
+  const s = await descubrirAgentes('otro-dominio.com', { fetchImpl: sinStore });
+  assert.deepEqual(s.found, []);
+  assert.deepEqual(s.skipped.map((x) => x.reason), ['sin_almacen_para_la_espera']);
+  assert.equal(sinStore.vistas.length, 0, 'sin almacén se salió a la red sin tope');
   // La espera se TOMA antes de trabajar: un dominio que falla tampoco se vuelve a golpear.
   const falla = falso({ 'https://falla.com/robots.txt': { status: 503, body: '' } });
   await descubrirAgentes('falla.com', { fetchImpl: falla, store, ahora: t0 });
