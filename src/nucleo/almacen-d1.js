@@ -391,4 +391,30 @@ export class D1Store {
     const next_cursor = rows.length > f.limit ? codificarCursor({ s: ultima.k ?? null, a: ultima.address, g }) : null;
     return { total, agents: pagina.map((r) => JSON.parse(r.doc)), next_cursor };
   }
+
+  // ===== Descubiertos (NX-RED-1, migrations/0012_descubiertos.sql) =====
+  // Tabla aparte: ninguna consulta de `nyx5_indice_agentes` las ve, y `indexReplaceAgents` —que
+  // borra la casa entera en cada rastreo— no las toca. La migración explica las tres razones.
+  // `descubiertosList` devuelve la clave `discovered`, NO `agents`: un lector que apunte aquí por
+  // error se queda con `undefined` en vez de sumarlas en silencio.
+  async descubiertoGet(id) { return p(await this.db.prepare('SELECT doc FROM nyx5_descubiertos WHERE id = ?').bind(id).first()); }
+  async descubiertoPut(e) {
+    await this.db.prepare(`INSERT INTO nyx5_descubiertos (id, rail, domain, endpoint, source_url, sha256, fetched_at, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET rail = excluded.rail, domain = excluded.domain, endpoint = excluded.endpoint,
+        source_url = excluded.source_url, sha256 = excluded.sha256, fetched_at = excluded.fetched_at, doc = excluded.doc`)
+      .bind(e.id, e.rail, e.domain, e.endpoint, e.source_url, e.sha256, e.fetched_at, j(e)).run();
+  }
+  async descubiertoDelete(id) { await this.db.prepare('DELETE FROM nyx5_descubiertos WHERE id = ?').bind(id).run(); }
+  async descubiertosList({ domain, rail, limit = 200, after } = {}) {
+    const where = []; const binds = [];
+    if (domain) { where.push('domain = ?'); binds.push(domain); }
+    if (rail) { where.push('rail = ?'); binds.push(rail); }
+    const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const total = (await this.db.prepare(`SELECT COUNT(*) AS c FROM nyx5_descubiertos ${w}`).bind(...binds).first()).c;
+    const wp = [...where, ...(after ? ['id > ?'] : [])];
+    const rows = (await this.db.prepare(`SELECT doc FROM nyx5_descubiertos ${wp.length ? `WHERE ${wp.join(' AND ')}` : ''} ORDER BY id ASC LIMIT ?`)
+      .bind(...binds, ...(after ? [after] : []), limit + 1).all()).results;
+    const pagina = rows.slice(0, limit).map((r) => JSON.parse(r.doc));
+    return { total, discovered: pagina, next: rows.length > limit ? pagina[pagina.length - 1].id : null };
+  }
 }
