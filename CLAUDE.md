@@ -64,8 +64,10 @@ src/nucleo/keccak.js     Keccak-256 (el de Ethereum, NO sha3-256) en JS puro; sr
 docs/interop/            mapeos contra otros protocolos (ap2.md, x402.md) con la regla de los cuatro veredictos
 test/                    correo · libro · registro · invariantes+D1 · indice · concurrencia · altos ·
                          diferidos · aval · email · mcp · unirse · verifica · tareas · instrumentacion ·
-                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · descubridor · email-fianza -> `npm test` (787)
+                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · descubridor · email-fianza · fuente-de-dominios -> `npm test` (803)
 test/_migraciones.js     todas las migraciones en orden (agregar una .sql no exige tocar cada suite)
+scripts/fuente-de-dominios.mjs  LA FUENTE DE DOMINIOS (NX-RED-3, 2-dic-2026): de dónde salen los dominios que el descubridor mira. Sólo hosts que alguien publicó LITERALMENTE (la tarjeta de un repo público declara su endpoint, el repo `x/x.github.io` ES ese host, el `homepage` del repo). No se deriva el apex, no se quita el `www`, no entran los compartidos ni los túneles efímeros, y lo propio se lista. Padrón acumulativo en `scripts/fuente-de-dominios.json`
+scripts/sembrar-descubrimiento.mjs  del padrón a la cifra D: le pide `POST /admin/descubrir` a la casa de a uno. D se lee de `GET /descubiertos` ANTES y DESPUÉS; los `found` de las respuestas NO son D
 scripts/revision-adversarial.{md,mjs}  el guion adversarial por versión (NX-903) y su parte automatizable
 docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y producción
 ```
@@ -73,7 +75,7 @@ docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y p
 ## Comandos
 
 ```
-npm test                 # 787 pruebas, todas deben pasar antes de cualquier commit
+npm test                 # 803 pruebas, todas deben pasar antes de cualquier commit
 npm run revision         # revisión adversarial automatizable contra una casa local (scripts/revision-adversarial.md)
 node demo/edge-local.mjs # el código del edge sobre NODE (CSP, parseo, HEAD). NO es workerd: ver trampas
 npx wrangler dev --port 8790 --local   # el Worker en workerd REAL (.dev.vars + d1 execute --local)
