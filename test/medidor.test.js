@@ -105,6 +105,27 @@ test('interpretar: dominio y sector del texto, nunca el dominio de una direcció
   assert.equal(interpretar({ body: 'mide sántander.cl, sector banca' }).dominio ?? null, null, 'no «santander.cl» ni «ntander.cl»');
   assert.equal(interpretar({ body: 'mide \u0441antander.cl, sector banca' }).dominio ?? null, null, 'una c cirílica no se convierte en otro dominio');
   assert.equal(dominioValido('-malo.cl'), null); assert.equal(dominioValido('a'.repeat(64) + '.cl'), null); assert.equal(dominioValido('xn--bcher-kva.ch'), 'xn--bcher-kva.ch');
+  // EL DEFECTO REAL (2-dic-2026): `plano()` normalizaba con NFD y borraba los diacríticos ANTES de
+  // la comprobación ASCII, así que `sántander.cl` se convertía en `santander.cl` —OTRO dominio— y
+  // pasaba el guardia que el comentario de arriba dice que existe para rechazarlo. Lo que se medía
+  // y se NOTARIZABA era una empresa que nadie pidió medir. Se exige el caso textual, no uno
+  // inventado, y en las dos cajas: un sustituido no puede volverse válido por venir en mayúsculas.
+  assert.equal(dominioValido('sántander.cl'), null, 'un dominio con tilde se RECHAZA, no se le quitan las tildes');
+  assert.equal(dominioValido('SÁNTANDER.CL'), null, 'tampoco en mayúsculas');
+  assert.equal(dominioValido('bücher.ch'), null, 'se pide en punycode, no se transforma');
+  // Y lo que NO debe cambiar: punycode sigue entrando y un dominio ASCII normal no se rompió.
+  assert.equal(dominioValido('santander.cl'), 'santander.cl');
+  assert.equal(dominioValido('WWW.Santander.CL'), 'santander.cl', 'minúsculas y sin www siguen funcionando');
+  // Y por la puerta por la que el defecto ERA alcanzable, no sólo por la función: el campo
+  // explícito del JSON. (En texto libre nunca llegaba, porque `CANDIDATO` ya exige ASCII y
+  // `sántander.cl` no casa: el pedido sale como `ayuda`. Medirlo por esa puerta habría dado verde
+  // con el defecto vivo.)
+  for (const campo of ['domain', 'dominio']) {
+    const r = interpretar({ body: { [campo]: 'sántander.cl' } });
+    assert.equal(r.accion, 'medir', `el pedido por \`${campo}\` sigue siendo una medición`);
+    assert.equal(r.dominio, null, `\`${campo}\` con tilde no entrega un dominio sustituido`);
+    assert.equal(r.crudo, 'sántander.cl', 'y lo crudo se conserva, para poder decirle qué pasó');
+  }
   assert.equal(sectorDe('Minería'), 'mineria'); assert.equal(sectorDe('sin sector'), null);
 });
 

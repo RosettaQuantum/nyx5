@@ -163,8 +163,14 @@ const NO_PUBLICOS = /\.(local|localhost|internal|test|example|invalid|onion|lan|
 
 // ¿Es `x` un nombre de dominio público con forma válida? Devuelve el dominio normalizado o null.
 // Normaliza: minúsculas, sin `www.`, sin punto final. NO resuelve DNS ni lo usa como URL.
+// `plano()` NO se usa aquí, y es el defecto que esto arregla (medido el 2-dic-2026): borra los
+// diacríticos ANTES de la comprobación ASCII, así que `sántander.cl` entraba como `santander.cl`
+// —OTRO dominio— y pasaba el guardia que existía justo para rechazarlo. El acta que sella la
+// notaría quedaba con el dominio sustituido, o sea una afirmación firmada sobre una empresa que
+// nadie pidió medir. `plano()` es correcto para texto libre (un sector, un verbo); para un
+// IDENTIFICADOR es lavado de entrada: le quita al dato lo único que lo distinguía.
 export function dominioValido(x) {
-  let d = plano(x).trim().replace(/\.$/, '');
+  let d = String(x || '').toLowerCase().trim().replace(/\.$/, '');
   if (d.startsWith('www.')) d = d.slice(4);
   if (!d || d.length > 253 || !d.includes('.')) return null;
   const labels = d.split('.');
