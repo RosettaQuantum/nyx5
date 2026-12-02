@@ -17,7 +17,14 @@ NYX5_DOMAIN = "nyx5.com"
 NYX5_PUBLIC_URL = "https://nyx5.com"
 NYX5_REGISTRATION = "open"
 NYX5_TERMS = "on"
-NYX5_WELCOME = "0"
+# Saldo de bienvenida. Decisión de Nicholas el 2-dic-2026: vuelve a 2.000, que es EXACTAMENTE la
+# fianza mínima del correo (EMAIL_BOND_MIN). Estaba en 0 desde el 10-sep y eso dejaba la puerta de
+# salida de correo desplegada y cerrada en la práctica: medido contra producción, un agente nuevo
+# nacía con 0 y el catálogo sembrado completo son 4 tareas por 1.400 brutos, así que nadie que
+# llegara solo podía pagar una fianza de 2.000. Con esto el bono deja de ser un muro y es lo que se
+# decidió que fuera: un precio. El recién llegado puede inmovilizarlo para escribirle a un humano, y
+# si abusa lo pierde. Si se mueve EMAIL_BOND_MIN, hay que mover esto o volvemos al muro.
+NYX5_WELCOME = "2000"
 # Fee de la casa en basis points. DECIDIDO por Nicholas: 0,5% sobre el trabajo (10-sep) y 0% entre
 # personas (11-sep; `pay` no lo cobra). Antes eran 2000 (20%), un número anterior a la decisión.
 NYX5_FEE_BPS = "50"
