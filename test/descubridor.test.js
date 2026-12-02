@@ -593,6 +593,43 @@ testD1('D1 guarda, lista, pagina y filtra igual que FileStore, y el índice sigu
   assert.equal(page.next, null);
 });
 
+test('el censo lee la ruta de descubiertas y las claves que la ruta de verdad emite', async () => {
+  // La ruta y el instrumento son DOS artefactos de UN contrato, y un contrato en dos artefactos
+  // cambia en dos pasos. El censo nació suponiendo que una descubierta viviría en /index/agents
+  // con una marca (`via === 'descubierto'`), y el descubridor quedó al revés a propósito: con ese
+  // filtro, D habría dicho 0 para siempre teniendo descubiertas en la base — un patrón que no
+  // puede casar nunca da cero. Esta prueba ata las dos puntas.
+  // Se mira sólo el CÓDIGO. Con los comentarios dentro, este guardia se daba la razón solo: el
+  // comentario que explica por qué el filtro viejo no servía nombra tanto `/descubiertos` como
+  // `descubierto`, así que un censo que dejara de leer la ruta seguía pasando por su propia
+  // explicación. Lo cazó la mutación, no la lectura. Mismo error que leer `.index` y cazar
+  // `indexOf`.
+  const censo = fs.readFileSync(new URL('../scripts/censo-red.mjs', import.meta.url), 'utf8');
+  const codigoCenso = censo.split('\n').filter((l) => !l.trimStart().startsWith('//')).join('\n');
+  // Se busca la LLAMADA, no la mención. Con un `includes('/descubiertos')` pelado, este guardia
+  // seguía verde con el censo pidiendo `/index/houses`, porque el texto del error que lanza ahí
+  // mismo nombra la ruta. También lo cazó la mutación y no la lectura.
+  assert.match(codigoCenso, /traer\(\s*['"`]\/descubiertos/, 'el censo no PIDE la ruta de descubiertas');
+  // Y por LÍNEA, que es la forma del defecto: la lectura del índice y la palabra `descubierto` en
+  // la misma sentencia. Una ventana de caracteres se pasaba a la línea de al lado, que es la
+  // correcta, y gritaba por ella.
+  const culpables = codigoCenso.split('\n').filter((l) => l.includes('index/agents') && l.includes('descubierto'));
+  assert.deepEqual(culpables, [], 'el censo sigue buscando descubiertas en el índice: ahí no están');
+  // Y lee las claves que la ruta EMITE, medidas contra la respuesta real de una casa viva.
+  const real = await (await fetch(`${URL_H}/descubiertos?limit=500`)).json();
+  for (const clave of ['total', 'discovered', 'class']) {
+    assert.ok(Object.hasOwn(real, clave), `la ruta no emite ${clave}`);
+    assert.ok(new RegExp(`\\b${clave}\\b`).test(codigoCenso), `el censo no lee ${clave}`);
+  }
+  assert.equal(real.class, CLASE);
+  // El censo desglosa por `rail` de CADA entrada, así que el riel vive en la entrada. La respuesta
+  // NO declara una lista de rieles: sería una constante que dice «a2a» con cero entradas, o sea
+  // una afirmación que nadie midió. El riel de una entrada sí es un hecho de esa entrada.
+  assert.ok(real.discovered.every((e) => typeof e.rail === 'string'), 'el censo desglosa por `rail` y la ruta no lo trae en la entrada');
+  assert.equal(real.rails, undefined, 'la respuesta declara una lista de rieles que no mide nada');
+  assert.ok(codigoCenso.includes('e.rail'), 'el censo dejó de desglosar por riel');
+});
+
 // =============================================================================================
 // EL LÍMITE ES DE CÓDIGO, no de configuración (el modelo de ideas.js y acciones.js).
 // =============================================================================================

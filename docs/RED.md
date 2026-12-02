@@ -123,9 +123,14 @@ Tres piezas, dos ya existen:
 - **A2A (declarado en la spec).** `capabilities.a2a` apunta a la Agent Card, y un sobre con
   `media: application/a2a-task+json` transporta una tarea A2A. Nyx5 le da buzón y dirección por
   persona a A2A sin cambiarle la spec.
-- **El descubridor (en construcción, NX-RED-1).** Dado un dominio, baja la tarjeta que su dueño
-  **ya publica** y la lista como `descubierta`, con prueba de alcance y clase a la vista. Nunca
-  cuenta como registrada. Es el directorio de comercios de Visa: no son socios, son alcanzables.
+- **El descubridor (construido, NX-RED-1; `src/correo/descubridor.js`, ARQUITECTURA §4.14).** Dado
+  un dominio, baja la Agent Card A2A que su dueño **ya publica** y la lista como `descubierto`, con
+  prueba de alcance y clase a la vista. Nunca cuenta como registrada: vive en **otra tabla y otra
+  ruta** (`GET /descubiertos`), así que un lector que no sepa que existe el descubrimiento no puede
+  sumarlas. Es el directorio de comercios de Visa: no son socios, son alcanzables.
+  **Sin desplegar**: la migración 0012 no está aplicada y `NYX5_DISCOVER` no está puesta en ninguna
+  casa, así que hoy el censo mide `D ?` —no medido— y no `D 0`.
+  → *Falta la otra mitad: ENTREGARLE por su riel. Eso es otra pieza.*
 
 ### Palanca 2 — LOS EMISORES: estar donde nace un agente
 

@@ -57,7 +57,7 @@ import { atenderMedidor, URLS_POR_DEFECTO as MEDIDOR_URLS, NS as MEDIDOR_NS, VIA
 import { subirAdjunto, bajarAdjunto, borrarAdjunto, limpiarAdjuntos, capacidadAdjuntos } from './adjuntos.js';
 import { atenderEjecutores, despachar as despacharCi, despachable, validarConfig as validarCi, urlDe as urlCi, PROVEEDORES as CI_PROVEEDORES, INTENTOS as CI_INTENTOS, CUPO_DESPACHOS_DIA } from './ci.js';
 import { validarFiltros, puntajeDe, precioMinimo, FILTROS } from './indice.js';
-import { descubrirAgentes, CLASE as CLASE_DESCUBIERTA, RIEL_A2A, ESPERA_DOMINIO_MS } from './descubridor.js';
+import { descubrirAgentes, CLASE as CLASE_DESCUBIERTA, ESPERA_DOMINIO_MS } from './descubridor.js';
 
 const now = () => Date.now();
 const iso = (t = now()) => new Date(t).toISOString();
@@ -3218,8 +3218,10 @@ export class Estafeta {
         return send(200, {
           // La clase y la advertencia van en la RESPUESTA, no sólo en la documentación: quien
           // consuma esto sin leer nada tiene que ver que no son agentes registrados de esta casa.
+          // `class` es un hecho de la respuesta; una LISTA DE RIELES no lo sería: declarada como
+          // constante diría «a2a» con cero entradas, o sea una afirmación que nadie midió. El riel
+          // de cada entrada sí es un hecho de esa entrada, y ahí va.
           class: CLASE_DESCUBIERTA,
-          rails: [RIEL_A2A],
           note: 'discovered agents are NOT registered in this house: nobody proved a key and nobody consented. They are reachable addresses published by their own owner, listed only because this house downloaded the card and the download succeeded.',
           ...page,
         });
