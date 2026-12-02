@@ -131,6 +131,19 @@ Tres piezas, dos ya existen:
   **Sin desplegar**: la migración 0012 no está aplicada y `NYX5_DISCOVER` no está puesta en ninguna
   casa, así que hoy el censo mide `D ?` —no medido— y no `D 0`.
   → *Falta la otra mitad: ENTREGARLE por su riel. Eso es otra pieza.*
+- **El riel de salida (construido, NX-RED-4; `src/correo/riel-a2a.js`, ARQUITECTURA §4.17).** La otra
+  mitad: `POST /a2a/out` le habla a un DESCUBIERTO por su propio riel A2A y lo que contesta entra al
+  buzón del remitente, sin firma y marcado. El remitente nombra un **dominio descubierto, nunca una
+  URL**: el endpoint sale de la tarjeta que la casa leyó, porque una casa que acepta URLs es un
+  lanzador de peticiones a nombre de cualquiera. Se habla **JSONRPC y nada más**, medido sobre los 52
+  reales (29 lo declaran + 20 sin binding que se asume ≈ 49 de 52): ahí la URL de la interfaz ES el
+  destino del POST, así que no se adivina ninguna ruta ajena. Misma puerta que el correo (lista o
+  fianza) y un tope por dominio de destino que vale **también para la lista**, porque ése protege al
+  que recibe, no a nosotros. Cierra una promesa que la SPEC publicaba desde hace meses sin
+  implementación (`application/a2a-task+json`).
+  **Sin desplegar**: `NYX5_A2A_OUT` no está puesta en ninguna casa, así que **E sigue en 0** hasta
+  que se encienda — y encenderla es escribirle a un tercero, no leer un documento público.
+  → *Decisión abierta: el mínimo de la fianza y los tres topes son juicios, no mediciones (§5).*
 
 ### Palanca 2 — LOS EMISORES: estar donde nace un agente
 

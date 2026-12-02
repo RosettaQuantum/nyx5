@@ -39,6 +39,10 @@
 //   nyx5 card     --address asistente@beta.local
 //   nyx5 send     --agent ./keys/nicolas.json --to asistente@beta.local --body "hola" [--json] [--type task] [--plain]
 //   nyx5 inbox    --agent ./keys/nicolas.json [--ack]
+//   nyx5 a2a      --agent ./keys/nicolas.json --to ejemplo.com --body "hola" [--bond ID]
+//     Le habla a un agente que NO esta en Nyx5, por su propio riel. `--to` es el DOMINIO con el
+//     que se descubrio, nunca una URL: el endpoint sale de la tarjeta que la casa ya leyo. La
+//     respuesta entra al buzon SIN firma y marcada como no verificada.
 //   nyx5 escuchar [--agent ./keys/nicolas.json] [--exec "comando"] [--once] [--tope 50] [--dir /ruta] [--project nyx5]
 //     El repartidor: drena lo pendiente y despues sostiene la espera larga. Sin --exec sólo
 //     imprime y NO confirma nada. Con --exec corre el comando por cada sobre (el sobre entra por
@@ -107,6 +111,7 @@ const OPCIONES = {
   // equivocarse costaba un error de parseo en vez de un mensaje enviado.
   to: { type: 'string' }, body: { type: 'string' }, text: { type: 'string' }, type: { type: 'string' }, json: { type: 'boolean' }, plain: { type: 'boolean' }, thread: { type: 'string' }, 'reply-to': { type: 'string' },
   ack: { type: 'boolean' }, id: { type: 'string' },
+  bond: { type: 'string' },
   account: { type: 'string' }, amount: { type: 'string' }, house: { type: 'string' }, price: { type: 'string' }, concept: { type: 'string' }, contract: { type: 'string' }, terms: { type: 'string' },
   quote: { type: 'string' }, op: { type: 'string' }, name: { type: 'string' }, scope: { type: 'string' },
   runtime: { type: 'string' }, listed: { type: 'boolean' }, source: { type: 'string' }, cap: { type: 'string' }, grantee: { type: 'string' }, yes: { type: 'boolean' },
@@ -441,6 +446,18 @@ try {
       // avisos llegaban sin decir de que se trataba. Medido el 24-nov-2026.
       const r = await a.send({ to: need('to').split(',').map((s) => s.trim()), body, type: o.type || 'message', encrypt: !o.plain, thread: o.thread, inReplyTo: o['reply-to'], receipt: o.receipt, project: o.project, role: o.role, summary: o.summary });
       print({ id: r.id, jobs: r.jobs, encrypted: !!r.envelope.encrypted });
+      break;
+    }
+    // ----- Hablarle a un DESCUBIERTO por su riel (NX-RED-4) -----
+    // `--to` es un DOMINIO, no una URL, y eso es la piedra angular de la pieza: el que llama nombra
+    // algo que la casa ya descubrió, así que el endpoint sale de la tarjeta que ella misma leyó. Si
+    // aceptara una URL, esta casa sería un lanzador de peticiones a nombre de cualquiera.
+    case 'a2a': {
+      const a = await loadAgent();
+      const r = await a.a2a({ to: need('to'), body: need('body'), bond: o.bond });
+      print(r);
+      // Un resultado que NO salió no se reporta como salida vacía: la razón la escribe la casa.
+      if (r && r.ok === false) process.exit(1);
       break;
     }
     // ----- El traspaso (NX-412): qué hizo mi dirección mientras yo no estaba -----

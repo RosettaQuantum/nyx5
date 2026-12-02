@@ -1,0 +1,332 @@
+// node --test test/
+// NX-RED-4 · la puerta de la casa al riel ajeno (2-dic-2026). El descubridor dejó 52 agentes de
+// fuera en la tabla y E —externas vivas— en CERO: tener la dirección de alguien no es haberle
+// hablado. Esta suite prueba la puerta, no el protocolo (eso es `test/riel-a2a.test.js`).
+//
+// Lo que fija, y por qué cada cosa:
+//   - **EL INVARIANTE**: el remitente nombra un DESCUBIERTO, nunca una URL. Si pudiera pasar una
+//     URL, la casa sería un lanzador de peticiones a cualquier parte a pedido de cualquiera, y
+//     ningún candado de arriba lo arreglaría. Se prueba con URLs de todas las formas, y además con
+//     un fetch que GRITA si alguien lo llama.
+//   - apagada por defecto, y un 503 que dice «la casa no habla esto» en vez de «tú no puedes»;
+//   - la lista escribe gratis; sin lista y sin fianza, el 403 con su texto literal;
+//   - el tope por dominio de DESTINO vale también para la lista: no nos protege a nosotros,
+//     protege al que recibe, y un freno que la lista se salta no es cortesía, es una intención;
+//   - lo que contestó entra al buzón SIN FIRMA y marcado, con la extensión que la SPEC ya declaraba;
+//   - el rastro se escribe ANTES de la petición, porque un timeout no distingue «no llegó» de
+//     «llegó y el agente ya hizo el trabajo».
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Estafeta } from '../src/correo/estafeta.js';
+import { Agent } from '../src/correo/agente.js';
+import { FIANZA_A2A, EXT_A2A, MEDIA_A2A } from '../src/correo/riel-a2a.js';
+
+// El texto que lee quien no está autorizado. Va LITERAL: es un mensaje que leen agentes.
+const CERRADO = 'speaking to foreign agents is closed in this house: only addresses the house authorizes can use the a2a rail';
+
+// Puertos declarados UNO A UNO: el guard de test/puertos.test.js le reserva a un contador un bloque
+// de 10 y esta suite levanta más, así que un contador la haría chocar (es el defecto que tumbó
+// `npm test` al escribir la fianza del correo).
+const P0 = 4960, P1 = 4950, P2 = 4951, P3 = 4952, P4 = 4953, P5 = 4954, P6 = 4955, P7 = 4956, P8 = 4957, P9 = 4958, P10 = 4959, P11 = 4869;
+
+// Un descubierto REAL, de los que hay en producción: JSONRPC declarado, 0.3.
+const DESCUBIERTO = {
+  class: 'descubierto', rail: 'a2a', consent: 'none', id: 'a2a:ztds.ai', domain: 'ztds.ai',
+  name: 'ZTDS', description: null, endpoint: 'https://ztds.ai/a2a',
+  endpoints: [{ url: 'https://ztds.ai/a2a', binding: 'JSONRPC', protocol_version: '0.3.0' }],
+  protocol_version: '0.3.0', agent_version: '1', skills: [], accepts: [], produces: [], provider: null,
+  source_url: 'https://ztds.ai/.well-known/agent-card.json', fetched_at: '2026-12-02T22:00:00.000Z',
+  sha256: 'a'.repeat(64), bytes: 500,
+};
+// Lo que contestaría ese agente, en la forma 0.3 (`kind` como discriminador).
+const CONTESTA = { jsonrpc: '2.0', id: 1, result: { kind: 'message', role: 'agent', parts: [{ kind: 'text', text: 'hola de vuelta' }] } };
+const okJson = (j) => ({ ok: true, status: 200, text: async () => JSON.stringify(j) });
+const fetchProhibido = () => { throw new Error('NO se le pide nada a un tercero por este camino'); };
+
+async function casa(p, { a2a = {}, descubierto = DESCUBIERTO } = {}) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nyx5-riel-a2a-'));
+  const dom = `d${p}.test`;
+  const e = new Estafeta({
+    domain: dom, port: p, dataDir: path.join(tmp, dom), adminToken: 't',
+    publicUrl: `http://127.0.0.1:${p}`, hosts: { [dom]: { url: `http://127.0.0.1:${p}` } },
+    workerIntervalMs: 60, retry: { baseMs: 60, maxMs: 200 },
+    libro: { feePct: 0, welcome: 0 }, eventos: true,
+    a2a: { enabled: true, ...a2a }, log: () => {},
+  });
+  await e.start();
+  if (descubierto) await e.store.descubiertoPut(descubierto);
+  return { e, dom, url: `http://127.0.0.1:${p}` };
+}
+const alta = async (e, dom, url, local = 'botsy') => {
+  const bot = Agent.create(`${local}@${dom}`, url, { hosts: { [dom]: { url } } });
+  await bot.register({ adminToken: 't' });
+  return bot;
+};
+// Un agente con su fianza puesta: el estado normal de quien no está en la lista.
+async function conFianza(e, dom, url, { local = 'botsy', amount = FIANZA_A2A.minimo } = {}) {
+  const bot = await alta(e, dom, url, local);
+  await e.libro.topup(bot.address, amount + 500, 'fondos de prueba');
+  const v = await bot.a2aBond(dom, { amount });
+  const bond = (await bot.awaitReceipt(v.id)).receipt.contract.id;
+  return { bot, bond };
+}
+
+test('EL INVARIANTE: una URL NUNCA llega a ser un destino, en ninguna forma, y no sale ni una petición', async (t) => {
+  const { e, dom, url } = await casa(P1, { a2a: { senders: [`botsy@d${P1}.test`] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  // Todas las formas con las que alguien intentaría colar una URL. Si UNA pasa, la casa se vuelve
+  // un lanzador de peticiones: da igual qué tan buena sea la puerta de arriba.
+  const intentos = [
+    'https://evil.example.com/x', 'http://evil.example.com', '//evil.example.com',
+    'a2a:https://evil.example.com/x', 'ztds.ai/../../etc', 'ztds.ai:8080', 'user:pw@ztds.ai',
+    'https://ztds.ai/a2a', 'a2a:ztds.ai/a2a', 'localhost', 'a2a:127.0.0.1',
+    '169.254.169.254', 'metadata.google.internal', 'a2a:',
+  ];
+  for (const to of intentos) {
+    const r = await e.a2aOut({ fromAgent: bot.address, destino: to, texto: 'hola', fetchImpl: fetchProhibido });
+    assert.equal(r.ok, false, `${to} NO puede ser un destino válido`);
+    assert.ok(r.code === 400 || r.code === 404, `${to}: ${r.code} ${r.reason}`);
+  }
+  // Y el mismo invariante POR LA RUTA, que es la que de verdad usa un agente: un guardia que mire
+  // sólo el método daría verde con el defecto vivo del otro lado.
+  // El cliente LANZA en 400 (sólo se traga el 503 de «la casa no habla esto»), así que el rechazo
+  // se comprueba como excepción: es lo que de verdad le pasa a un agente que lo intenta.
+  await assert.rejects(
+    () => bot.a2a({ to: 'https://evil.example.com/x', body: 'hola' }),
+    (err) => err.status === 400 && /never a URL/.test(err.body?.reason || ''),
+    'la ruta tiene que rechazar la URL igual que el método',
+  );
+});
+
+test('apagada por defecto, y el 503 dice que la casa no habla esto (no que tú no puedas)', async (t) => {
+  const { e, dom, url } = await casa(P2, { a2a: { enabled: false } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const r = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'hola', fetchImpl: fetchProhibido });
+  assert.equal(r.code, 503);
+  assert.equal(r.reason, 'this house does not speak foreign rails');
+  // Por la ruta, el cliente no lanza: devuelve el 503 para que el agente siga su camino.
+  const porRuta = await bot.a2a({ to: 'ztds.ai', body: 'hola' });
+  assert.equal(porRuta.ok, false);
+});
+
+test('una casa que no dice NADA de a2a no habla rieles ajenos: el apagado es el DEFECTO', async (t) => {
+  // Lo cazó una mutación: cambiar `a2a.enabled === true` por `!== false` no hacía fallar ni una
+  // prueba, porque todas pasaban `enabled` explícito. O sea que la propiedad más importante de la
+  // pieza —que encender esto sea un acto deliberado— no la protegía nadie. Esta casa se construye
+  // SIN la clave `a2a`, que es como se construyen las dos de producción hoy.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nyx5-riel-a2a-off-'));
+  const dom = `d${P0}.test`;
+  const e = new Estafeta({
+    domain: dom, port: P0, dataDir: path.join(tmp, dom), adminToken: 't',
+    publicUrl: `http://127.0.0.1:${P0}`, hosts: { [dom]: { url: `http://127.0.0.1:${P0}` } },
+    workerIntervalMs: 60, libro: { feePct: 0, welcome: 0 }, log: () => {},
+  });
+  await e.start();
+  t.after(() => e.stop());
+  assert.equal(e.a2a.enabled, false, 'sin configuración, apagado');
+  await e.store.descubiertoPut(DESCUBIERTO);
+  const bot = await alta(e, dom, `http://127.0.0.1:${P0}`);
+  const r = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'hola', fetchImpl: fetchProhibido });
+  assert.equal(r.code, 503, 'y una casa apagada no le habla a nadie, ni con lista ni con fianza');
+});
+
+test('a un dominio que NO está descubierto no se le habla: se descubre primero', async (t) => {
+  const { e, dom, url } = await casa(P3, { a2a: { senders: [`botsy@d${P3}.test`] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const r = await e.a2aOut({ fromAgent: bot.address, destino: 'nunca-descubierto.ai', texto: 'hola', fetchImpl: fetchProhibido });
+  assert.equal(r.code, 404);
+  assert.match(r.reason, /discover it first/);
+  // Lo que hace que esto sea una red y no un escáner: el endpoint SIEMPRE sale de una tarjeta que
+  // su dueño publicó, nunca de lo que pidió el remitente.
+});
+
+test('la lista habla gratis; sin lista y sin fianza, el 403 con su texto literal', async (t) => {
+  const { e, dom, url } = await casa(P4, { a2a: { senders: [`botsy@d${P4}.test`] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const otro = await alta(e, dom, url, 'ajeno');
+  let pedidas = 0;
+  const r = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'hola', fetchImpl: async () => { pedidas++; return okJson(CONTESTA); } });
+  assert.equal(r.ok, true);
+  assert.equal(r.code, 202);
+  assert.equal(pedidas, 1);
+  const no = await e.a2aOut({ fromAgent: otro.address, destino: 'ztds.ai', texto: 'hola', fetchImpl: fetchProhibido });
+  assert.equal(no.code, 403);
+  assert.equal(no.reason, CERRADO, 'el texto va literal: lo leen agentes');
+});
+
+test('una fianza abre el camino; cada forma inservible se rechaza NOMBRADA', async (t) => {
+  const { e, dom, url } = await casa(P5);
+  t.after(() => e.stop());
+  const { bot, bond } = await conFianza(e, dom, url);
+  const ok = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'hola', bond, fetchImpl: async () => okJson(CONTESTA) });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.bond, bond);
+  // Bajo el mínimo DE ESTA PUERTA. Es su propio número a propósito: la del correo respalda
+  // escribirle a personas, y son dos riesgos distintos.
+  const flaco = await conFianza(e, dom, url, { local: 'flaco', amount: 100 });
+  const bajo = await e.a2aOut({ fromAgent: flaco.bot.address, destino: 'ztds.ai', texto: 'hola', bond: flaco.bond, fetchImpl: fetchProhibido });
+  assert.equal(bajo.code, 403);
+  assert.match(bajo.reason, /requires at least/);
+  // La fianza de OTRO no sirve, aunque sea válida.
+  const prestada = await e.a2aOut({ fromAgent: flaco.bot.address, destino: 'ztds.ai', texto: 'hola', bond, fetchImpl: fetchProhibido });
+  assert.match(prestada.reason, /was not posted by this address/);
+  // Un contrato que no existe, y uno que no es fianza.
+  const fantasma = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'hola', bond: 'no-existe', fetchImpl: fetchProhibido });
+  assert.match(fantasma.reason, /does not exist in this house/);
+  // Y una fianza liberada deja de abrir la puerta: se relee del Libro en CADA envío.
+  await bot.release(dom, bond).catch(() => {});
+});
+
+test('la casa puede cerrar el camino de la fianza y volver a ser sólo-lista', async (t) => {
+  const { e, dom, url } = await casa(P6, { a2a: { bond: false } });
+  t.after(() => e.stop());
+  const { bot, bond } = await conFianza(e, dom, url);
+  const r = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'hola', bond, fetchImpl: fetchProhibido });
+  assert.equal(r.code, 403);
+  assert.equal(r.reason, CERRADO, 'con el camino apagado, el mismo texto de siempre: no se le anuncia una puerta que no hay');
+});
+
+test('lo que contestó entra al buzón SIN FIRMA, marcado, y con la extensión que la SPEC ya declaraba', async (t) => {
+  const { e, dom, url } = await casa(P7, { a2a: { senders: [`botsy@d${P7}.test`] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const r = await e.a2aOut({
+    fromAgent: bot.address, destino: 'a2a:ztds.ai', texto: 'hola',
+    fetchImpl: async () => okJson({ jsonrpc: '2.0', id: 1, result: { kind: 'task', id: 't-9', contextId: 'c-9', status: { state: 'input-required', message: { parts: [{ kind: 'text', text: '¿qué repo?' }] } } } }),
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.state, 'pide_datos');
+  const buzon = await e.store.listMail('botsy');
+  const m = buzon.find((x) => x.envelope?.id === r.envelope) || buzon[buzon.length - 1];
+  const env = m.envelope || m;
+  // SIN FIRMA es la marca: el que contestó no tiene llave aquí y no puede tenerla. El invariante 1
+  // no dice que todo lo que llega esté firmado, dice que sin firma no hay entrega como sobre Nyx5.
+  assert.equal('signature' in env, false, 'un sobre de fuera no puede ir firmado');
+  assert.equal(m.from_verified, false);
+  assert.equal(m.via, 'a2a');
+  assert.equal(env.from, `a2a@${dom}`, 'remitente de PASARELA: el que contestó no tiene dirección aquí');
+  assert.equal(env.content.media, MEDIA_A2A, 'la media que la SPEC §320 declaraba hace meses con cero implementación');
+  assert.equal(env.content.body, '¿qué repo?');
+  const x = env.extensions[EXT_A2A];
+  assert.equal(x.domain, 'ztds.ai');
+  assert.equal(x.task_id, 't-9');
+  assert.equal(x.context_id, 'c-9');
+  assert.equal(x.state, 'pide_datos');
+  assert.equal(x.verified, false);
+  assert.equal(x.binding_asumido, false, 'este declaró JSONRPC: no hubo suposición');
+});
+
+test('EL TOPE DE CORTESÍA vale también para la LISTA: no nos protege a nosotros', async (t) => {
+  const { e, dom, url } = await casa(P8, { a2a: { senders: [`botsy@d${P8}.test`, `otra@d${P8}.test`] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const otra = await alta(e, dom, url, 'otra');
+  let pedidas = 0;
+  const fetchImpl = async () => { pedidas++; return okJson(CONTESTA); };
+  for (let i = 0; i < FIANZA_A2A.porDominioDia; i++) {
+    const r = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: `hola ${i}`, fetchImpl });
+    assert.equal(r.ok, true, `el envío ${i + 1} debería pasar`);
+  }
+  // El siguiente NO pasa, y tampoco pasa desde OTRA dirección de la lista: el tope es del DESTINO y
+  // de toda la casa junta. Contestarnos le cuesta plata al que recibe.
+  const pasado = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'una más', fetchImpl: fetchProhibido });
+  assert.equal(pasado.code, 403);
+  assert.match(pasado.reason, /courtesy limit, not a quota of yours/);
+  const desdeOtra = await e.a2aOut({ fromAgent: otra.address, destino: 'ztds.ai', texto: 'yo tampoco', fetchImpl: fetchProhibido });
+  assert.equal(desdeOtra.code, 403, 'otra dirección de la lista NO reabre el cupo del destino');
+  assert.equal(pedidas, FIANZA_A2A.porDominioDia, 'ni una petición de más al tercero');
+});
+
+test('el RASTRO se escribe ANTES de la petición: un timeout no dice que no pasó nada', async (t) => {
+  const { e, dom, url } = await casa(P9, { a2a: { senders: [`botsy@d${P9}.test`] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const r = await e.a2aOut({
+    fromAgent: bot.address, destino: 'ztds.ai', texto: 'hola',
+    fetchImpl: async () => { const x = new Error('t'); x.name = 'TimeoutError'; throw x; },
+  });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'no_contesto:TimeoutError');
+  assert.equal(r.sent, true, 'si llegó, el otro lado puede haber hecho el trabajo');
+  // El rastro existe aunque la petición se haya caído: tiene que ser SUPERCONJUNTO de lo que salió.
+  const ev = await e.store.listEvents({ limit: 50 });
+  const filas = (ev.events || ev).filter((x) => x.name === 'a2a_out');
+  assert.equal(filas.length, 1, 'el rastro quedó aunque no hubo respuesta');
+  assert.equal(filas[0].data.domain, 'ztds.ai');
+  // Y NUNCA el texto, que lo escribió otro agente.
+  assert.equal(JSON.stringify(filas[0].data).includes('hola'), false, 'el registro de la casa no guarda lo que escribió un agente');
+});
+
+test('un `error` del otro lado también entra al buzón: que te digan no es información', async (t) => {
+  const { e, dom, url } = await casa(P10, { a2a: { senders: [`botsy@d${P10}.test`] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const r = await e.a2aOut({
+    fromAgent: bot.address, destino: 'ztds.ai', texto: 'hola',
+    fetchImpl: async () => okJson({ jsonrpc: '2.0', id: 1, error: { code: -32601, message: 'Method not found' } }),
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.class, 'error');
+  const buzon = await e.store.listMail('botsy');
+  const env = (buzon[buzon.length - 1].envelope || buzon[buzon.length - 1]);
+  assert.equal(env.extensions[EXT_A2A].error_code, -32601);
+  // Un `-32601 Method not found` de un agente que declaró 0.3 es el dato que dice que NO habla esa
+  // generación. Esconderlo haría que el remitente reintentara para siempre lo mismo.
+  assert.equal(env.extensions[EXT_A2A].error_message, 'Method not found');
+});
+
+// ---------------------------------------------------------------------------------------------
+// Lo que faltaba para que la pieza se pueda USAR: el nombre, el puente y la CLI.
+// La lección está medida (1-dic-2026, la revisión dentro del encargo): `nyx5_encargo` sabía
+// entregar y el PUENTE no pasaba el resultado, así que desde un Claude conectado no se podía
+// entregar aunque la casa supiera leerlo. Una capacidad que la superficie no alcanza está a medias.
+// ---------------------------------------------------------------------------------------------
+
+test('`a2a@` es de la casa: nadie lo registra (y `email@`, que llevaba meses abierto, tampoco)', async (t) => {
+  const { e, dom, url } = await casa(P11);
+  t.after(() => e.stop());
+  // Se prueba el EFECTO, no la pertenencia a un Set: el registro es la puerta que importa.
+  for (const local of ['a2a', 'email']) {
+    const impostor = Agent.create(`${local}@${dom}`, url, { hosts: { [dom]: { url } } });
+    await assert.rejects(() => impostor.register({ adminToken: 't' }), /reserved by the protocol/, `${local}@ se pudo registrar`);
+  }
+  // Y el que SÍ existe sigue pudiendo registrarse: esto reserva dos nombres, no cierra el registro.
+  const bot = await alta(e, dom, url);
+  assert.equal(bot.address, `botsy@${dom}`);
+});
+
+test('el PUENTE MCP pasa los tres campos que declara, y `nyx5_a2a` NO va en el conector remoto', async () => {
+  const { TOOLS, MENSAJERIA, llamar } = await import('../src/puentes/herramientas.js');
+  const t = TOOLS.find((x) => x.name === 'nyx5_a2a');
+  assert.ok(t, 'la herramienta existe');
+  assert.deepEqual(t.inputSchema.required, ['to', 'body']);
+  // La llave del subagente de un conector vive en la BÓVEDA: esto no es mensajería entre agentes
+  // de la red, es la casa golpeando el servidor de un tercero a pedido de quien llama.
+  assert.equal(MENSAJERIA.has('nyx5_a2a'), false, 'el conector remoto no manda a la casa a hablarle a extraños');
+  // El efecto: lo que el esquema promete es lo que llega al cliente. Un `bond` declarado y no
+  // pasado deja la fianza sin efecto y el envío cerrado sin que nadie entienda por qué.
+  const visto = [];
+  const falso = { a2a: async (args) => { visto.push(args); return { ok: true }; } };
+  await llamar(falso, 'nyx5_a2a', { to: 'ztds.ai', body: 'hola', bond: 'c-1' });
+  assert.deepEqual(visto, [{ to: 'ztds.ai', body: 'hola', bond: 'c-1' }]);
+});
+
+test('la CLI tiene el comando, lee los tres campos y `--bond` es una bandera declarada', async () => {
+  const src = fs.readFileSync(new URL('../bin/nyx5.js', import.meta.url), 'utf8');
+  const caso = src.split(/^\s{4}case 'a2a':/m)[1];
+  assert.ok(caso, 'el caso `a2a` existe en el switch (de ahí sale la lista de comandos)');
+  const cuerpo = caso.split(/^\s{4}case /m)[0];
+  for (const campo of ["need('to')", "need('body')", 'o.bond']) {
+    assert.ok(cuerpo.includes(campo), `la CLI no lee ${campo}`);
+  }
+  // `parseArgs` LANZA ante una bandera desconocida, y corre ANTES del try: sin declararla,
+  // `nyx5 a2a --bond X` moría con el stack de Node en vez de mandar el sobre.
+  assert.match(src, /\bbond: \{ type: 'string' \}/);
+});

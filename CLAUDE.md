@@ -28,7 +28,7 @@ src/libro/contratos.js   máquinas de estado sobre el kernel: ops {accept, deliv
 src/libro/estado.js      NX-501: boleta del asiento (fee y comisión leídos de las líneas) y estado de cuenta por rango, JSON o CSV
 src/libro/errores.js     LibroError(code, message)
 src/libro/notaria.js     notaría (NX-601): sella un hash con fecha y firma de la casa, gratis, sin asiento; verificación pública en /notaria/*
-src/puentes/herramientas.js las 31 herramientas MCP, UN módulo para los dos puentes (MENSAJERIA = las 15 del remoto)
+src/puentes/herramientas.js las 36 herramientas MCP, UN módulo para los dos puentes (MENSAJERIA = las 19 del remoto; `nyx5_a2a` NO va ahí)
 src/puentes/mcp.js       puente MCP por stdio (la llave del agente en el disco del usuario)
 src/puentes/mcp-remoto.js puente MCP por Streamable HTTP en /mcp (subagente delegado; llave en la bóveda)
 src/puentes/oauth.js     servidor OAuth 2.1 del conector: RFC 9728/8414/7591, PKCE S256, rotación de refresco
@@ -56,6 +56,7 @@ examples/ci/nyx5-ejecutor.yml  el workflow que se copia a `.github/workflows/` d
 scripts/revision-vivos/  los seis ataques con script de la revisión de `vivos` (26-oct-2026): casa local, API simulada, cero gasto
 src/correo/indice.js     búsqueda del índice (NX-302): columnas de la tarjeta, puntaje arbitrado, cursor opaco por generación, filtros; UNA definición para FileStore y D1Store
 src/correo/descubridor.js EL DESCUBRIDOR (NX-RED-1, 2-dic-2026): baja la tarjeta de un agente que NO está en Nyx5 (Agent Card A2A, las DOS rutas y las DOS formas de endpoint medidas en tarjetas reales). Tabla y ruta PROPIAS: una descubierta no se puede contar como registrada por olvido. robots.txt (RFC 9309), UA propio, https sin redirecciones, una pasada por dominio por hora en el almacén. `NYX5_DISCOVER=on`
+src/correo/riel-a2a.js   EL RIEL DE SALIDA (NX-RED-4, 2-dic-2026): le habla a un DESCUBIERTO por su propio riel A2A. El remitente nombra un DOMINIO, nunca una URL (si no, la casa es un lanzador de peticiones ajenas). JSONRPC y nada más, medido sobre los 52 reales; las DOS generaciones vivas (1.0 `SendMessage` sin `kind` · 0.3 `message/send` con `kind` obligatorio). La respuesta entra al buzón sin firma y marcada. `NYX5_A2A_OUT=on`
 src/libro/verifica.js    evaluador de referencia: http_status | sha256 | json_path | regex | size | header | exit_0; veredicto y "indeciso"; `pruebaDeAceptacion` (NX-305: la prueba de un pedido al catálogo)
 src/libro/tareas.js      trabajo sembrado: catálogo, cupos por agente/día, y que la cotización coincida
 src/puentes/x402.js      adaptador x402 v2: PAYMENT-REQUIRED / PAYMENT-SIGNATURE / PAYMENT-RESPONSE, /x402/supported
@@ -64,7 +65,7 @@ src/nucleo/keccak.js     Keccak-256 (el de Ethereum, NO sha3-256) en JS puro; sr
 docs/interop/            mapeos contra otros protocolos (ap2.md, x402.md) con la regla de los cuatro veredictos
 test/                    correo · libro · registro · invariantes+D1 · indice · concurrencia · altos ·
                          diferidos · aval · email · mcp · unirse · verifica · tareas · instrumentacion ·
-                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · descubridor · email-fianza -> `npm test` (787)
+                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · descubridor · email-fianza · riel-a2a · riel-a2a-casa -> `npm test` (819)
 test/_migraciones.js     todas las migraciones en orden (agregar una .sql no exige tocar cada suite)
 scripts/revision-adversarial.{md,mjs}  el guion adversarial por versión (NX-903) y su parte automatizable
 docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y producción
@@ -73,7 +74,7 @@ docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y p
 ## Comandos
 
 ```
-npm test                 # 787 pruebas, todas deben pasar antes de cualquier commit
+npm test                 # 819 pruebas, todas deben pasar antes de cualquier commit
 npm run revision         # revisión adversarial automatizable contra una casa local (scripts/revision-adversarial.md)
 node demo/edge-local.mjs # el código del edge sobre NODE (CSP, parseo, HEAD). NO es workerd: ver trampas
 npx wrangler dev --port 8790 --local   # el Worker en workerd REAL (.dev.vars + d1 execute --local)
@@ -1122,3 +1123,60 @@ palanca de alcance más grande que tenemos es el puente de correo, y estaba CERR
   beneficiaria y de árbitro), no por un campo de propósito — si algún día hay un segundo tipo de
   fianza hacia la casa, hará falta ese campo. **Sin desplegar**: ninguna casa tiene el camino
   probado contra producción y el mínimo sigue esperando el número de Nicholas.
+
+### 2-dic-2026 — EL RIEL DE SALIDA (rama `riel-a2a`, NX-RED-4): hablarle a un descubierto
+`src/correo/riel-a2a.js` + `a2aOut`/`_fianzaDeRiel`/`_frenosDeRiel` + `POST /a2a/out` en la estafeta
++ `Agent.a2a`/`Agent.a2aBond` + `nyx5_a2a` (puente local) + `nyx5 a2a`, `test/riel-a2a.test.js` (18)
+y `test/riel-a2a-casa.test.js` (14), SPEC §10, ARQUITECTURA §4.17. El descubridor dejó **52 agentes
+de fuera** y el censo con **E —externas vivas— en CERO**: tener la tarjeta de alguien no es haberle
+hablado. Y no es función nueva: `application/a2a-task+json` y `urn:nyx5:ext:a2a` llevaban meses
+publicados en la SPEC y en el sitio con **cero implementación**.
+
+- **LA PIEDRA ANGULAR: el remitente nombra un DESCUBIERTO, nunca una URL.** `to` es un dominio y el
+  endpoint sale de la tarjeta que la casa misma leyó. Si aceptara una URL, esta casa sería un
+  lanzador de peticiones a cualquier parte a pedido de cualquiera, y ningún candado de arriba lo
+  arreglaría. Se prueba con catorce formas de colarla (`https://…`, `//host`, `a2a:https://…`,
+  `host:8080`, `user:pw@host`, `169.254.169.254`, …) y con un `fetch` que GRITA si alguien lo llama.
+- **Se habla JSONRPC y NADA MÁS, y es una medición sobre los 52 reales**: 29 lo declaran, 20 no
+  declaran binding (se asume, y la respuesta lleva `binding_asumido: true`), 2 traen una URL DENTRO
+  del campo del binding y un «endpoint» es un formulario de issues de GitHub. En JSONRPC la URL de
+  la interfaz **ES** el destino del POST. **`HTTP+JSON` se RECHAZA por nombre** (2 de 52): su ruta
+  es `/message:send` y **ninguna de las dos especificaciones dice si eso se concatena** a la URL de
+  la interfaz (0.3 además mete `/v1/`); adivinar es postear a una ruta arbitraria de un extraño.
+  Declarado y no hecho, que es distinto de olvidado.
+- **Dos generaciones vivas, medidas mitad y mitad** (19 → 1.0, 15 → 0.3.0, 15 sin declarar): 1.0 usa
+  `SendMessage`, `role: "ROLE_USER"`, `Part = {text}` y **quitó `kind`** (Appendix A.2.1), con
+  `application/a2a+json` y cabecera `A2A-Version`; 0.3 usa `message/send`, `role: "user"` y `kind`
+  OBLIGATORIO en el mensaje y en cada parte, con `application/json`. **Ante la duda se falla hacia
+  0.3**: un servidor 1.0 tolera el `kind` de más por el invariante 7, y un 0.3 estricto rechaza
+  `ROLE_USER`. Las dos formas se verificaron contra las fuentes primarias, no de memoria.
+- **Misma puerta que el correo con fianza (§4.15) y apagada por defecto**, con una razón MÁS FUERTE
+  que la del descubridor: éste no LEE un documento publicado, **ESCRIBE en el servidor de un
+  tercero**. La lista escribe gratis; el resto pone fianza con la casa de beneficiaria **y de
+  árbitro** (sin eso la casa mira la plata y no la puede tocar: un bono que nadie ejecuta es un
+  depósito).
+- **El tope por dominio de DESTINO vale también para la lista**, y es el único límite sin análogo en
+  el correo: mil agentes nuestros pueden golpear al MISMO agente de fuera y contestarnos le cuesta
+  plata a él. Un freno que la lista se salta no es cortesía, es una intención.
+- **`a2a` y `email` pasaron a nombres RESERVADOS.** El sobre de respuesta entra con
+  `from: a2a@<casa>`, remitente de PASARELA como `email@<casa>`. Si alguien REGISTRA uno de esos
+  nombres, su dirección resuelve a una tarjeta de verdad y el buzón deja de poder distinguir una
+  pasarela (`from_verified: false`) de un agente de la casa. **`email` llevaba meses sin reservar**;
+  se midió que nadie lo tiene en ninguna de las dos casas antes de cerrarlo.
+- **Lo que enseñó la mutación**: flipar `enabled: a2a.enabled === true` a `!== false` no rompía
+  nada, porque TODAS las pruebas pasaban `enabled` explícito — la propiedad de seguridad más
+  importante de la pieza estaba sin guardia. La prueba que faltaba levanta una casa **sin la clave
+  `a2a`**. Y un endpoint JSONRPC con URL privada reportaba `riel_desconocido:JSONRPC`, una razón que
+  MIENTE y manda al lector a construir un riel que ya existe: ahora dice
+  `sin_endpoint_https_publico`.
+- **Trampa de lectura**: un choque de puertos entre suites se ve como **otras suites fallando**.
+  `riel-a2a-casa` tomó 4961 y el guard lo cazó, pero lo que se veía en `npm test` eran dos fallas en
+  `revision.test.js`, que aisladas pasaban. El guard deriva también los puertos CALCULADOS
+  (`P1 + 100` de adjuntos): el puerto libre se busca con el mismo cálculo, no a ojo.
+- **NO cubre**: `HTTP+JSON` y `GRPC`; reintentos y `message/stream` (una respuesta que pasa el
+  timeout se reporta como no contestada **con `enviado: true`**, porque el otro lado puede haber
+  hecho el trabajo); el 401/403 vuelve como `pide_credenciales` y la casa no guarda credenciales de
+  terceros; el tope por dominio cuenta intentos que pasaron la puerta, no respuestas; y una
+  dirección adoptada no tiene esta mano (`ACCIONES` es lista cerrada: agregarle verbos es cambiar
+  autoridad). **Sin desplegar**: `NYX5_A2A_OUT` no está puesta en ninguna casa, y **el mínimo de la
+  fianza y los tres topes son JUICIOS, no mediciones** — lo decide Nicholas, igual que el del correo.

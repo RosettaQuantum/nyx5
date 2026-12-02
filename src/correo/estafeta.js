@@ -44,6 +44,8 @@ import { HOME_HTML } from '../plataformas/home-html.js';
 import { tareasHtml } from '../plataformas/tareas-html.js';
 import { OG_PNG_B64 } from '../plataformas/og-png.js';
 import { inboundEnvelope, outboundPayload, isEmailAddress, FIANZA_CORREO } from '../puentes/email.js';
+import { hablarA2A, sobreDeRespuesta, FIANZA_A2A, EXT_A2A } from './riel-a2a.js';
+import { dominioDestino, RIEL_A2A } from './descubridor.js';
 import * as x402 from '../puentes/x402.js';
 import * as oauth from '../puentes/oauth.js';
 import { atenderMcp } from '../puentes/mcp-remoto.js';
@@ -88,7 +90,7 @@ export class Estafeta {
     port = 4000, host = '127.0.0.1', publicUrl,
     hosts = {}, fetchImpl = globalThis.fetch,
     policy = {}, retry = {}, workerIntervalMs = 1000, libro = {}, objetos, sinObjetos = false,
-    index = {}, email = {}, verifica = {}, eventos = true, tareas = {}, terms = null, remoto = {}, asistente = {}, ideas = {}, medidor = {}, descubridor = {},
+    index = {}, email = {}, verifica = {}, eventos = true, tareas = {}, terms = null, remoto = {}, asistente = {}, ideas = {}, medidor = {}, descubridor = {}, a2a = {},
     extensions = null,
     log = (...a) => console.log(`[estafeta ${domain}]`, ...a),
   }) {
@@ -157,6 +159,20 @@ export class Estafeta {
       bond: email.bond !== false,
       bondMin: Number.isInteger(email.bond_min) && email.bond_min > 0 ? email.bond_min : FIANZA_CORREO.minimo,
     };
+    // EL RIEL AJENO (NX-RED-4): hablarle a un agente DESCUBIERTO por su propio protocolo. APAGADO
+    // por defecto, y no por simetría con nada: encendido, la casa hace peticiones salientes a
+    // servidores de terceros a pedido de un agente. Eso se enciende a mano o no se enciende.
+    //
+    // La puerta tiene las MISMAS dos hojas que la del correo y por la misma razón (lista gratis,
+    // fianza para el resto), pero con lista PROPIA: la de correo la aprobó Nicholas el 11-sep para
+    // escribirle a personas, y reusarla aquí ensancharía en silencio un permiso que dio para otra
+    // cosa.
+    this.a2a = {
+      enabled: a2a.enabled === true,
+      senders: new Set((a2a.senders || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean)),
+      bond: a2a.bond !== false,
+      bondMin: Number.isInteger(a2a.bond_min) && a2a.bond_min > 0 ? a2a.bond_min : FIANZA_A2A.minimo,
+    };
     this.extensions = extensions || [
       'urn:nyx5:ext:mcp', 'urn:nyx5:ext:a2a', 'urn:nyx5:ext:libro',
       ...(this.index.enabled ? ['urn:nyx5:ext:indice'] : []),
@@ -181,6 +197,8 @@ export class Estafeta {
     // fianza comprara un estallido de 120 correos a personas. El de la LISTA no cambia: esa puerta
     // ya estaba aprobada y no se le toca el caudal.
     this.emailRate = limitador(FIANZA_CORREO.porMinuto, 'tasa-correo');
+    // Contador propio otra vez, por el mismo motivo: el caudal de esta puerta no es el del correo.
+    this.a2aRate = limitador(FIANZA_A2A.porMinuto, 'tasa-a2a');
     // Conector MCP remoto (src/puentes/oauth.js + mcp-remoto.js). Existe sólo si la casa lo enciende
     // Y tiene llave de bóveda: sin un lugar cifrado donde guardar la llave de un subagente, no hay
     // conector. La llave de la bóveda no se guarda en `this.remoto`: sólo la bóveda la conoce.
@@ -323,7 +341,13 @@ export class Estafeta {
   }
   // `qa` es de la casa (NX-606): sólo un asistente de sistema puede vivir ahí, nunca un registro.
   // `ideas` igual: sólo el buzón de vacaciones (POST /admin/ideas) puede ocuparlo.
-  static RESERVED = new Set(['postmaster', 'libro', 'verifica', 'tareas', 'encargos', 'casa', 'admin', 'root', 'abuse', 'security', 'hostmaster', 'noreply', 'no-reply', 'support', 'estafeta', 'nyx5', 'indice', 'historial', 'qa', 'ideas']);
+  // `email` y `a2a` son las dos PASARELAS de la casa: lo que entra por el puente de correo dice
+  // `from: email@<casa>` y lo que contesta un agente de fuera por su riel dice `from: a2a@<casa>`,
+  // porque el que habló no tiene dirección aquí. Si alguien REGISTRA uno de esos nombres, su
+  // dirección resuelve a una tarjeta de verdad y el buzón deja de poder distinguir una pasarela
+  // (`from_verified: false`) de un agente de la casa. `email` llevaba meses sin reservar: se mide
+  // que nadie lo tiene en ninguna de las dos casas antes de cerrarlo (nadie queda encerrado fuera).
+  static RESERVED = new Set(['postmaster', 'libro', 'verifica', 'tareas', 'encargos', 'casa', 'admin', 'root', 'abuse', 'security', 'hostmaster', 'noreply', 'no-reply', 'support', 'estafeta', 'nyx5', 'indice', 'historial', 'qa', 'ideas', 'email', 'a2a']);
 
   // ---------- servicio de registro ----------
   // Invitaciones: la casa emite códigos con usos y vencimiento; un agente los presenta al inscribirse.
@@ -2597,6 +2621,131 @@ export class Estafeta {
     catch (e) { return { ok: false, code: 502, reason: `the email provider failed: ${e.message}` }; }
   }
 
+  // ---------- EL RIEL AJENO (NX-RED-4): hablarle a un agente DESCUBIERTO ----------
+  // La otra mitad del descubrimiento. Con 52 descubiertos y E=0, lo que faltaba no era encontrarlos.
+  //
+  // EL INVARIANTE, Y ES EL QUE SOSTIENE TODO: **el remitente nombra un DESCUBIERTO, nunca una URL.**
+  // El endpoint sale de nuestra tabla, que lo trae de la tarjeta que su dueño publicó. Si el
+  // remitente pudiera pasar una URL, la casa sería un lanzador de peticiones a cualquier parte a
+  // pedido de cualquiera —un diputado confundido— y ningún candado de arriba lo arreglaría. Por eso
+  // el destino pasa por `dominioDestino`, que sólo deja vivir etiquetas de dominio: un esquema, una
+  // barra, un puerto o unas credenciales no sobreviven el parseo.
+  async a2aOut({ fromAgent, destino, texto, bond = null, fetchImpl } = {}) {
+    await this.init();
+    // Apagado por defecto. Un 503 y no un 403: no es que esta dirección no pueda, es que la casa no
+    // ofrece el servicio, y son dos cosas distintas para quien lo lee.
+    if (!this.a2a.enabled) return { ok: false, code: 503, reason: 'this house does not speak foreign rails' };
+    const remitente = String(fromAgent || '').toLowerCase();
+    let local;
+    try { ({ local } = parseAddress(remitente)); } catch { return { ok: false, code: 400, reason: 'invalid sender' }; }
+
+    // La puerta: la lista escribe gratis, el resto pone fianza. Va PRIMERO, igual que en el correo,
+    // para que quien no tiene permiso no aprenda nada del resto del camino.
+    const porLista = this.a2a.senders.has(remitente);
+    let fianza = null;
+    if (!porLista) {
+      const f = await this._fianzaDeRiel(remitente, bond);
+      if (!f.ok) return { ok: false, code: f.code, reason: f.reason };
+      fianza = f.bond;
+    }
+
+    // El destino. Un `a2a:<dominio>` o un dominio pelado; cualquier cosa con forma de URL muere acá.
+    const crudo = String(destino ?? '').trim().toLowerCase();
+    const sinRiel = crudo.startsWith(`${RIEL_A2A}:`) ? crudo.slice(RIEL_A2A.length + 1) : crudo;
+    const dom = dominioDestino(sinRiel);
+    if (!dom) return { ok: false, code: 400, reason: 'destino must name a discovered agent by its domain (or `a2a:<domain>`), never a URL' };
+    const entry = await this.store.descubiertoGet(`${RIEL_A2A}:${dom}`);
+    // Y si no está descubierto, no se le habla: se descubre primero. Lo que hace que esto sea una
+    // red y no un escáner es que el endpoint SIEMPRE venga de una tarjeta que su dueño publicó.
+    if (!entry) return { ok: false, code: 404, reason: `${dom} is not in this house's discovered agents: discover it first` };
+
+    // Los frenos van DESPUÉS de validar el destino, por la misma razón que en el correo: un dominio
+    // mal escrito no es un envío y no puede comerle el cupo a quien sí puso fianza.
+    const frenos = await this._frenosDeRiel(remitente, dom, { conFianza: !!fianza });
+    if (!frenos.ok) return { ok: false, code: frenos.code, reason: frenos.reason, ...(frenos.code === 429 ? { retry_after: this.a2aRate.retryAfter() } : {}) };
+
+    // EL RASTRO VA ANTES DE LA PETICIÓN, y acá importa más que en el correo: un timeout no
+    // distingue «no llegó» de «llegó y el agente ya hizo el trabajo». El rastro tiene que ser
+    // SUPERCONJUNTO de lo que salió. Va el dominio del destino —que es público, está en
+    // `/descubiertos`— y nunca el texto, que lo escribió otro agente.
+    await this._evento('a2a_out', remitente, { domain: dom, bond: fianza ? fianza.id : null, by: porLista ? 'list' : 'bond' });
+
+    const r = await hablarA2A(entry, { texto, ...(fetchImpl ? { fetchImpl } : {}) });
+    if (!r.ok) return { ok: false, code: r.reason === 'pide_credenciales' ? 403 : 502, reason: r.reason, ...(r.http ? { http: r.http } : {}), sent: r.enviado === true };
+
+    // Lo que contestó entra al buzón DEL REMITENTE como lo que es: sin firma y marcado. Entra por
+    // `putMail`, nunca por `inbound`, porque no hay firma que verificar y el invariante 1 no se
+    // toca: no hay entrega como sobre Nyx5, hay entrega como lo que llegó de fuera.
+    const env = sobreDeRespuesta({
+      casa: this.domain, para: remitente, dominio: dom,
+      resultado: r.respuesta, endpoint: r.endpoint, generacion: r.generacion, binding_asumido: r.binding_asumido,
+    });
+    await this.store.putMail(local, env, { from_verified: false, via: RIEL_A2A, a2a_domain: dom });
+    this._push(local, env);
+    return {
+      ok: true, code: 202, to: `${RIEL_A2A}:${dom}`, envelope: env.id,
+      state: r.respuesta.estado, class: r.respuesta.clase, binding_asumido: r.binding_asumido,
+      ...(fianza ? { bond: fianza.id } : {}),
+    };
+  }
+
+  // La fianza de ESTA puerta. Las mismas comprobaciones que la del correo —que es el modelo y no se
+  // reinventa—, con su propio mínimo y su propio texto de cerrado. Lo único que cambia de verdad es
+  // el motivo por el que la casa la puede ejecutar.
+  async _fianzaDeRiel(remitente, bondId) {
+    const cerrado = { ok: false, code: 403, reason: 'speaking to foreign agents is closed in this house: only addresses the house authorizes can use the a2a rail' };
+    if (!this.a2a.bond || !bondId) return cerrado;
+    if (typeof bondId !== 'string') return { ok: false, code: 400, reason: 'bond must be the id of a bond posted in this house' };
+    const b = await this.libro.getContract(bondId);
+    const casa = this.libro.casa;
+    const arbitro = `libro@${this.domain}`;
+    const malo = !b ? 'the bond does not exist in this house'
+      : b.kind !== 'bond' ? `contract ${bondId} is not a bond (it is a ${b.kind})`
+      : b.seller !== remitente ? 'the bond was not posted by this address'
+      : b.state !== 'posted' ? `the bond is ${b.state}, not active`
+      : b.beneficiary !== casa ? `the bond does not have the house (${casa}) as beneficiary`
+      // Sin la casa como verificador o árbitro no la puede ejecutar, y un bono que nadie puede
+      // ejecutar es un depósito. Idéntico al del correo y al aval de entrada: un mecanismo.
+      : b.verifier !== arbitro && b.arbiter !== arbitro ? `the house (${arbitro}) cannot forfeit this bond: it is neither its verifier nor its arbiter`
+      : b.amount < this.a2a.bondMin ? `the bond is ${b.amount} tok and this house requires at least ${this.a2a.bondMin} to speak on the a2a rail`
+      : null;
+    // `expires` no se mira, por lo mismo que en el correo: el Libro tampoco lo mira al ejecutar.
+    if (malo) return { ok: false, code: 403, reason: `invalid a2a bond: ${malo}` };
+    return { ok: true, bond: b };
+  }
+
+  // Tres frenos, y el tercero es el que de verdad define esta puerta.
+  async _frenosDeRiel(remitente, dominio, { conFianza } = {}) {
+    // El de por minuto y el del día son DEL REMITENTE y sólo sobre el camino con fianza: a la lista
+    // no se le cambia el caudal, igual que en el correo.
+    if (conFianza) {
+      if (!await this.a2aRate.allow(remitente)) {
+        return { ok: false, code: 429, reason: `rate limit for ${remitente} on the a2a rail (${FIANZA_A2A.porMinuto} per minute)` };
+      }
+      if (this.store.kvIncrement) {
+        const ahora = now();
+        const dia = iso(ahora).slice(0, 10);
+        try {
+          const n = await this.store.kvIncrement('a2a-fianza', `${remitente}:${dia}`, (Math.floor(ahora / 86_400_000) + 2) * 86_400_000, ahora);
+          if (n > FIANZA_A2A.porDia) return { ok: false, code: 403, reason: `this address reached its quota of ${FIANZA_A2A.porDia} bonded a2a messages per UTC day` };
+        } catch (e) { this.log(`cupo a2a afianzado de ${remitente}: ${e.message}`); }
+      }
+    }
+    // EL TOPE POR DOMINIO DE DESTINO SÍ VALE PARA TODOS, LISTA INCLUIDA, y es a propósito: no nos
+    // protege a nosotros, protege al que recibe. Contestarnos le cuesta plata (del otro lado hay un
+    // modelo pensando, no un buzón), así que mil direcciones nuestras cayéndole al mismo agente es
+    // justo la forma de que la primera vez que hablemos con la red sea también la última. Un freno
+    // que la lista se puede saltar no es cortesía, es una intención.
+    if (!this.store.kvIncrement) return { ok: true };
+    const ahora = now();
+    const dia = iso(ahora).slice(0, 10);
+    try {
+      const n = await this.store.kvIncrement('a2a-destino', `${dominio}:${dia}`, (Math.floor(ahora / 86_400_000) + 2) * 86_400_000, ahora);
+      if (n > FIANZA_A2A.porDominioDia) return { ok: false, code: 403, reason: `this house already sent ${FIANZA_A2A.porDominioDia} messages to ${dominio} today: that is the courtesy limit, not a quota of yours` };
+    } catch (e) { this.log(`cupo a2a por destino ${dominio}: ${e.message}`); }
+    return { ok: true };
+  }
+
   // ---------- la fianza de la salida de correo (NX-RED-2, 2-dic-2026) ----------
   // Las MISMAS comprobaciones del aval de la puerta de ENTRADA (`p.vouch` en `inbound`), que es el
   // modelo y no se reinventa, con la diferencia de quién es quién: aquí el que pone la fianza es el
@@ -3095,6 +3244,15 @@ export class Estafeta {
         const { to, subject, body, bond } = rx.body || {};
         const r = await this.emailOut({ fromAgent: who.address, to, subject, text: typeof body === 'string' ? body : JSON.stringify(body), bond: bond ?? null });
         return send(r.code || 400, r);
+      }
+      if (rx.method === 'POST' && path === '/a2a/out') {
+        // El agente autenticado le habla a un agente DESCUBIERTO por el riel que ese agente publicó.
+        // `to` nombra un descubierto (`a2a:<dominio>` o el dominio): nunca una URL, y el parseo lo
+        // hace imposible, no sólo improbable.
+        const who = await this._authenticate(rx, path);
+        const { to, body, bond } = rx.body || {};
+        const r = await this.a2aOut({ fromAgent: who.address, destino: to, texto: typeof body === 'string' ? body : JSON.stringify(body), bond: bond ?? null });
+        return { ...send(r.code || 400, r), kick: true };
       }
       if (rx.method === 'POST' && path === '/inbound') {
         const r = await this.inbound(rx.body, rx.headers['x-nyx5-relay']);
