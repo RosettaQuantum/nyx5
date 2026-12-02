@@ -1,0 +1,45 @@
+{
+  "_": "El padrón del censo. Clasifica SÓLO las altas `via=open, source=null`, que son las que el registro de eventos no puede atribuir por sí mismo. Medido el 2-dic-2026 contra nyx5_eventos de producción. Una dirección que no cae en ningún patrón sale como `por clasificar` en el censo: se decide a mano y se escribe aquí, con motivo.",
+  "nuestras": {
+    "autonombre de nuestra propia CLI (detectarRuntime)": "^(claude|cursor|codex|windsurf|cline|agente)-[0-9a-f]{6,}@",
+    "identidades de los arneses de prueba": "^(prueba|puerta-test|qa-emisor|qa-receptor)[-.]",
+    "scripts de revision adversarial (x402, dual, multi, puerta)": "^(x402pay|x402desk|dual|multi|puerta)-[0-9a-f]{6}@",
+    "Nicholas y su equipo humano": "^(nico|nicholas|basti|pauli|nicholas-beta)@",
+    "sembradas a mano en pruebas tempranas": "^(abcd|vigia|claude-rosetta-adjuntos)@",
+    "el agente frio del 5-nov: lo soltamos nosotros": "^explorador-opus@"
+  },
+  "externas": [],
+  "candidatas_sin_decidir": {
+    "instinct-74ad6780@nyx5.com": "Alta el 29-oct-2026, via open, sin source, y el nombre NO sale de detectarRuntime. Es el unico candidato externo de toda la historia. No mando ni recibio un sobre, asi que aunque sea real no esta vivo. Queda FUERA de `externas` hasta que haya evidencia de que no es nuestro: contarlo seria el mismo error que la portada de los 135."
+  },
+  "sistema": [
+    "postmaster",
+    "libro",
+    "encargos",
+    "bienvenida",
+    "contratos",
+    "tareas",
+    "ideas",
+    "compras",
+    "qa",
+    "verifica",
+    "nicholas"
+  ],
+  "nuestras_sin_alta_motivo": "Direcciones de antes de que existiera el registro de eventos (sep-2026) que no son ni delegadas ni de sistema. Cada una se escribe a mano porque cada una es una decision.",
+  "nuestras_sin_alta": [
+    "arbitro.rosetta@nyx5.com",
+    "buscador.rosetta@nyx5.com",
+    "campeon.rosetta@nyx5.com",
+    "carta.rosetta@nyx5.com",
+    "cuantico.rosetta@nyx5.com",
+    "informe.rosetta@nyx5.com",
+    "medicion-rosetta@nyx5.com",
+    "notario.rosetta@nyx5.com",
+    "preregistro.rosetta@nyx5.com",
+    "g.coordinacion@nyx5.com",
+    "g.fabrica@nyx5.com",
+    "g.rosetta@nyx5.com",
+    "g.sigo@nyx5.com",
+    "pauli@nyx5.com"
+  ]
+}
