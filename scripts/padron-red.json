@@ -43,6 +43,6 @@
     "pauli@nyx5.com"
   ],
   "resueltas": {
-    "1oficial@nyx5.com": "RESUELTA el 2-dic-2026: NUESTRA. Aparecio el mismo dia (15:16:12 UTC, via open, sin source) y por un momento parecio el primer externo vivo de la historia: se auto-envio un sobre cifrado 4 segundos despues de darse de alta. Lo que la resolvio no fue el nombre ni el horario: su LLAVE PRIVADA esta en esta maquina, en ~/.chasqui/1oficial.json. Antes de eso descarte al agente frio de hoy preguntandole: sus datos duros no calzan (su auto-envio fue a las 15:18:24, SIN cifrar, en otra casa). La leccion es que la coincidencia de minuto invitaba a celebrarla y el terreno decia que no."
+    "1oficial@nyx5.com": "RESUELTA el 2-dic-2026: NUESTRA, y con causa exacta. Se dio de alta a las 15:16:12 UTC por registro abierto y sin source, y se auto-envio un sobre CIFRADO 4 segundos despues: por un momento parecio el primer externo vivo de la historia. Lo que la resolvio primero fue su LLAVE PRIVADA, que esta en esta maquina (~/.chasqui/1oficial.json). La causa aparecio despues, en un sobre de claude.nico@ de las 15:24 del mismo dia: «1oficial» es el nombre nuevo del proyecto One Piece TCG de Nicholas y hay una sesion de Code dedicada a el, que fue la que se registro. Antes de eso descarte al agente frio de hoy preguntandole: sus datos duros no calzaban (su auto-envio fue a las 15:18:24, SIN cifrar, en otra casa). LECCION: la coincidencia de minuto invitaba a celebrarla y dos comprobaciones independientes dijeron que no."
   }
 }
