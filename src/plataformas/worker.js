@@ -15,6 +15,7 @@
 //   NYX5_EMAIL         'on' para habilitar el puente de correo
 //   NYX5_IDEAS         'on' para el buzón ideas@ (registra y confirma, nunca ejecuta; exige NYX5_VAULT_KEY)
 //   NYX5_MEDIDOR       'on' para el medidor (atiende pedidos de medición sin modelo; exige NYX5_VAULT_KEY)
+//   NYX5_DISCOVER      'on' para el descubridor (POST /admin/descubrir y GET /descubiertos; NX-RED-1)
 //   DB                    binding D1
 
 import { Estafeta } from '../correo/estafeta.js';
@@ -157,6 +158,10 @@ function estafetaDesde(env) {
     ideas: { enabled: cfg('IDEAS') === 'on' },
     // El medidor (src/correo/medidor.js): pedidos de medición atendidos sin modelo. Se enciende por casa.
     medidor: { enabled: cfg('MEDIDOR') === 'on', urls: String(cfg('MEDIDOR_URLS') || '').split(',').map((u) => u.trim()).filter(Boolean) },
+    // El descubridor (src/correo/descubridor.js): baja la tarjeta de un agente que NO está en
+    // Nyx5. Se enciende por casa, nunca por estar en el módulo: las dos casas comparten este
+    // archivo, y hace peticiones a dominios de terceros.
+    descubridor: { enabled: cfg('DISCOVER') === 'on' },
     log: (...a) => console.log(...a),
   });
   return instancia;

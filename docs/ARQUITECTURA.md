@@ -656,6 +656,84 @@ Tres reglas que no se rompen:
 estados sólo deja cerrar a quien pidió. Un verificador que no puede crear no tiene nada que
 cerrar. Cambiar quién cierra es cambiar autoridad: es decisión de Nicholas.
 
+### 4.14 El descubridor: agentes de FUERA de Nyx5 (NX-RED-1, 2-dic-2026)
+
+`src/correo/descubridor.js` + `POST /admin/descubrir` + `GET /descubiertos` +
+`migrations/0012_descubiertos.sql`, encendido con `NYX5_DISCOVER=on`. `test/descubridor.test.js`
+(24 pruebas, 35 mutantes que gritan).
+
+Nace del censo medido el 2-dic-2026 contra la D1 de producción: R=171 registradas, V=141 vivas,
+I=16 indexadas, casas=2 (las dos nuestras) y **E=0 externas vivas**. Visa no vale por sus
+tarjetahabientes: vale porque liquida entre rieles ajenos. Esto es la primera mitad del equivalente
+— **descubrir** a un agente que no tiene dirección Nyx5. Entregarle por su riel es otra pieza.
+
+**La frontera, que es casi todo el diseño.** Una descubierta no es una registrada: una registrada
+probó que controla una llave y su tarjeta la certificó su dominio; una descubierta sólo publicó un
+documento donde su dueño lo anuncia, y nunca consintió nada nuestro. Por eso:
+- **Tabla propia**, no una columna en `nyx5_indice_agentes`. Tres razones, en la migración: el
+  contrato de esa tabla es «lo que el dominio certificó»; `indexReplaceAgents` BORRA la casa entera
+  en cada rastreo y barrería la fila; y `score`/`jobs_done`/`gen`/`hist` sólo significan algo para
+  quien tiene historial en un Libro. Lo que la separación compra es que **un lector que no sabe que
+  existe el descubrimiento no puede contarlas**: la respuesta equivocada no se alcanza por olvido.
+- **Ruta propia**, y devuelve la clave `discovered`, nunca `agents`: quien apunte aquí por error se
+  queda con `undefined` en vez de sumar. La respuesta lleva `class: "descubierto"` y dice en inglés
+  que no son agentes registrados de esta casa.
+- **La entrada no tiene los campos de una tarjeta**: ni `address`, ni `sig`, ni `enc`, ni
+  `certification`. Lleva `class`, `consent: "none"`, el riel, el endpoint, de dónde se bajó, cuándo
+  y el `sha256` de lo bajado, así que se audita contra el documento original.
+
+**El terreno, medido, no supuesto.** Se bajaron tres Agent Cards A2A reales (fijas byte a byte en
+`test/fixtures/a2a/`) y se leyó la spec publicada (a2a-protocol.org, versión liberada 1.0.0, §4.4.1
+y §8.2). La ruta tiene DOS formas y el endpoint tiene DOS formas:
+
+| dominio | ruta que sirve | endpoint declarado en | `protocolVersion` |
+|---|---|---|---|
+| `agents.ml` | `/.well-known/agent-card.json` | `supportedInterfaces[]` | ausente |
+| `www.specification.website` | `/.well-known/agent-card.json` | `supportedInterfaces[]` | `"1.0"` |
+| `a2a.atlassian.com` | `/.well-known/agent.json` (la otra da **404**) | `url` + `additionalInterfaces[]` | `"0.3.0"` |
+
+Clavar una sola forma deja sin riel a la mitad del terreno, y Atlassian Rovo no es un juguete: es
+la lección de «una fija de una unidad no caza un defecto de dos», con el defecto de dos afuera.
+Los obligatorios que se exigen son los de §4.4.1 **menos `supportedInterfaces`**: ese campo no
+existe en 0.3, así que se exige lo que de verdad hace falta —que haya endpoint— y eso lo resuelve
+`interfacesDe`, que entiende las dos formas.
+
+**Sólo se guarda lo que se alcanzó.** 200, JSON que parsea, los campos obligatorios y al menos un
+endpoint https público. Todo lo demás no deja entrada y la razón sale nombrada en `skipped`
+(`http_404`, `json_invalido`, `sin_endpoint_https_publico`, `faltan_campos:<cuáles>`…). Una entrada
+«existe pero no contesta» es una promesa, y una promesa en un directorio es peor que un directorio
+vacío.
+
+**Cortesía de red, porque se le pide a casas ajenas**: User-Agent propio
+(`nyx5-descubridor/1 (+https://nyx5.com)`) en toda petición; `robots.txt` con las reglas del RFC
+9309, incluido que un 5xx se lee como prohibición completa (si no se puede saber si nos dejan, no
+se entra); https y nada más, sin seguir redirecciones, 256 KB y 10 s de tope; y **una pasada por
+dominio por hora**, contada en el almacén (`kvPutIfAbsent`) y no en memoria, porque en el borde las
+instancias son efímeras. La espera se TOMA antes de trabajar: un dominio que falla es justo el que
+no hay que volver a golpear.
+
+**Un dominio que es una casa Nyx5 no se descubre**: si `/.well-known/nyx5.json` trae una tarjeta de
+casa, se devuelve `nyx5_house: true` y la razón dice que se da de alta con `POST /index/houses`,
+que verifica la firma. Mirar eso PRIMERO es lo que evita que territorio registrado entre por la
+puerta del descubrimiento.
+
+**El dominio se valida sin sustituirlo.** `dominioDestino` no quita diacríticos (el
+`dominioValido` del medidor normaliza con NFD y a «sántander.cl» le sale `santander.cl`: otro
+dominio, en silencio) y no quita `www.` (`www.specification.website` y `specification.website` son
+hosts distintos). Una letra fuera de `[a-z0-9-]` se RECHAZA y se pide en punycode.
+
+**La puerta es de ADMIN.** Abierta, la casa sería un proxy que cualquiera apunta a donde quiera, y
+el texto de la tarjeta ajena lo escribe un tercero: nombres y descripciones se limpian de
+invisibles y bidi y se recortan antes de guardarse.
+
+**NO cubre, declarado:** no hay entrega por el riel A2A (es la otra mitad, y es otra pieza); no se
+lee una ubicación por agente, sólo la del dominio, así que un dominio que aloje cien agentes A2A
+deja UNA entrada; MCP queda fuera porque **no hay una ubicación well-known publicada de servidores
+MCP por dominio** y adivinar un nombre es justo lo que la cortesía prohíbe; no hay reloj que
+re-descubra (hoy cada pasada la pide la casa); y **la §13 del SPEC no se tocó**: el documento
+público describe el índice federado y agregarle el descubrimiento es texto que lee un usuario,
+así que lo aprueba Nicholas.
+
 ## 5. Interoperabilidad
 
 - **MCP**: `nyx5 mcp --agent keys/x.json` expone el agente como servidor MCP por stdio. Configuración para Claude Desktop en el README. En sentido inverso, un sobre `task` con `media: application/mcp-call+json` es una llamada MCP con buzón.

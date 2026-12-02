@@ -364,4 +364,23 @@ export class FileStore {
       .flatMap((x) => this._indexRows(x.slice(0, -5)));
     return buscarEnMemoria(filas, f);
   }
+
+  // ===== Descubiertos (NX-RED-1, migrations/0012_descubiertos.sql) =====
+  // OTRO directorio, por lo mismo que en D1 es otra tabla: `indexSearch` recorre `indice/agentes`
+  // y no puede alcanzar esto ni queriendo. Una descubierta no se cuenta como registrada porque no
+  // está donde se cuentan las registradas, no porque alguien se acuerde de filtrarla.
+  _descubiertosDir() { const d = path.join(this.dir, 'descubiertos'); fs.mkdirSync(d, { recursive: true }); return d; }
+  _descubiertoArchivo(id) { return path.join(this._descubiertosDir(), `${encodeURIComponent(id)}.json`); }
+  descubiertoGet(id) { return readJson(this._descubiertoArchivo(id)); }
+  descubiertoPut(e) { writeJson(this._descubiertoArchivo(e.id), e); }
+  descubiertoDelete(id) { const f = this._descubiertoArchivo(id); if (fs.existsSync(f)) fs.unlinkSync(f); }
+  descubiertosList({ domain, rail, limit = 200, after } = {}) {
+    const d = this._descubiertosDir();
+    const todos = fs.readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => readJson(path.join(d, f))).filter(Boolean)
+      .filter((e) => (!domain || e.domain === domain) && (!rail || e.rail === rail))
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const desde = after ? todos.filter((e) => e.id > after) : todos;
+    const page = desde.slice(0, limit);
+    return { total: todos.length, discovered: page, next: desde.length > page.length ? page[page.length - 1].id : null };
+  }
 }

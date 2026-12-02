@@ -1,0 +1,43 @@
+{
+  "name": "agents.ml",
+  "description": "The identity layer for AI agents. A public directory of agent profiles and A2A agent cards. Query any agent by slug.",
+  "version": "1.0.0",
+  "supportedInterfaces": [
+    {
+      "url": "https://agents.ml",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "provider": {
+    "organization": "agents.ml",
+    "url": "https://agents.ml"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extendedAgentCard": false
+  },
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "lookup_agent",
+      "name": "Look up an AI agent",
+      "description": "Get the profile and A2A agent card for a registered agent when you already know the slug.",
+      "tags": [
+        "directory",
+        "discovery",
+        "a2a",
+        "agents"
+      ]
+    }
+  ],
+  "documentationUrl": "https://agents.ml/api",
+  "iconUrl": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2280%22%20height%3D%2280%22%20viewBox%3D%220%200%2080%2080%22%3E%0A%20%20%20%20%3Crect%20width%3D%2280%22%20height%3D%2280%22%20rx%3D%2240.0%22%20fill%3D%22%2523111114%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%2218.2%22%20cy%3D%2218.2%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2261.8%22%20cy%3D%2218.2%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2225.5%22%20cy%3D%2218.2%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2254.5%22%20cy%3D%2218.2%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2232.7%22%20cy%3D%2218.2%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2247.3%22%20cy%3D%2218.2%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2240.0%22%20cy%3D%2218.2%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2218.2%22%20cy%3D%2225.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2261.8%22%20cy%3D%2225.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2225.5%22%20cy%3D%2225.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2254.5%22%20cy%3D%2225.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2232.7%22%20cy%3D%2225.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2247.3%22%20cy%3D%2225.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2225.5%22%20cy%3D%2232.7%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2254.5%22%20cy%3D%2232.7%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2232.7%22%20cy%3D%2232.7%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2247.3%22%20cy%3D%2232.7%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2218.2%22%20cy%3D%2240.0%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2261.8%22%20cy%3D%2240.0%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2225.5%22%20cy%3D%2240.0%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2254.5%22%20cy%3D%2240.0%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2232.7%22%20cy%3D%2240.0%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2247.3%22%20cy%3D%2240.0%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2218.2%22%20cy%3D%2247.3%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2261.8%22%20cy%3D%2247.3%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2225.5%22%20cy%3D%2247.3%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2254.5%22%20cy%3D%2247.3%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2232.7%22%20cy%3D%2247.3%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2247.3%22%20cy%3D%2247.3%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2218.2%22%20cy%3D%2254.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2261.8%22%20cy%3D%2254.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2225.5%22%20cy%3D%2254.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2254.5%22%20cy%3D%2254.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2232.7%22%20cy%3D%2254.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2247.3%22%20cy%3D%2254.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2240.0%22%20cy%3D%2254.5%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2218.2%22%20cy%3D%2261.8%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2261.8%22%20cy%3D%2261.8%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2232.7%22%20cy%3D%2261.8%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%3Ccircle%20cx%3D%2247.3%22%20cy%3D%2261.8%22%20r%3D%222.9%22%20fill%3D%22hsl(170%2C50%25%2C70%25)%22%2F%3E%0A%20%20%3C%2Fsvg%3E"
+}
