@@ -1827,7 +1827,11 @@ export class Estafeta {
     if (programado && this.conmutador.enabled) {
       try {
         const r = await this.pasadaDeConmutacion();
-        if (r.domain) this.log(`conmutación: ${r.domain} -> ${r.estado ?? r.reason}`);
+        // Se registra SIEMPRE, también cuando la pasada decide no hacer nada. Una pasada muda no
+        // se distingue de una pasada que no corrió, y «algo que dice estar bien y no lo está» es el
+        // modo de fallo dominante de esta casa: se falla hacia el ruido. Son ~240 líneas la noche
+        // que el cupo está gastado, y es un precio que se paga con gusto.
+        this.log(`conmutación: ${r.domain ?? 'sin hablar'} -> ${r.estado ?? r.reason}`);
       } catch (e) { this.log(`conmutación: ${e.message}`); }
     }
     await this.flushPushes();

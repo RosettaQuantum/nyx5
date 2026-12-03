@@ -39,14 +39,14 @@ const descubierto = (dom, i) => ({
 });
 
 let n = 0;
-async function casa({ a2a = {}, doms = ['uno.ai', 'dos.ai', 'tres.ai'] } = {}) {
+async function casa({ a2a = {}, doms = ['uno.ai', 'dos.ai', 'tres.ai'], log } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nyx5-conmutar-'));
   const dom = `c${++n}.test`;
   const e = new Estafeta({
     domain: dom, dataDir: path.join(tmp, dom), adminToken: 't',
     libro: { feePct: 0, welcome: 0 }, eventos: true,
     a2a: { enabled: true, senders: ['*'], conmutar: true, conmutar_desde: `${DESDE}@${dom}`, ...a2a },
-    log: () => {},
+    log: log || (() => {}),
   });
   await e.init();
   for (const [i, d] of doms.entries()) await e.store.descubiertoPut(descubierto(d, i));
@@ -313,4 +313,32 @@ test('con cupo disponible la pasada corre igual: la lectura no es un freno nuevo
   const r = await e.pasadaDeConmutacion({ fetchImpl: s.fetchImpl });
   assert.equal(r.ok, true);
   assert.equal(s.llamadas.length, 1);
+});
+
+// ─── UNA PASADA QUE NO HACE NADA LO DICE ──────────────────────────────────────────────────────
+// Al atajar el cupo gastado, el retorno temprano no trae `domain`, y el reloj sólo registraba si
+// lo había: la pasada quedó MUDA. Una pasada muda no se distingue de una que no corrió, y «algo
+// que dice estar bien y no lo está» es el modo de fallo dominante de esta casa. Se falla hacia el
+// ruido: son ~240 líneas la noche que el cupo está gastado y se pagan con gusto.
+
+test('con el cupo gastado el reloj REGISTRA que no habló: una pasada muda no se distingue de una que no corrió', async () => {
+  const lineas = [];
+  const hoy = new Date().toISOString().slice(0, 10);
+  const { e, dom } = await casa({ a2a: { day_max: 1 }, log: (m) => lineas.push(m) });
+  await e.store.kvIncrement('a2a-fianza', `${DESDE}@${dom}:${hoy}`, null, Date.now());
+  await e.tick({ programado: true });
+  const dicho = lineas.filter((l) => l.startsWith('conmutación:'));
+  assert.equal(dicho.length, 1, `el reloj no dijo nada: ${JSON.stringify(lineas)}`);
+  assert.match(dicho[0], /sin hablar/);
+  assert.match(dicho[0], /waits for the next UTC day/);
+});
+
+test('cuando SÍ habla, el reloj registra a quién y con qué resultado', async () => {
+  const lineas = [];
+  const { e } = await casa({ log: (m) => lineas.push(m) });
+  e.a2aOut = async () => ({ ok: true, class: 'message', sent: true });
+  await e.tick({ programado: true });
+  const dicho = lineas.filter((l) => l.startsWith('conmutación:'));
+  assert.equal(dicho.length, 1);
+  assert.match(dicho[0], new RegExp(`${ORDEN[0]} -> conmutado`));
 });
