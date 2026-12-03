@@ -218,6 +218,10 @@ export class Estafeta {
     this.conmutador = {
       enabled: a2a.conmutar === true,
       carta: typeof a2a.conmutar_carta === 'string' && a2a.conmutar_carta ? a2a.conmutar_carta : 'alcance',
+      // Con esto encendido, un dominio que YA CONTESTÓ recibe la invitación antes de que el cupo
+      // del día se gaste en saludos fríos. Sin esto el reloj se come los 150 del día con la carta
+      // fría y el que contestó —el único que puede dar un alta— espera la vuelta siguiente.
+      invita: a2a.conmutar_invita === true,
       // Quién firma el envío. Tiene que ser una dirección que la casa autorice en el riel; si no
       // se dice, no se inventa una: la pasada queda apagada y lo dice.
       desde: typeof a2a.conmutar_desde === 'string' && a2a.conmutar_desde ? a2a.conmutar_desde.toLowerCase() : null,
@@ -2920,13 +2924,24 @@ export class Estafeta {
     if (!this.a2a.enabled) return { ok: false, reason: 'the outbound rail is off' };
     if (!this.conmutador.desde) return { ok: false, reason: 'the pass has no sending address (conmutar_desde)' };
     if (!this.store.kvPutIfAbsent || !this.store.descubiertosList) return { ok: false, reason: 'this store cannot hold the pass' };
-    const carta = this.conmutador.carta;
-    const noSale = porQueNoSale(carta, CARTAS);
+    const fria = this.conmutador.carta;
+    const noSale = porQueNoSale(fria, CARTAS);
     if (noSale) return { ok: false, reason: noSale };
+    // La invitación se comprueba ACÁ, antes de mirar un solo dominio: una carta sin aprobar no
+    // puede llegar a la mitad de un recorrido y salir a medias.
+    if (this.conmutador.invita) {
+      const noSaleInv = porQueNoSale('invitacion', CARTAS);
+      if (noSaleInv) return { ok: false, reason: noSaleInv };
+    }
 
     const NS = 'conmutacion';
-    const llaveCursor = `cursor:${carta}`;
+    // Un solo cursor para el recorrido, no uno por carta: el padrón se camina UNA vez y en cada
+    // dominio se decide qué carta le toca. Se llama `recorrido` y no `cursor:alcance` porque ya no
+    // es de la carta fría, y ponerle a una medición el nombre de otra cosa es como se pierde una
+    // tarde. El viejo se borra si quedó, para que no sume como una reserva más.
+    const llaveCursor = 'cursor:recorrido';
     const cursor = (await this.store.kvGet(NS, llaveCursor))?.after ?? null;
+    if (!cursor && this.store.kvDelete) await this.store.kvDelete(NS, `cursor:${fria}`);
     const { discovered, next } = await this.store.descubiertosList({ rail: RIEL_A2A, limit: 10, ...(cursor ? { after: cursor } : {}) });
     if (!discovered.length) {
       // Se terminó el padrón. El cursor se BORRA para que la vuelta siguiente empiece de nuevo y
@@ -2939,8 +2954,21 @@ export class Estafeta {
     for (const d of discovered) {
       const dom = String(d?.domain || '').toLowerCase();
       // El cursor avanza por este id haya pasado lo que haya pasado con el dominio.
-      const avanzar = () => this.store.kvPut(NS, llaveCursor, { after: d.id, carta, cuando: iso() });
+      // El cursor NO lleva la carta: es del RECORRIDO, y qué carta le toca a un dominio se decide
+      // más abajo. Anotarla acá además la leía antes de existir y tiraba el tick entero.
+      const avanzar = () => this.store.kvPut(NS, llaveCursor, { after: d.id, cuando: iso() });
       if (!dom || dom === this.domain) { await avanzar(); continue; }
+
+      // Qué carta le toca a ESTE dominio. La invitación gana cuando contestó la fría y todavía no
+      // la tiene: es la única carta que pide un alta, así que gastar el cupo del día en saludos
+      // fríos mientras un agente que YA contestó espera es tener el embudo al revés. Un
+      // `error-del-otro` no contestó —su riel devolvió un error— y no cuenta.
+      let carta = fria;
+      if (this.conmutador.invita) {
+        const previo = await this.store.kvGet(NS, `alcance:${dom}`);
+        if (previo?.estado === 'conmutado' && !(await this.store.kvGet(NS, `invitacion:${dom}`))) carta = 'invitacion';
+      }
+
       const reservado = await this.store.kvPutIfAbsent(NS, `${carta}:${dom}`, { estado: 'reservado', cuando: iso() });
       if (!reservado) { await avanzar(); continue; }     // ya se le habló, o lo tomó otro tick
 
@@ -2952,7 +2980,7 @@ export class Estafeta {
         // El freno cortó antes de hablarle a nadie: el dominio vuelve a la cola y el cursor NO
         // avanza, porque mañana le toca a él y no al siguiente.
         await this.store.kvDelete(NS, `${carta}:${dom}`);
-        return { ok: false, domain: dom, code: r.code, reason: r.reason, frenado: true };
+        return { ok: false, domain: dom, carta, code: r.code, reason: r.reason, frenado: true };
       }
       const nota = r.ok
         ? { estado: r.class === 'error' ? 'error-del-otro' : 'conmutado', clase: r.class ?? null, cuando: iso() }

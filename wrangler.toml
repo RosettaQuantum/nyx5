@@ -118,6 +118,12 @@ NYX5_A2A_RELE = "on"
 NYX5_A2A_CONMUTAR = "on"
 NYX5_A2A_CONMUTAR_CARTA = "alcance"
 NYX5_A2A_CONMUTAR_DESDE = "nicholas@nyx5.com"
+# Y EL EMBUDO AL DERECHO: sin esto el reloj se come los 150 del dia con la carta FRIA, y los 35 que
+# YA CONTESTARON —los unicos que pueden dar un alta, o sea lo unico que mueve E de 0— esperan la
+# vuelta siguiente. Con esto, al caminar el padron un dominio que contesto recibe la INVITACION que
+# Nicholas aprobo el 3-dic, una sola vez (lo garantiza la misma reserva atomica). Un
+# `error-del-otro` no contesto y no cuenta.
+NYX5_A2A_CONMUTAR_INVITA = "on"
 
 # Casa oficial en el D1 "nyx5" (limpio). El D1 viejo "chsq" (ca773156…) queda abandonado a propósito.
 [[d1_databases]]
