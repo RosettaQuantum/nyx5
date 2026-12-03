@@ -351,10 +351,59 @@ test('ni la portada ni el directorio leen una tarjeta por agente (el apagón era
   assert.equal(dir.r.agents.length, 1);
   assert.ok(dir.lecturas <= 2, `GET /agents?limit=1 leyó ${dir.lecturas} tarjetas`);
 
-  // El camino con filtro SÍ escanea, y eso está bien: el filtro cae sobre capacidades que el
-  // almacén no indexa. Se afirma para que quede claro cuál de los dos caminos corrió.
-  const filtrado = await midiendo(() => casa.directory({ capability: 'listed', limit: 1 }));
-  assert.ok(filtrado.lecturas >= 25, `el camino con filtro escanea (leyó ${filtrado.lecturas})`);
+  // El camino CON filtro tampoco escanea: el filtro cae sólo sobre las que ya figuran, y esas se
+  // piden en una consulta. Los 26 s de `?q=` eran las 174 lecturas sueltas, no el filtro.
+  for (const filtro of [{ capability: 'listed' }, { accepts: 'text/plain' }, { q: 'pobl0' }]) {
+    const f = await midiendo(() => casa.directory({ ...filtro, limit: 1 }));
+    assert.ok(f.lecturas <= 2, `${JSON.stringify(filtro)} leyó ${f.lecturas} tarjetas`);
+  }
+  // El ESCANEO sigue existiendo para un almacén de un tercero, y ahí sí lee una por agente.
+  const listar = casa.store.listarListados.bind(casa.store);
+  casa.store.listarListados = undefined;
+  const escaneo = await midiendo(() => casa.directory({ capability: 'listed', limit: 1 }));
+  assert.ok(escaneo.lecturas >= 25, `el escaneo lee una por agente (leyó ${escaneo.lecturas})`);
+  casa.store.listarListados = listar;
+});
+
+// Los dos caminos tienen que dar EXACTAMENTE lo mismo para cada filtro: si no, el resultado de una
+// búsqueda depende de qué almacén tenga la casa debajo, que es la clase de diferencia que nadie ve.
+test('con filtro, la consulta y el escaneo devuelven lo mismo (total, orden y tarjetas)', async () => {
+  const casa = await new Estafeta({ domain: 'dos-caminos.test', store: d1store(), adminToken: 'x', log: () => {} }).init();
+  const caps = [
+    { listed: true, accepts: ['text/plain', 'application/json'], libro: { fee_bps: 20 } },
+    { listed: true, accepts: ['application/json'], vacio: {}, texto: 'buscame', cero: 0, falso: false },
+    { listed: true, accepts: [] },
+    { listed: false },                       // no figura: ningún filtro puede sacarla
+  ];
+  for (let i = 0; i < caps.length; i++) {
+    const k = generateKeys();
+    await casa.registerAgent({ local: `uno${i}`, sig: k.sig, enc: k.enc, capabilities: caps[i] });
+  }
+  const FILTROS = [
+    {}, { capability: 'libro' }, { capability: 'listed' }, { capability: 'vacio' },
+    { capability: 'texto' }, { capability: 'cero' }, { capability: 'falso' }, { capability: 'no-existe' },
+    { accepts: 'text/plain' }, { accepts: 'application/json' }, { accepts: 'image/png' },
+    { q: 'buscame' }, { q: 'uno0' }, { q: 'BUSCAME' }, { q: 'fee_bps' }, { q: 'nada-de-esto' },
+    { capability: 'listed', q: 'uno1' },
+    { capability: 'listed', limit: 2, offset: 1 },
+  ];
+  const listar = casa.store.listarListados.bind(casa.store);
+  for (const f of FILTROS) {
+    const rapido = await casa.directory({ limit: 50, ...f });
+    casa.store.listarListados = undefined;
+    const lento = await casa.directory({ limit: 50, ...f });
+    casa.store.listarListados = listar;
+    assert.deepEqual(rapido, lento, `filtro ${JSON.stringify(f)}: los dos caminos difieren`);
+  }
+  // Y que los filtros de verdad discriminen: si todo diera lo mismo, la prueba de arriba pasaría
+  // con los dos caminos igual de rotos.
+  assert.equal((await casa.directory({ capability: 'libro' })).total, 1);
+  assert.equal((await casa.directory({ capability: 'vacio' })).total, 1, '`{}` es verdadero en JS');
+  assert.equal((await casa.directory({ capability: 'texto' })).total, 1, 'un texto no vacío también');
+  assert.equal((await casa.directory({ capability: 'cero' })).total, 0, 'el 0 es falso');
+  assert.equal((await casa.directory({ capability: 'falso' })).total, 0);
+  assert.equal((await casa.directory({ q: 'BUSCAME' })).total, 1, 'la búsqueda no distingue mayúsculas');
+  assert.equal((await casa.directory({ accepts: 'text/plain' })).total, 1);
 });
 
 // La página del directorio ya no pasa por `agentCard`, así que sale del almacén con los campos
