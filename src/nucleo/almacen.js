@@ -58,10 +58,14 @@ export class FileStore {
   // `directory()`. Compartirlo exigiría que `src/nucleo/` importara de `src/correo/`, que es la
   // capa de arriba. Lo que impide que los tres se desincronicen es una prueba que los cruza sobre
   // las siete combinaciones de `visibility` y `capabilities.listed`, no la buena memoria de nadie.
-  contarListados() {
+  // `async` y con `await` sobre sus propios métodos aunque aquí sean sincrónicos: el contrato del
+  // almacén es asíncrono y hay pruebas que sustituyen `listAgents` por una versión que falla en
+  // una promesa. Iterar esa promesa sin esperarla la deja colgando sin dueño: la portada se servía
+  // igual, pero el proceso se llevaba un `unhandledRejection`. Lo cazó la prueba de la portada.
+  async contarListados() {
     let n = 0;
-    for (const l of this.listAgents()) {
-      const c = this.getAgent(l);
+    for (const l of await this.listAgents()) {
+      const c = await this.getAgent(l);
       if (c && c.visibility !== 'secret' && (c.visibility === 'public' || c.capabilities?.listed === true)) n++;
     }
     return n;

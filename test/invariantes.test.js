@@ -335,3 +335,18 @@ test('la portada NO lee una tarjeta por agente (el apagón era el costo, no el n
   assert.equal(n, 25 + 1, 'cuenta a los 25 que figuran más verifica@');
   assert.ok(lecturas <= 2, `la portada no lee tarjeta por agente (leyó ${lecturas} de ${caminoLento})`);
 });
+
+// El contrato del almacén es asíncrono aunque FileStore conteste sincrónico. Un `for...of` sobre
+// la promesa sin esperarla no explota: deja una promesa sin dueño y el proceso se lleva un
+// `unhandledRejection` mientras la página se sirve igual. O sea, falla abierto.
+test('contarListados respeta el contrato asíncrono del almacén (promesa sin dueño = falla abierto)', async () => {
+  const casa = await new Estafeta({ domain: 'asinc.test', dataDir: path.join(tmp, 'asinc'), adminToken: 'x', log: () => {} }).init();
+  const k = generateKeys();
+  await casa.registerAgent({ local: 'figura', sig: k.sig, enc: k.enc, capabilities: { listed: true } });
+  const lista = casa.store.listAgents.bind(casa.store), traer = casa.store.getAgent.bind(casa.store);
+  casa.store.listAgents = async () => lista();
+  casa.store.getAgent = async (l) => traer(l);
+  assert.equal(await casa.store.contarListados(), (await casa.directory({ limit: 1 })).total, 'cuenta igual con métodos async');
+  casa.store.listAgents = async () => { throw new Error('almacén caído'); };
+  await assert.rejects(() => casa.store.contarListados(), /almacén caído/, 'el fallo se propaga al que llama, no se queda huérfano');
+});
