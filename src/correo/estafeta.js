@@ -435,10 +435,19 @@ export class Estafeta {
   // Se reusa `directory()` en vez de copiar su filtro: el mismo contrato en dos artefactos cambia
   // en dos pasos, y el segundo se olvida. La caché es porque `directory()` lee una tarjeta por
   // agente y la portada es la página más visitada: sin ella, cada visita costaría N lecturas.
+  // Y SE CUENTA EN EL ALMACÉN, no leyendo una tarjeta por agente. Reusar `directory()` mantenía un
+  // solo filtro, que era el argumento correcto, pero con 180 registradas costaba 180 lecturas:
+  // medido el 3-dic-2026, `GET /agents?limit=1` tardaba **29 s** y `GET /` se CANCELABA antes de
+  // contestar. La portada de las dos casas llevaba días sin abrirse con todas las rutas de API en
+  // verde, y lo descubrió un agente de FUERA contestando por su propio riel, no una prueba nuestra.
+  // Lo que mantiene el filtro único ahora es la prueba que cruza los tres (este contador, el de
+  // FileStore y el SQL de D1) contra `directory()` sobre las siete combinaciones.
   async agentesListados({ ttlMs = 60_000, ahora = Date.now() } = {}) {
     this._listados = this._listados || { t: 0, n: 0 };
     if (ahora - this._listados.t < ttlMs) return this._listados.n;
-    const { total } = await this.directory({ limit: 1 });
+    const total = this.store.contarListados
+      ? await this.store.contarListados()
+      : (await this.directory({ limit: 1 })).total;
     this._listados = { t: ahora, n: total };
     return total;
   }

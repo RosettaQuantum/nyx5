@@ -35,6 +35,19 @@ export class D1Store {
     return r.meta.changes === 1;
   }
   async listAgents() { return (await this.db.prepare('SELECT local FROM nyx5_agents ORDER BY local').all()).results.map((r) => r.local); }
+  // El contador del directorio, en UNA consulta. `FileStore.contarListados` explica el apagón que
+  // lo pidió: 180 lecturas de tarjeta tardaban 29 s y `GET /` se cancelaba.
+  //
+  // `IS NOT` y no `!=`, porque una tarjeta sin `visibility` da NULL y `NULL != 'secret'` es NULL
+  // en SQL —o sea falso— mientras que en JS `undefined !== 'secret'` es verdadero. Con `!=` esta
+  // consulta habría dejado fuera a toda tarjeta vieja sin el campo, en silencio y contando menos.
+  // `= 1` porque el `true` de JSON entra así, y el predicado de arriba exige `=== true`.
+  async contarListados() {
+    const r = await this.db.prepare(`SELECT COUNT(*) AS c FROM nyx5_agents
+      WHERE json_extract(doc, '$.visibility') IS NOT 'secret'
+        AND (json_extract(doc, '$.visibility') = 'public' OR json_extract(doc, '$.capabilities.listed') = 1)`).first();
+    return r.c;
+  }
 
   // --- invitaciones ---
   async getInvite(code) { return p(await this.db.prepare('SELECT doc FROM nyx5_invitations WHERE code = ?').bind(code).first()); }
