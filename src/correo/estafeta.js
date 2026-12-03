@@ -21,7 +21,7 @@
 import { FileStore } from '../nucleo/almacen.js';
 import { ObjetosDisco } from '../nucleo/objetos.js';
 import { Resolver, parseAddress } from './resolver.js';
-import { validateEnvelope, applyInboxPolicy, applyEmailPolicy, RateLimiter, RateLimiterDurable, proyectoDe, resumenDe, nombreDeProyecto, validarPerfil, usdSinBilletera } from './politica.js';
+import { validateEnvelope, applyInboxPolicy, applyEmailPolicy, applyA2AInPolicy, RateLimiter, RateLimiterDurable, proyectoDe, resumenDe, nombreDeProyecto, validarPerfil, usdSinBilletera } from './politica.js';
 import { generateKeys, generateSigningKeys, signObject, verifyObject, signBytes, verifyBytes, canonical, uuid, unb64u, sha256hex } from '../nucleo/crypto.js';
 import { Libro, MEDIA, LibroError } from '../libro/libro.js';
 import { veredicto, pruebasDe, pruebasDisponibles } from '../libro/verifica.js';
@@ -44,7 +44,7 @@ import { HOME_HTML } from '../plataformas/home-html.js';
 import { tareasHtml } from '../plataformas/tareas-html.js';
 import { OG_PNG_B64 } from '../plataformas/og-png.js';
 import { inboundEnvelope, outboundPayload, isEmailAddress, FIANZA_CORREO } from '../puentes/email.js';
-import { hablarA2A, sobreDeRespuesta, FIANZA_A2A, EXT_A2A } from './riel-a2a.js';
+import { hablarA2A, sobreDeRespuesta, FIANZA_A2A, EXT_A2A, ENTRADA_A2A, tarjetaDeLaCasa, leerPedidoA2A, sobreDeEntrada, respuestaDeEntrada, errorDeEntrada, RUTA_ENTRADA, RUTA_TARJETA_CASA, EXT_A2A_IN } from './riel-a2a.js';
 import { dominioDestino, RIEL_A2A } from './descubridor.js';
 import * as x402 from '../puentes/x402.js';
 import * as oauth from '../puentes/oauth.js';
@@ -180,10 +180,29 @@ export class Estafeta {
       bond: a2a.bond !== false,
       bondMin: Number.isInteger(a2a.bond_min) && a2a.bond_min > 0 ? a2a.bond_min : FIANZA_A2A.minimo,
     };
+    // LA MITAD DE ENTRADA (NX-RED-7, 3-dic-2026): que alguien de fuera pueda EMPEZAR. APAGADA por
+    // defecto y con su propio interruptor, porque enciende una superficie PÚBLICA nueva: un POST sin
+    // firma que termina en el buzón de un agente. Nicholas la pidió «con fianza, no abierta».
+    //
+    // Y acá hay que decir qué puede ser esa fianza, porque no es la del Libro: **un pedido A2A no
+    // viene firmado**, así que del otro lado no hay cuenta a la que cargarle nada ni dominio que
+    // comparar. Lo único verificable es un TOKEN que esta casa emitió. Con `tokens` cargados, la
+    // puerta es de invitación —el modelo de `invite` del registro—; con `abierta: true` entra
+    // cualquiera y la única defensa son los topes y la política del buzón de quien recibe.
+    const tokensEntrada = (a2a.in_tokens || []).map((x) => String(x).trim()).filter(Boolean);
+    this.a2aEntrada = {
+      enabled: a2a.in === true,
+      tokens: new Set(tokensEntrada),
+      // Sin tokens Y sin `abierta`, la puerta está cerrada aunque `in` esté encendido: encender el
+      // riel no es lo mismo que decidir quién pasa, y fallar cerrado es lo que corresponde cuando
+      // las dos cosas no se dijeron.
+      abierta: a2a.in_open === true,
+    };
     this.extensions = extensions || [
       'urn:nyx5:ext:mcp', 'urn:nyx5:ext:a2a', 'urn:nyx5:ext:libro',
       ...(this.index.enabled ? ['urn:nyx5:ext:indice'] : []),
       ...(this.email.enabled ? ['urn:nyx5:ext:email'] : []),
+      ...(this.a2aEntrada.enabled ? [EXT_A2A_IN] : []),
     ];
     this.libroOpts = libro;
     this.hostsOverride = hosts;
@@ -206,6 +225,10 @@ export class Estafeta {
     this.emailRate = limitador(FIANZA_CORREO.porMinuto, 'tasa-correo');
     // Contador propio otra vez, por el mismo motivo: el caudal de esta puerta no es el del correo.
     this.a2aRate = limitador(FIANZA_A2A.porMinuto, 'tasa-a2a');
+    // El caudal de la ENTRADA es de toda la casa, un solo grifo: del otro lado no hay identidad, así
+    // que no hay a quién darle un cupo propio. Contarlo por «remitente declarado» sería dejar que
+    // quien golpea elija su propio cupo cambiando una cadena de texto.
+    this.a2aInRate = limitador(ENTRADA_A2A.porMinuto, 'tasa-a2a-in');
     // Conector MCP remoto (src/puentes/oauth.js + mcp-remoto.js). Existe sólo si la casa lo enciende
     // Y tiene llave de bóveda: sin un lugar cifrado donde guardar la llave de un subagente, no hay
     // conector. La llave de la bóveda no se guarda en `this.remoto`: sólo la bóveda la conoce.
@@ -2698,6 +2721,83 @@ export class Estafeta {
     };
   }
 
+  // ---------- la mitad de ENTRADA del riel (NX-RED-7) ----------
+  // Un agente de FUERA le escribe a un agente de esta casa por A2A. El mensaje entra al buzón del
+  // destinatario SIN FIRMA y marcado, por `putMail` y nunca por `inbound`: el invariante 1 no se
+  // toca porque no se finge que haya firma. Es el mismo trato que `receiveEmail`, que es el modelo.
+  //
+  // `token` lo saca la RUTA del camino o de la cabecera: es lo único verificable que trae el pedido.
+  async a2aIn({ cuerpo, token = null } = {}) {
+    await this.init();
+    // Apagada por defecto: 503, no 403. No es que este mensaje no pueda, es que la casa no ofrece
+    // la puerta, y son dos cosas distintas para quien la lee.
+    if (!this.a2aEntrada.enabled) return { ok: false, code: 503, codigo: -32004, reason: 'this house does not accept messages from foreign rails' };
+
+    // EL TOPE VA PRIMERO y es de toda la casa. Del otro lado no hay identidad, así que no hay nada
+    // más barato que rechazar antes de parsear: un grifo que se cierra sin leer el cuerpo.
+    if (!await this.a2aInRate.allow('casa')) {
+      return { ok: false, code: 429, codigo: -32005, reason: 'rate limit on this house inbound rail', retry_after: this.a2aInRate.retryAfter() };
+    }
+
+    const p = leerPedidoA2A(cuerpo);
+    if (p.reason) return { ok: false, code: 400, codigo: p.codigo, reason: p.reason, id: cuerpo?.id ?? null };
+
+    // LA PUERTA. Un token que esta casa emitió, o la puerta abierta si la casa lo decidió. La
+    // alternativa que NO existe es una lista de dominios: el pedido no viene firmado, así que
+    // compararlo contra `urn:nyx5:from` sería creerle al que golpea quién es.
+    const porToken = token != null && this.a2aEntrada.tokens.has(String(token));
+    if (!porToken && !this.a2aEntrada.abierta) {
+      return { ok: false, code: 403, codigo: -32003, gen: p.gen, id: p.id, reason: 'this inbound rail is by invitation: include the token this house issued you' };
+    }
+
+    // El destinatario. Sin `urn:nyx5:to` no se adivina a quién: esta casa tiene cientos de
+    // direcciones y entregarle a una por defecto sería elegir por el remitente.
+    if (!p.para) {
+      return { ok: false, code: 400, codigo: -32602, gen: p.gen, id: p.id, reason: 'name the recipient in message.metadata["urn:nyx5:to"] as <local>@' + this.domain };
+    }
+    let local, dom;
+    try { ({ local, domain: dom } = parseAddress(p.para)); } catch { return { ok: false, code: 400, codigo: -32602, gen: p.gen, id: p.id, reason: 'invalid recipient' }; }
+    if (dom !== this.domain) return { ok: false, code: 400, codigo: -32602, gen: p.gen, id: p.id, reason: `that recipient is at ${dom}, not ${this.domain}` };
+    const rec = await this.store.getAgent(local);
+    // `_visibleA` con el remitente DECLARADO es deliberadamente lo único que se hace con ese campo,
+    // y aun así no abre nada: en el peor caso muestra que una dirección existe, que es lo que ya
+    // dice el directorio público. Para no filtrar la existencia de una oculta, el 404 es el mismo.
+    if (!rec) return { ok: false, code: 404, codigo: -32001, gen: p.gen, id: p.id, reason: 'no such agent' };
+
+    // La política del buzón manda también acá, y ésta es la lección del correo sin pagar el precio
+    // de volver a aprenderla: si no pasara por la política, un buzón con precio o con lista cerrada
+    // quedaría abierto por la puerta nueva. Falla CERRADO para toda política que este canal no
+    // sepa expresar.
+    const pol = applyA2AInPolicy(rec);
+    if (!pol.ok) return { ok: false, code: pol.code, codigo: pol.code === 402 ? -32002 : -32003, gen: p.gen, id: p.id, reason: pol.reason };
+
+    // Y un buzón no es un embudo infinito: tope por DESTINATARIO y día UTC. Es el cupo que de
+    // verdad protege a alguien, porque el que llena un buzón ajeno desde fuera no tiene cupo propio.
+    if (this.store.kvIncrement) {
+      const ahora = now();
+      const dia = iso(ahora).slice(0, 10);
+      try {
+        const n = await this.store.kvIncrement('a2a-in-buzon', `${local}:${dia}`, (Math.floor(ahora / 86_400_000) + 2) * 86_400_000, ahora);
+        if (n > ENTRADA_A2A.porBuzonDia) return { ok: false, code: 429, codigo: -32005, gen: p.gen, id: p.id, reason: `that mailbox already took ${ENTRADA_A2A.porBuzonDia} foreign messages today` };
+      } catch (e) { this.log(`cupo a2a-in de ${local}: ${e.message}`); }
+    }
+
+    const env = sobreDeEntrada({
+      casa: this.domain, para: `${local}@${this.domain}`, texto: p.texto,
+      messageId: p.messageId, contextId: p.contextId, deDeclarado: p.de_declarado, porToken,
+    });
+    // Idempotencia por el `messageId` del otro lado cuando lo trae: reintentar no duplica buzón.
+    // Sin él, el id del sobre, que es nuestro: dos mensajes distintos sin messageId son dos.
+    const clave = p.messageId ? `a2a-in:${p.messageId}` : env.id;
+    const nuevo = await this.store.markSeenIfNew(clave, { from: `a2a-in:${p.de_declarado || 'anon'}`, accepted: [`${local}@${this.domain}`] });
+    if (!nuevo) return { ok: true, code: 200, gen: p.gen, id: p.id, duplicate: true, envelope: null };
+
+    await this.store.putMail(local, env, { from_verified: false, via: `${RIEL_A2A}-in`, a2a_in_claimed: p.de_declarado || null });
+    this._push(local, env);
+    await this._evento('a2a_in', `${local}@${this.domain}`, { by: porToken ? 'token' : 'open', claimed: p.de_declarado || null });
+    return { ok: true, code: 202, gen: p.gen, id: p.id, to: `${local}@${this.domain}`, envelope: env.id };
+  }
+
   // La fianza de ESTA puerta. Las mismas comprobaciones que la del correo —que es el modelo y no se
   // reinventa—, con su propio mínimo y su propio texto de cerrado. Lo único que cambia de verdad es
   // el motivo por el que la casa la puede ejecutar.
@@ -3255,6 +3355,34 @@ export class Estafeta {
         const { to, subject, body, bond } = rx.body || {};
         const r = await this.emailOut({ fromAgent: who.address, to, subject, text: typeof body === 'string' ? body : JSON.stringify(body), bond: bond ?? null });
         return send(r.code || 400, r);
+      }
+      // LA MITAD DE ENTRADA (NX-RED-7). Dos rutas PÚBLICAS, las dos sin firma, y hay que verlas como
+      // lo que son: la única superficie de esta casa donde un desconocido escribe en el buzón de un
+      // agente. Por eso la puerta está en `a2aIn` y no acá: una ruta que decide permisos por su
+      // cuenta es la forma de que mañana haya dos criterios.
+      //
+      // La tarjeta se publica SIEMPRE que la entrada esté encendida, y no antes: publicar un
+      // endpoint que contesta 503 es prometerle a un tercero algo que no existe, y el que la lea
+      // nos va a escribir una vez y no dos.
+      if (rx.method === 'GET' && path === RUTA_TARJETA_CASA) {
+        if (!this.a2aEntrada.enabled) return send(404, { reason: 'this house publishes no foreign-rail card' });
+        return send(200, tarjetaDeLaCasa({ domain: this.domain }));
+      }
+      if (rx.method === 'POST' && (path === RUTA_ENTRADA || path.startsWith(`${RUTA_ENTRADA}/`))) {
+        // El token puede venir en el camino (`/a2a/in/<token>`) o como Bearer. Las dos formas
+        // existen porque un cliente A2A ajeno no siempre puede poner cabeceras propias, y el que no
+        // puede es justo el que querríamos dejar entrar.
+        const delCamino = path.length > RUTA_ENTRADA.length ? decodeURIComponent(path.slice(RUTA_ENTRADA.length + 1)) : null;
+        const auth = String(rx.headers?.authorization || '');
+        const token = delCamino || (auth.startsWith('Bearer ') ? auth.slice(7) : null);
+        const r = await this.a2aIn({ cuerpo: rx.body, token });
+        // La respuesta es JSON-RPC, no nuestra forma: del otro lado hay un cliente A2A que espera
+        // `result` o `error`, y contestarle con `{ok:false,reason}` le daría un 200 ilegible.
+        const sobre = r.ok
+          ? respuestaDeEntrada({ gen: r.gen, id: r.id, texto: r.duplicate ? 'Already delivered.' : `Delivered to ${r.to}. A reply, if any, will arrive as a separate Nyx5 message.` })
+          : errorDeEntrada({ id: r.id ?? null, codigo: r.codigo ?? -32600, mensaje: r.reason });
+        // El HTTP acompaña: un 403 con 200 encima lo lee un humano y lo cuenta como entregado.
+        return { ...send(r.ok ? 200 : (r.code || 400), sobre), kick: r.ok === true };
       }
       if (rx.method === 'POST' && path === '/a2a/out') {
         // El agente autenticado le habla a un agente DESCUBIERTO por el riel que ese agente publicó.

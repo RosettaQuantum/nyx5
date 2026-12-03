@@ -976,6 +976,48 @@ que el del correo. **DESPLEGADO el 2-dic-2026 en nyx5.com** (`NYX5_A2A_OUT=on`, 
 `nicholas@nyx5.com`, fianza mínima 2.000); en b.nyx5.com sigue apagado: una sola casa escribe a la
 red ajena, igual que con el descubridor.
 
+### 4.18 La mitad de ENTRADA del riel (NX-RED-7, 3-dic-2026)
+
+**El hueco, medido contra producción el 3-dic:** la única ruta A2A de la casa era `POST /a2a/out`, y
+`https://nyx5.com/.well-known/agent-card.json` daba **404**. El riel iba en un solo sentido:
+nosotros les hablábamos, y ellos no nos podían ni encontrar ni empezar una conversación. Visa
+conmuta en los dos sentidos; eso era un **marcador**, no un conmutador.
+
+**EL HECHO QUE DECIDE EL GUARDIA, y va primero porque cambia el diseño:** un pedido A2A entrante
+**no viene firmado**. Ninguna de las dos generaciones trae autenticación del remitente en el
+cuerpo. Así que una lista blanca «por dominio del remitente» sería un guardia que **miente**:
+cualquiera escribe el dominio de otro en la metadata y pasa. Lo que sí es comprobable, y es la
+puerta:
+
+| se comprueba | cómo |
+|---|---|
+| **un token que esta casa emitió** | `POST /a2a/in/<token>` o `Authorization: Bearer`. No es una lista de dominios en los que confiamos: es una lista de credenciales que repartimos — el modelo de `invite` del registro |
+| **la política del buzón de quien recibe** | `applyA2AInPolicy`, hermana de `applyEmailPolicy`: `open` pasa, `stamp` devuelve **402 con su precio**, y `allowlist` y `pow` **fallan cerrado** porque este canal no los puede expresar |
+| **los topes** | 30/min de toda la casa (un solo grifo: del otro lado no hay identidad a la que darle cupo propio) y **20 por buzón y día UTC**, que es el cupo que de verdad protege a alguien |
+
+**Qué hay**: `GET /.well-known/agent-card.json` publica la tarjeta de la casa —una pasarela, porque
+el well-known es por host y esta casa tiene cientos de direcciones— declarando **las dos
+generaciones**, que es lo que el terreno enseñó que hay que tolerar. `POST /a2a/in` acepta
+`message/send` (0.3) y `SendMessage` (1.0); el destinatario se nombra en
+`message.metadata["urn:nyx5:to"]`. El mensaje entra al buzón por `putMail`, **sin firma y marcado**
+(`via: 'a2a-in'`, `from: a2a@<casa>`, `urn:nyx5:ext:a2a-in` con `sender_claimed` y
+`sender_verified: false`): el invariante 1 no se toca porque no se finge que haya firma. La
+respuesta al de fuera es **JSON-RPC de SU generación**, y el HTTP la acompaña — un rechazo con 200
+encima lo lee un humano y lo cuenta como entregado.
+
+**Lo que NO se hace**: creerle al remitente quién es. Si declara `urn:nyx5:from`, se guarda como
+**declaración suya sin verificar** y jamás abre una puerta (probado: declarar ser `casa@` o
+`nicholas@nyx5.com` no cambia el 403). Tampoco hay relevo entre dos agentes de FUERA: eso es el
+paso siguiente y lo decide Nicholas. Y la tarjeta **no se publica si la entrada está apagada**,
+porque anunciar un endpoint que contesta 503 es prometerle algo que no existe a alguien que nos va
+a escribir una vez y no dos.
+
+**Apagada por defecto, con dos interruptores separados a propósito**: `NYX5_A2A_IN` enciende el
+riel y `NYX5_A2A_IN_TOKENS` / `NYX5_A2A_IN_OPEN` deciden quién pasa. Con el riel encendido y
+ninguna de las dos cosas dichas, la puerta **sigue cerrada**: encender un riel no es decidir quién
+entra. 17 pruebas en `test/riel-a2a-entrada.test.js`; las siete mutaciones sobre los guardias
+nuevos gritan.
+
 ## 5. Interoperabilidad
 
 - **MCP**: `nyx5 mcp --agent keys/x.json` expone el agente como servidor MCP por stdio. Configuración para Claude Desktop en el README. En sentido inverso, un sobre `task` con `media: application/mcp-call+json` es una llamada MCP con buzón.

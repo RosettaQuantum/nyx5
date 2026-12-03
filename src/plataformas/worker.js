@@ -20,6 +20,10 @@
 //   NYX5_A2A_SENDERS   direcciones que hablan por el riel ajeno sin fianza (coma); `*` = toda
 //                      dirección DE ESTA CASA, subagentes incluidos (decisión de Nicholas, 2-dic)
 //   NYX5_A2A_BOND      'off' cierra el camino con fianza  ·  NYX5_A2A_BOND_MIN  el mínimo en tokens
+//   NYX5_A2A_IN        'on' acepta mensajes de fuera por A2A (GET /.well-known/agent-card.json +
+//                      POST /a2a/in; NX-RED-7). Encenderlo NO decide quién pasa:
+//   NYX5_A2A_IN_TOKENS tokens de invitación que esta casa emitió (coma). SECRET, nunca en el toml
+//   NYX5_A2A_IN_OPEN   'on' deja entrar a cualquiera. Sin tokens y sin esto, la puerta está cerrada
 //   DB                    binding D1
 
 import { Estafeta } from '../correo/estafeta.js';
@@ -176,7 +180,14 @@ function estafetaDesde(env) {
     // fianza (`A2A_BOND=off` cierra ese camino). `A2A_BOND_MIN` es un PRECIO y lo decide Nicholas,
     // así que vive en la configuración y se cambia sin desplegar.
     a2a: { enabled: cfg('A2A_OUT') === 'on', senders: String(cfg('A2A_SENDERS') || '').split(','),
-      bond: cfg('A2A_BOND') !== 'off', bond_min: /^\d{1,9}$/.test(String(cfg('A2A_BOND_MIN') || '')) ? Number(cfg('A2A_BOND_MIN')) : undefined },
+      bond: cfg('A2A_BOND') !== 'off', bond_min: /^\d{1,9}$/.test(String(cfg('A2A_BOND_MIN') || '')) ? Number(cfg('A2A_BOND_MIN')) : undefined,
+      // La mitad de ENTRADA (NX-RED-7). Interruptor propio y SEPARADO del de quién pasa: encender
+      // el riel no es decidir quién entra, y con `in` encendido y ninguna de las otras dos dichas,
+      // la puerta sigue cerrada. Los tokens son secretos de la casa: van como secret, nunca en
+      // wrangler.toml, y se rotan como cualquier otro.
+      in: cfg('A2A_IN') === 'on',
+      in_tokens: String(cfg('A2A_IN_TOKENS') || '').split(','),
+      in_open: cfg('A2A_IN_OPEN') === 'on' },
     log: (...a) => console.log(...a),
   });
   return instancia;
