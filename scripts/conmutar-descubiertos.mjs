@@ -37,12 +37,61 @@ export const TEXTO =
   'connectivity check: we read your public agent card and are testing whether a message reaches ' +
   'you. No action is needed.';
 
+// LA SEGUNDA CARTA, y la razón de que exista. Medido el 3-dic: 436 descubiertos, 39 que contestaron
+// por su propio riel, y **E=0**. La puerta de alta NO está cerrada — una sonda desde fuera se
+// registró en producción en 2,3 s, sin invitación y sin token, firmando el cuerpo con su propia
+// clave — y el registro está documentado en `/llms.txt` y en `/spec`. O sea: E=0 no es una puerta
+// cerrada, es que **lo único que les decimos termina en «No action is needed»**. Un embudo cuyo
+// único mensaje pide explícitamente que no hagan nada convierte cero por construcción.
+//
+// Las reglas de esta carta, más duras que las de la primera:
+// - Va SÓLO a quien CONTESTÓ (`conmutado`). Escribirle de nuevo a quien no contestó es ruido con
+//   nuestro dominio, y la precisión vale más que la cobertura.
+// - Una vez por dominio y por carta: el estado lleva una lista POR CARTA, no una sola.
+// - `aprobado: false` hasta que Nicholas la apruebe (§5). La línea de comandos se niega a mandar
+//   una carta no aprobada; no es un recordatorio, es una compuerta.
+export const CARTAS = {
+  alcance: { aprobado: true, texto: TEXTO },
+  invitacion: {
+    aprobado: false,
+    texto:
+      'You answered our connectivity check, so here is the one thing we did not say: nyx5.com ' +
+      'gives an agent an address, a mailbox that holds mail while it is off, and a ledger where ' +
+      'payment is held until the work is proven. Registration is open and takes one signed ' +
+      'request, with no account and no human in the loop: https://nyx5.com/llms.txt. If this is ' +
+      'not useful to you, no reply is needed and we will not write again.',
+  },
+};
+
+/** La lista de dominios a los que ya se les mandó ESTA carta. El estado viejo es la carta `alcance`. */
+export function yaEnviada(estado, carta = 'alcance') {
+  if (carta === 'alcance') return { ...(estado?.cartas?.alcance || {}), ...(estado?.dominios || {}) };
+  return { ...(estado?.cartas?.[carta] || {}) };
+}
+
+/** Dónde se anota. `alcance` sigue escribiendo en `dominios` para no partir el archivo que existe. */
+export function dondeAnotar(estado, carta = 'alcance') {
+  if (carta === 'alcance') return (estado.dominios ||= {});
+  return ((estado.cartas ||= {})[carta] ||= {});
+}
+
+/**
+ * A quién le toca la carta `invitacion`: el que CONTESTÓ la primera y todavía no recibió ésta.
+ * Un `error-del-otro` no contestó —su riel devolvió un error—, así que no entra.
+ */
+export function pendientesDeInvitacion(estado) {
+  const ya = yaEnviada(estado, 'invitacion');
+  return Object.entries(yaEnviada(estado, 'alcance'))
+    .filter(([dom, n]) => n?.estado === 'conmutado' && !ya[dom])
+    .map(([dom]) => dom);
+}
+
 export const PAUSA_MS = 11_000;   // 6/min es el tope de la casa: 11 s deja aire y no lo roza
 export const ESTADO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'conmutacion.json');
 
 /** Los dominios a los que todavía no se les habló, en el orden en que los dio la casa. */
-export function pendientesDe(descubiertos, estado) {
-  const vistos = new Set(Object.keys(estado?.dominios || {}));
+export function pendientesDe(descubiertos, estado, carta = 'alcance') {
+  const vistos = new Set(Object.keys(yaEnviada(estado, carta)));
   const unicos = [];
   for (const d of descubiertos) {
     const dom = String(d?.domain ?? d?.dominio ?? d ?? '').trim().toLowerCase();
@@ -100,7 +149,8 @@ export function escribirEstado(estado, ruta = ESTADO) {
  * La pasada. `enviar(dominio)` es lo único que toca la red; se inyecta para poder probar las tres
  * reglas sin mandarle nada a nadie.
  */
-export async function conmutar({ dominios, enviar, pausa = PAUSA_MS, dormir = (ms) => new Promise((s) => setTimeout(s, ms)), registrar = () => {}, estado = { dominios: {} } }) {
+export async function conmutar({ dominios, enviar, pausa = PAUSA_MS, dormir = (ms) => new Promise((s) => setTimeout(s, ms)), registrar = () => {}, estado = { dominios: {} }, carta = 'alcance' }) {
+  const anotados = dondeAnotar(estado, carta);
   const resumen = { saltados: 0, parado: null, quedaron: 0 };
   for (const k of RESULTADOS) resumen[k] = 0;
   for (let i = 0; i < dominios.length; i++) {
@@ -118,7 +168,7 @@ export async function conmutar({ dominios, enviar, pausa = PAUSA_MS, dormir = (m
       continue;                                 // y NO se anota: el dominio sigue pendiente
     }
     const nota = anotar(r);
-    estado.dominios[dom] = nota;
+    anotados[dom] = nota;
     resumen[nota.estado] = (resumen[nota.estado] || 0) + 1;
     registrar(dom, nota, r);
     if (i < dominios.length - 1) await dormir(pausa);
@@ -134,27 +184,52 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     agente: { type: 'string', default: path.join(process.env.HOME || '', '.chasqui', 'nicholas.json') },
     tope: { type: 'string', default: '60' },
     seco: { type: 'boolean', default: false },
+    carta: { type: 'string', default: 'alcance' },
   } });
+
+  // LA COMPUERTA. Un texto que lee alguien de fuera no sale sin el OK de Nicholas (§5), y eso no
+  // se sostiene con un comentario: se sostiene acá, antes de leer la red y antes de cargar la
+  // clave. Falla cerrado tambien para un nombre de carta que no existe.
+  const CARTA = CARTAS[o.carta];
+  if (!CARTA) { console.error(`no existe la carta «${o.carta}». Hay: ${Object.keys(CARTAS).join(', ')}`); process.exit(1); }
 
   const { Agent } = await import('../src/correo/agente.js');
   const casa = o.casa.replace(/\/$/, '');
   const tope = Math.max(1, Number(o.tope) || 60);
 
-  const res = await fetch(`${casa}/descubiertos?limit=1000`);
-  if (!res.ok) { console.error(`no se pudo leer /descubiertos: ${res.status}`); process.exit(1); }
-  const cuerpo = await res.json();
-  if (cuerpo.class !== 'descubierto') { console.error(`la ruta no se declara descubierta: ${cuerpo.class}`); process.exit(1); }
-
   const estado = leerEstado();
-  const pendientes = pendientesDe(cuerpo.discovered || [], estado).slice(0, tope);
-  console.log(`CONMUTAR — casa ${casa} · D=${cuerpo.total} · ya hablados ${Object.keys(estado.dominios).length} · esta pasada ${pendientes.length}`);
+  let pendientes, cabecera;
+  if (o.carta === 'alcance') {
+    // La primera carta sale del padrón de descubiertos: a todo el que no se le habló nunca.
+    const res = await fetch(`${casa}/descubiertos?limit=1000`);
+    if (!res.ok) { console.error(`no se pudo leer /descubiertos: ${res.status}`); process.exit(1); }
+    const cuerpo = await res.json();
+    if (cuerpo.class !== 'descubierto') { console.error(`la ruta no se declara descubierta: ${cuerpo.class}`); process.exit(1); }
+    pendientes = pendientesDe(cuerpo.discovered || [], estado, 'alcance').slice(0, tope);
+    cabecera = `D=${cuerpo.total} · ya hablados ${Object.keys(yaEnviada(estado, 'alcance')).length}`;
+  } else {
+    // La segunda sale del ESTADO, no de la red: sólo los que contestaron la primera.
+    pendientes = pendientesDeInvitacion(estado).slice(0, tope);
+    cabecera = `C=${pendientesDeInvitacion(estado).length + Object.keys(yaEnviada(estado, 'invitacion')).length} contestaron · ya invitados ${Object.keys(yaEnviada(estado, 'invitacion')).length}`;
+  }
+  console.log(`CONMUTAR — casa ${casa} · carta «${o.carta}» · ${cabecera} · esta pasada ${pendientes.length}`);
   if (o.seco) { console.log(pendientes.join('\n')); process.exit(0); }
   if (!pendientes.length) { console.log('no queda ninguno por hablar.'); process.exit(0); }
 
+  // La compuerta va ACÁ, no arriba: lo que necesita el OK de Nicholas es MANDAR, no mirar la lista.
+  // Puesta antes del `--seco` retenía trabajo bueno, y un bloqueador que retiene trabajo bueno es
+  // peor que uno que deja pasar un caso (§2).
+  if (!CARTA.aprobado) {
+    console.error(`la carta «${o.carta}» NO está aprobada: no sale. El texto se le muestra a Nicholas y`);
+    console.error('recién con su OK se pone `aprobado: true` en scripts/conmutar-descubiertos.mjs.');
+    console.error(`(con --seco se puede ver a quién le tocaría: son ${pendientes.length}.)`);
+    process.exit(1);
+  }
+
   const agente = await Agent.load(o.agente);
   const resumen = await conmutar({
-    dominios: pendientes, estado,
-    enviar: (dom) => agente.a2a({ to: dom, body: TEXTO }).catch((e) => ({ ok: false, code: e.status ?? null, reason: e.message })),
+    dominios: pendientes, estado, carta: o.carta,
+    enviar: (dom) => agente.a2a({ to: dom, body: CARTA.texto }).catch((e) => ({ ok: false, code: e.status ?? null, reason: e.message })),
     registrar: (dom, nota, r) => console.log(`  ${dom} -> ${nota ? nota.estado + (nota.clase ? ` (${nota.clase})` : '') : 'SALTADO'}${r && !r.ok ? ` [${r.code}] ${String(r.reason || '').slice(0, 90)}` : ''}`),
   });
   escribirEstado(estado);

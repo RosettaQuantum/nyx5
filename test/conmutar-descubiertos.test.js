@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   TEXTO, pendientesDe, esTopeDelDia, esTopeDeCortesia, anotar, conmutar,
-  RESULTADOS, lineaDeResumen,
+  RESULTADOS, lineaDeResumen, CARTAS, yaEnviada, dondeAnotar, pendientesDeInvitacion,
 } from '../scripts/conmutar-descubiertos.mjs';
 
 const sinDormir = async () => {};
@@ -163,4 +163,73 @@ test('la linea se arma desde RESULTADOS, y RESULTADOS son los estados de anotar(
 test('los saltados solo aparecen cuando hubo alguno', () => {
   assert.equal(/saltados/.test(lineaDeResumen({ conmutado: 1 })), false);
   assert.match(lineaDeResumen({ conmutado: 1, saltados: 3 }), /saltados=3/);
+});
+
+// ---------- LA SEGUNDA CARTA ----------
+// Lo que se prueba acá es lo que puede costar caro: que nadie reciba la misma carta dos veces, que
+// la invitación NO le llegue a quien no contestó, y que una carta sin aprobar no pueda salir.
+
+test('CARTA 2: la invitación va sólo a quien CONTESTÓ, y nunca dos veces', () => {
+  const estado = { dominios: {
+    'contesto.dev': { estado: 'conmutado' },
+    'contesto2.dev': { estado: 'conmutado' },
+    'dio-error.dev': { estado: 'error-del-otro' },
+    'no-salio.dev': { estado: 'no-salio' },
+  } };
+  assert.deepEqual(pendientesDeInvitacion(estado).sort(), ['contesto.dev', 'contesto2.dev']);
+  estado.cartas = { invitacion: { 'contesto.dev': { estado: 'conmutado' } } };
+  assert.deepEqual(pendientesDeInvitacion(estado), ['contesto2.dev'],
+    'al que ya se le invitó no se le invita de nuevo');
+});
+
+test('CARTA 2: un `error-del-otro` NO es haber contestado', () => {
+  // Su riel devolvió un error: no hubo nadie del otro lado leyendo. Escribirle de nuevo es ruido.
+  assert.deepEqual(pendientesDeInvitacion({ dominios: { 'x.dev': { estado: 'error-del-otro' } } }), []);
+});
+
+test('las dos cartas llevan cuentas SEPARADAS: la primera no tapa a la segunda', () => {
+  const estado = { dominios: { 'a.dev': { estado: 'conmutado' } } };
+  // `a.dev` ya recibió la carta de alcance...
+  assert.deepEqual(pendientesDe([{ domain: 'a.dev' }], estado, 'alcance'), []);
+  // ...y justamente por eso le toca la invitación. Un solo registro por dominio habría dicho «ya».
+  assert.deepEqual(pendientesDe([{ domain: 'a.dev' }], estado, 'invitacion'), ['a.dev']);
+});
+
+test('cada carta se anota en SU lista, y la de alcance sigue en `dominios` (el archivo que existe)', async () => {
+  const estado = { dominios: {} };
+  const ok = async () => ({ ok: true, class: 'message' });
+  await conmutar({ dominios: ['a.dev'], estado, dormir: sinDormir, enviar: ok, carta: 'alcance' });
+  await conmutar({ dominios: ['a.dev'], estado, dormir: sinDormir, enviar: ok, carta: 'invitacion' });
+  assert.equal(estado.dominios['a.dev']?.estado, 'conmutado', 'la de alcance no se mudó de lugar');
+  assert.equal(estado.cartas.invitacion['a.dev']?.estado, 'conmutado');
+  assert.equal(dondeAnotar(estado, 'alcance'), estado.dominios);
+});
+
+test('COMPUERTA: la invitación está SIN aprobar, y la de alcance sí lo está', () => {
+  // Si alguien pone `aprobado: true` sin que Nicholas haya visto el texto, esta prueba se cae y
+  // deja escrito en el diff que el OK no está. §5 no se sostiene con un comentario.
+  assert.equal(CARTAS.alcance.aprobado, true);
+  assert.equal(CARTAS.invitacion.aprobado, false,
+    'si Nicholas ya la aprobó, este test se actualiza EN EL MISMO commit que pone aprobado: true');
+  assert.equal(CARTAS.alcance.texto, TEXTO);
+});
+
+test('las dos cartas son textos DISTINTOS, sin huecos y sin pedir datos', () => {
+  const textos = Object.values(CARTAS).map((c) => c.texto);
+  assert.equal(new Set(textos).size, textos.length);
+  for (const t of textos) {
+    assert.ok(!/\{|\}|\$\{/.test(t), 'sin huecos que alguien pueda rellenar desde fuera');
+    assert.ok(t.length < 600, 'una carta larga no se lee');
+  }
+  // La invitación tiene que decir las dos cosas que la primera no decía: dónde, y cómo salirse.
+  assert.match(CARTAS.invitacion.texto, /https:\/\/nyx5\.com/);
+  assert.match(CARTAS.invitacion.texto, /not write again/);
+});
+
+test('el estado VIEJO (sólo `dominios`) se lee sin perder a nadie', () => {
+  // El archivo de producción no tiene `cartas`. Si `yaEnviada` no lo leyera, la pasada siguiente
+  // le volvería a hablar a los 150 a los que ya se les habló.
+  const viejo = { dominios: { 'a.dev': { estado: 'conmutado' }, 'b.dev': { estado: 'no-salio' } } };
+  assert.deepEqual(Object.keys(yaEnviada(viejo, 'alcance')).sort(), ['a.dev', 'b.dev']);
+  assert.deepEqual(yaEnviada(viejo, 'invitacion'), {}, 'nadie recibió la segunda todavía');
 });
