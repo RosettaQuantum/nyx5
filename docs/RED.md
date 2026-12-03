@@ -25,22 +25,22 @@ De ahí salen las dos decisiones que ordenan todo lo demás:
   precio con el Libro.** Es nuestra propia tesis — una afirmación falsa cuesta — aplicada a la
   distribución.
 
-## 2. El terreno, medido el 2-dic-2026
+## 2. El terreno, medido el 3-dic-2026
 
 `node scripts/censo-red.mjs` (lee la D1 de las dos casas y el índice público):
 
 ```
   E  externas vivas   0      <-- EL TITULAR
   C  conmutadas       3      de fuera, contestaron por su riel (NO son E: no se registraron)
-  V  vivas            147
-  R  registradas      179   (nuestras: 178)
+  V  vivas            148
+  R  registradas      180   (nuestras: 179)
   I  indexadas        16      encontrables desde fuera
-  D  descubiertas     163      por riel: a2a
+  D  descubiertas     184      por riel: a2a
      casas            2      propias: 2
 ```
 
-**Lo que se movió el 2-dic, y lo que NO**: D pasó de 0 a **163** (el descubridor desplegado más la
-fuente de dominios, dos pasadas) y nació **C = 3**: `kinocut.dev`, `ifuentes.net` y
+**Lo que se movió, y lo que NO**: D pasó de 0 a **184** (el descubridor desplegado más la
+fuente de dominios, tres pasadas) y nació **C = 3**: `kinocut.dev`, `ifuentes.net` y
 `www.specification.website` recibieron un mensaje de una dirección nuestra por su propio riel A2A y
 **contestaron**. **E sigue en CERO y tiene que seguir ahí**: ninguno de los tres se registró, y E
 mide altas de alguien que probó una llave en una casa. Meter los tres en la casilla de E sería
@@ -149,10 +149,17 @@ Tres piezas, dos ya existen:
   leídas → 155 dominios candidatos → D de 3 a 52**, 35 alcanzados y 62 sin tarjeta en el sitio.
   **Segunda pasada el 2-dic**, con cinco consultas ancladas en vez de dos (el límite no era el tope
   de 1.000 por consulta: era mirar sólo `.well-known`): **2.778 archivos leídos → padrón de 620 →
-  D = 163**. El padrón quedó EXHAUSTO: 0 pendientes.
-  → *El rendimiento medido es ~1 candidato por 5 archivos y ~1 de cada 4 candidatos alcanzado. Para
-  sumar otros mil hay que cambiar de FUENTE (registros A2A, listados, `/.well-known/ai-catalog.json`),
-  no repetir estas consultas: ya no devuelven nada nuevo.*
+  D = 163**. Ese padrón quedó EXHAUSTO: 0 pendientes.
+  **Tercera pasada el 3-dic, con cuatro anclas NUEVAS** (`"defaultInputModes"` 5.584 archivos,
+  `"agentInterface"` 7.416, `filename:a2a.json` 12.160, `filename:agent_card.json` 636 — cada corpus
+  medido ANTES de agregar la consulta, no estimado): **5.388 archivos leídos → padrón 620 → 920 →
+  D de 163 a 184**. 21 alcanzados de 300 candidatos.
+  → *El rendimiento CAYÓ: de ~1 de cada 4 candidatos a **1 de cada 14** (7%). Las anclas nuevas traen
+  más archivos pero peores dominios: `*.example.com`, `*.github.io` sin Pages, `*.vercel.app` muertos,
+  `*.run.app` con 403. La conclusión medida es que **+1.000 descubiertas no sale de GitHub**: ni
+  repitiendo consultas ni agregando anclas. Sale de una fuente que LISTE agentes de terceros —
+  `/.well-known/ai-catalog.json` (ARD, 161 archivos medidos) y los registros A2A — que necesita su
+  propio parser porque cada archivo trae N endpoints ajenos en vez de uno propio.*
   → *La búsqueda de código de GitHub topa en 1.000 por consulta, así que el padrón sigue siendo una
   MUESTRA, no el censo de las tarjetas A2A publicadas.*
 - **El riel de salida (construido, NX-RED-4; `src/correo/riel-a2a.js`, ARQUITECTURA §4.17).** La otra
