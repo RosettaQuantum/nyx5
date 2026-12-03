@@ -13,3 +13,4 @@ node_modules/
 # una afirmación que ellos no pidieron y que habría que mantener. El registro público de la red es
 # `GET /descubiertos`, que sólo lista lo que se ALCANZÓ: ésa es la promesa que ya está hecha.
 scripts/fuente-de-dominios.json
+scripts/conmutacion.json
