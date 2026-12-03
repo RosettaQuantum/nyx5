@@ -31,17 +31,20 @@ De ahí salen las dos decisiones que ordenan todo lo demás:
 
 ```
   E  externas vivas   0      <-- EL TITULAR
-  C  conmutadas       12      de fuera, contestaron por su riel (NO son E: no se registraron)
+  C  conmutadas       39      de fuera, contestaron por su riel (NO son E: no se registraron)
   V  vivas            148
   R  registradas      180   (nuestras: 179)
   I  indexadas        16      encontrables desde fuera
-  D  descubiertas     436      por riel: a2a
+  D  descubiertas     448      por riel: a2a=436 · mcp=12
      casas            2      propias: 2
 ```
 
-**Lo que se movió, y lo que NO**: D pasó de 0 a **436** (el descubridor desplegado, la fuente de
-dominios y la pasada completa del registro de MCP) y C llegó a **12**: doce dominios de fuera
-recibieron un mensaje de una dirección nuestra por su propio riel A2A y **contestaron**. **E sigue en CERO y tiene que seguir ahí**: ninguno de los tres se registró, y E
+**Lo que se movió, y lo que NO**: D pasó de 0 a **448** (el descubridor, la fuente de dominios, la
+pasada completa del registro de MCP y el riel MCP) y C llegó a **39**: treinta y nueve dominios de
+fuera recibieron un mensaje de una dirección nuestra por su propio riel y **contestaron**. El cupo
+del día lo subió Nicholas de 50 a 150 ese mismo día, y la pasada de 95 dominios dio 27 conmutadas
+más — o sea **1 de cada 3,5 contesta**, que es el dato de alcance real que ninguna cifra de
+descubrimiento puede dar. **E sigue en CERO y tiene que seguir ahí**: ninguno de los tres se registró, y E
 mide altas de alguien que probó una llave en una casa. Meter los tres en la casilla de E sería
 ponerle a una medición el nombre de otra columna — el defecto que esta casa ya pagó una vez. C es la
 cifra de la CONMUTACIÓN, que es lo que de verdad hace Visa, y por eso se publica al lado.
@@ -183,6 +186,25 @@ Tres piezas, dos ya existen:
   decisión de Nicholas.*
   → *La búsqueda de código de GitHub topa en 1.000 por consulta, así que el padrón sigue siendo una
   MUESTRA, no el censo de las tarjetas A2A publicadas.*
+- **EL RIEL MCP (construido y desplegado el 3-dic, NX-RED-8; `src/correo/riel-mcp.js`).** La
+  siembra completa del registro de MCP dejó la pregunta contestada al revés de lo que esperaba: los
+  2.154 hosts que NO dejaron entrada no son un sembrador roto, publican un servidor **MCP** y
+  ninguna tarjeta A2A. Son ~5.400 agentes en el registro entero, contra ~380 que quedan por A2A.
+  → *La diferencia que manda sobre el diseño: el descubridor A2A **lee un documento publicado**;
+  MCP **no tiene documento**, se declara contestando un `initialize`, que es un POST. Descubrir por
+  MCP es ESCRIBIRLE al servidor de un tercero. De ahí las tres reglas: se usan dos verbos de sólo
+  lectura (`initialize`, `tools/list`) y **`tools/call` nunca** —es lo único que le cuesta plata al
+  otro lado, y el día que se llame será la conmutación—; **el endpoint no se adivina**, lo declara
+  su dueño; y se leen las dos generaciones de versión y los dos transportes (`application/json` y
+  `text/event-stream`, que Streamable HTTP deja a elección del servidor).*
+  → *Lo primero que enseñó el terreno, y cambia el tamaño del premio: de 12 pares reales, **4
+  alcanzados** y de los 8 que no, **5 piden credencial (401)**. **El cuello del riel MCP no es el
+  protocolo, es la autenticación.** Un 401 no deja entrada: un servidor que existe y no nos deja es
+  una promesa.*
+  → *Y el puente de los que YA teníamos (`scripts/puente-a2a-mcp.mjs`): de 150 dominios a los que
+  se les habló por A2A, 26 contestaron que su riel no es ése, y barriendo las 436 descubiertas
+  **46 declaran un transporte MCP en su propia tarjeta A2A** (33 en su mismo host). Estaban en la
+  tabla hacía días y no se les podía decir nada por el riel con el que entraron.*
 - **El riel de salida (construido, NX-RED-4; `src/correo/riel-a2a.js`, ARQUITECTURA §4.17).** La otra
   mitad: `POST /a2a/out` le habla a un DESCUBIERTO por su propio riel A2A y lo que contesta entra al
   buzón del remitente, sin firma y marcado. El remitente nombra un **dominio descubierto, nunca una
