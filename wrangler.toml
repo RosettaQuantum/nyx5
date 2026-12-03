@@ -100,7 +100,8 @@ NYX5_A2A_DAY = "150"
 # Lo que ya esta puesto y no se puede saltar: solo con token (nunca por la puerta abierta), solo a
 # un DESCUBIERTO por su dominio, una sola cubeta de cupo para todo el rele, lo que sale va marcado
 # como relevado y con el origen declarado sin verificar, y nada entra a ningun buzon.
-# NYX5_A2A_RELE = "on"
+# ENCENDIDO por Nicholas el 3-dic-2026, con los frenos de arriba a la vista.
+NYX5_A2A_RELE = "on"
 
 # Casa oficial en el D1 "nyx5" (limpio). El D1 viejo "chsq" (ca773156…) queda abandonado a propósito.
 [[d1_databases]]

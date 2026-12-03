@@ -254,8 +254,9 @@ test('la perilla está CABLEADA en el worker y es SEPARADA de la de la entrada',
   // producción con 17 pruebas en verde. Lo que se afirma es lo que el despliegue de verdad lee.
   assert.match(worker, /rele: cfg\('A2A_RELE'\) === 'on'/);
   assert.ok(!/A2A_IN'\) === 'on'[^\n]*rele/.test(worker), 'la del relé no cuelga de la de la entrada');
-  // Y apagada en el archivo que se despliega: encenderla es decisión de Nicholas (§5 / superficie
-  // pública nueva). Si alguien la descomenta, esta prueba lo dice en el diff.
+  // Y ENCENDIDA en el archivo que se despliega: Nicholas la aprobó el 3-dic-2026. Lo que la
+  // prueba sostiene ahora no es «está apagada», es que el valor sea exactamente el que él aprobó:
+  // si alguien la cambia o la borra, el diff lo dice.
   const toml = fs.readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
-  assert.match(toml, /^# NYX5_A2A_RELE = "on"$/m, 'el relé tiene que estar comentado en wrangler.toml');
+  assert.match(toml, /^NYX5_A2A_RELE = "on"$/m, 'el relé lo encendió Nicholas el 3-dic; si se apaga, que se vea');
 });
