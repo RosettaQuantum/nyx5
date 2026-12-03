@@ -92,6 +92,10 @@ before(async () => {
     fetchImpl: async (url, init) => {
       const u = String(url);
       const m = mock[u];
+      // Una entrada del mapa puede ser una FUNCIÓN desde el 3-dic: un saludo MCP se contesta
+      // distinto según el `method` del CUERPO (`initialize` y después `tools/list`), y un mapa de
+      // url -> respuesta no puede expresar eso. Las entradas viejas siguen siendo objetos.
+      if (typeof m === 'function') return m(url, init);
       if (m) return new Response(m.body ?? '', { status: m.status ?? 200, headers: m.headers || { 'content-type': 'application/json' } });
       if (/^https:\/\//.test(u)) return new Response('not found', { status: 404 });
       return globalThis.fetch(url, init);
@@ -617,17 +621,30 @@ test('el censo lee la ruta de descubiertas y las claves que la ruta de verdad em
   assert.deepEqual(culpables, [], 'el censo sigue buscando descubiertas en el índice: ahí no están');
   // Y lee las claves que la ruta EMITE, medidas contra la respuesta real de una casa viva.
   const real = await (await fetch(`${URL_H}/descubiertos?limit=500`)).json();
-  for (const clave of ['total', 'discovered', 'class']) {
+  for (const clave of ['total', 'class']) {
     assert.ok(Object.hasOwn(real, clave), `la ruta no emite ${clave}`);
     assert.ok(new RegExp(`\\b${clave}\\b`).test(codigoCenso), `el censo no lee ${clave}`);
   }
+  assert.ok(Object.hasOwn(real, 'discovered'), 'la ruta no emite discovered');
   assert.equal(real.class, CLASE);
-  // El censo desglosa por `rail` de CADA entrada, así que el riel vive en la entrada. La respuesta
-  // NO declara una lista de rieles: sería una constante que dice «a2a» con cero entradas, o sea
-  // una afirmación que nadie midió. El riel de una entrada sí es un hecho de esa entrada.
-  assert.ok(real.discovered.every((e) => typeof e.rail === 'string'), 'el censo desglosa por `rail` y la ruta no lo trae en la entrada');
+  // EL DESGLOSE POR RIEL SE PREGUNTA, NO SE MUESTREA (3-dic-2026). Hasta hoy el censo sacaba los
+  // rieles del `rail` de la página, y esta prueba exigía justamente eso. Lo que la rompió fue
+  // medirlo: la ruta recorta el `limit` a 200, así que con D=436 el desglose ya salía de menos de
+  // la mitad de las filas, y con el riel MCP encendido —que puede traer miles— «a2a, mcp» habría
+  // sido un desglose fabricado al lado de un total correcto. Lo que se ata ahora es la forma nueva
+  // del contrato, y se ata contra la casa viva: la ruta FILTRA por riel y el `total` que devuelve
+  // es el del riel pedido, no el de la tabla.
+  assert.match(codigoCenso, /\/descubiertos\?rail=/, 'el censo dejó de preguntar el desglose por riel');
+  assert.ok(real.discovered.every((e) => typeof e.rail === 'string'), 'el riel vive en la entrada');
   assert.equal(real.rails, undefined, 'la respuesta declara una lista de rieles que no mide nada');
-  assert.ok(codigoCenso.includes('e.rail'), 'el censo dejó de desglosar por riel');
+  const soloA2a = await (await fetch(`${URL_H}/descubiertos?rail=a2a&limit=1`)).json();
+  const inventado = await (await fetch(`${URL_H}/descubiertos?rail=no-existe&limit=1`)).json();
+  assert.ok(soloA2a.total <= real.total, 'el total de un riel no puede pasar al de la tabla');
+  assert.ok(soloA2a.discovered.every((e) => e.rail === 'a2a'), 'la ruta no filtra por riel');
+  assert.equal(inventado.total, 0, 'un riel que no existe tiene que dar CERO, no la tabla entera');
+  // Y la fuga que el `otro=N` del censo existe para nombrar: si la suma de los rieles que el censo
+  // conoce no da el total, hay filas de un riel que nadie está mirando.
+  assert.match(codigoCenso, /otro/, 'el censo no nombra las filas de un riel que no conoce');
 });
 
 // =============================================================================================
@@ -647,4 +664,63 @@ test('el descubridor no escribe en el índice ni toca una tarjeta de agente', ()
   // Lo único que escribe en el almacén es la entrada descubierta y la espera por dominio.
   const escrituras = [...src.matchAll(/store[?]?\.(\w+)/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(escrituras)].sort(), ['descubiertoPut', 'kvPutIfAbsent'], `el descubridor usa ${escrituras.join(', ')}`);
+});
+
+// ---------- EL RIEL MCP POR LA MISMA PUERTA (NX-RED-8, 3-dic-2026) ----------
+// La casa es la única que sale a la red ajena, así que el riel nuevo entra por `/admin/descubrir`
+// con un campo, no por una ruta nueva: el robots, la espera por dominio y el almacén se quedan en
+// un lugar. Lo que estas pruebas atan es que el riel nuevo NO le mueve la cifra al viejo.
+const servidorMcpFalso = ({ tools = [{ name: 'buscar', description: 'busca' }] } = {}) => async (url, init) => {
+  const cuerpo = init?.body ? JSON.parse(init.body) : null;
+  if (cuerpo?.id === undefined) return new Response('', { status: 202 });
+  const r = (result) => new Response(JSON.stringify({ jsonrpc: '2.0', id: cuerpo.id, result }), { status: 200, headers: { 'content-type': 'application/json' } });
+  if (cuerpo.method === 'initialize') return r({ protocolVersion: cuerpo.params?.protocolVersion, capabilities: {}, serverInfo: { name: 'mcpajena', title: 'MCP Ajena', version: '9' }, instructions: 'hola' });
+  if (cuerpo.method === 'tools/list') return r({ tools });
+  return new Response(JSON.stringify({ jsonrpc: '2.0', id: cuerpo.id, error: { code: -32601, message: 'no' } }), { status: 200, headers: { 'content-type': 'application/json' } });
+};
+
+const pedirMcp = (cuerpo) => fetch(`${URL_H}/admin/descubrir`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer t' }, body: JSON.stringify({ rail: 'mcp', ...cuerpo }) });
+
+test('un servidor MCP entra por la misma puerta y NO le mueve la cifra al riel A2A', async () => {
+  const antesA2a = (await (await fetch(`${URL_H}/descubiertos?rail=a2a&limit=1`)).json()).total;
+  mock = { ...rutasDe('mcpajena.com'), 'https://mcpajena.com/mcp': servidorMcpFalso() };
+  const r = await pedirMcp({ domain: 'mcpajena.com', endpoint: 'https://mcpajena.com/mcp' });
+  const j = await r.json();
+  assert.equal(r.status, 200);
+  assert.equal(j.class, CLASE, 'la respuesta se declara descubierta, igual que la del riel viejo');
+  assert.equal(j.found.length, 1, `${JSON.stringify(j.skipped)}`);
+  assert.equal(j.found[0].rail, 'mcp');
+  assert.equal(j.saved, 1);
+  const soloMcp = await (await fetch(`${URL_H}/descubiertos?rail=mcp&limit=10`)).json();
+  assert.ok(soloMcp.total >= 1);
+  assert.ok(soloMcp.discovered.every((e) => e.rail === 'mcp'));
+  const despuesA2a = (await (await fetch(`${URL_H}/descubiertos?rail=a2a&limit=1`)).json()).total;
+  assert.equal(despuesA2a, antesA2a, 'descubrir por MCP no puede sumarle una al riel A2A');
+});
+
+test('sin `rail` la puerta sigue siendo la del riel A2A: ninguna llamada vieja cambia', async () => {
+  mock = rutasDe('agents.ml', { cards: { '/.well-known/agent-card.json': { status: 200, body: CARD_AGENTS_ML } } });
+  const r = await fetch(`${URL_H}/admin/descubrir`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer t' }, body: JSON.stringify({ domain: 'agents.ml' }) });
+  const j = await r.json();
+  assert.equal(r.status, 200);
+  // Pudo quedar en la espera por dominio de una prueba anterior; lo que importa es que NO se fue
+  // por el riel MCP, o sea que no pidió un endpoint que nadie declaró.
+  assert.ok(j.found.every((e) => e.rail === 'a2a'), 'un pedido sin `rail` no puede salir por MCP');
+});
+
+test('la puerta le pasa al riel el dominio de la casa que atiende', async () => {
+  // Que `es_casa_propia` funcione se prueba en `test/riel-mcp.test.js`, con un fetch que grita si
+  // alguien pide algo. Lo que NO se puede probar por la ruta es con esta casa: su dominio es
+  // `descubre.test`, y un `.test` no es un dominio público, así que lo rechaza el juez de dominios
+  // antes de llegar al guardia de lo propio. Declarado, y atado por el código: si alguien le quita
+  // el `casasPropias` a la llamada, esta casa se descubriría a sí misma en producción, donde su
+  // dominio SÍ es público.
+  const fuente = fs.readFileSync(new URL('../src/correo/estafeta.js', import.meta.url), 'utf8');
+  assert.match(fuente, /descubrirMcp\([^)]*\{[^}]*casasPropias: \[this\.domain\]/s, 'la puerta dejó de decirle al riel quién es ella misma');
+});
+
+test('sin endpoint declarado la puerta no adivina, y lo dice', async () => {
+  const j = await (await pedirMcp({ domain: 'otro-mcp.com' })).json();
+  assert.equal(j.found.length, 0);
+  assert.equal(j.skipped[0].reason, 'sin_endpoint_declarado');
 });

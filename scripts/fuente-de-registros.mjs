@@ -53,13 +53,32 @@ export const REGISTROS = [
     cursor: (j) => j?.metadata?.nextCursor || null,
     urls: (it) => {
       const s = it?.server || {};
-      const out = [];
-      for (const r of s.remotes || []) if (typeof r?.url === 'string') out.push(r.url);
+      const out = endpointsMcpDe(it).map((e) => e.url);
       if (typeof s.websiteUrl === 'string') out.push(s.websiteUrl);
       return out;
     },
   },
 ];
+
+/**
+ * Los endpoints MCP que el DUEÑO declara en una entrada del registro, con su tipo y su nombre.
+ *
+ * Existe porque el riel MCP (NX-RED-8) necesita el ENDPOINT, no el host: ese riel no adivina
+ * rutas, así que `urls` —que devuelve hosts para el padrón— no le sirve. Y vive acá, en el mismo
+ * archivo que conoce el esquema del registro, en vez de en el sembrador: dos lectores del mismo
+ * `remotes[]` en dos archivos es la forma de que uno se quede atrás cuando el registro cambie.
+ * `urls` lo usa, así que hay UN solo lector de `remotes`.
+ */
+export function endpointsMcpDe(it) {
+  const s = it?.server || {};
+  const nombre = typeof s.name === 'string' ? s.name : null;
+  const out = [];
+  for (const r of s.remotes || []) {
+    if (typeof r?.url !== 'string') continue;
+    out.push({ url: r.url, type: typeof r?.type === 'string' ? r.type : null, name: nombre });
+  }
+  return out;
+}
 
 /** El host de una URL, con la MISMA higiene que la fuente de GitHub (un solo juez de dominios). */
 export function hostDeUrl(u) {

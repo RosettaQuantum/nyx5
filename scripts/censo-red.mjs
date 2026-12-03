@@ -118,11 +118,26 @@ const idx = await intentar(async () => { const d = await traer('/index/agents?li
 // nunca, o sea D habría dicho 0 para siempre con descubiertas en la base — el instrumento que
 // falla hacia el ruido. Se lee de donde están.
 // Y si la casa no corre el descubridor, la ruta da 404: eso sale como `?`, nunca como 0.
+//
+// Y EL DESGLOSE POR RIEL SE PIDE, NO SE MUESTREA. Hasta el 3-dic esta línea sacaba los rieles del
+// `rail` de la PÁGINA, y la ruta recorta el `limit` a 200: con D=436 ya estaba mirando menos de la
+// mitad, y con el riel MCP encendido —que puede traer miles— «por riel: a2a, mcp» sería un
+// desglose fabricado al lado de un total correcto. Cada riel se pregunta por su propia cuenta, que
+// la ruta sí filtra, y lo que no suma al total se dice en vez de taparse.
+const RIELES = ['a2a', 'mcp'];
 const des = await intentar(async () => {
-  const d = await traer('/descubiertos?limit=500');
-  const f = d.discovered || [];
+  const d = await traer('/descubiertos?limit=1');
   if (d.class !== 'descubierto') throw new Error(`/descubiertos no se declara descubierto (class=${JSON.stringify(d.class)})`);
-  return { d: d.total ?? f.length, rieles: [...new Set(f.map((e) => e.rail))].sort() };
+  const porRiel = [];
+  for (const riel of RIELES) {
+    const r = await traer(`/descubiertos?rail=${riel}&limit=1`);
+    porRiel.push({ riel, n: r.total ?? 0 });
+  }
+  const contadas = porRiel.reduce((a, x) => a + x.n, 0);
+  const total = d.total ?? 0;
+  // Un riel que esta casa no sabe nombrar existiría en la base y no en el desglose. Se nombra.
+  if (contadas !== total) porRiel.push({ riel: 'otro', n: total - contadas });
+  return { d: total, rieles: porRiel.filter((x) => x.n > 0).map((x) => `${x.riel}=${x.n}`) };
 }, 'descubiertos');
 const cs = await intentar(async () => { const d = await traer('/index/houses'); return { t: d.total ?? (d.houses || []).length, p: (d.houses || []).filter((h) => /(^|\.)(nyx5\.com|chsq\.uk)$/.test(h.domain)).length }; }, 'casas');
 
@@ -136,7 +151,7 @@ console.log(`  C  conmutadas       ${new Set(junta('conmutadas')).size}      de 
 console.log(`  V  vivas            ${suma('vivas')}`);
 console.log(`  R  registradas      ${suma('registradas')}   (nuestras: ${suma('nuestras')})`);
 console.log(`  I  indexadas        ${idx ? idx.i : '?'}      encontrables desde fuera`);
-console.log(`  D  descubiertas     ${des ? des.d : '?'}${des?.rieles?.length ? `      por riel: ${des.rieles.join(', ')}` : ''}`);
+console.log(`  D  descubiertas     ${des ? des.d : '?'}${des?.rieles?.length ? `      por riel: ${des.rieles.join(' · ')}` : ''}`);
 console.log(`     casas            ${cs ? cs.t : '?'}      propias: ${cs ? cs.p : '?'}`);
 console.log('\n  por casa:');
 for (const c of porCasa) console.log(`    ${c.dominio.padEnd(14)} R=${String(c.registradas).padEnd(5)} V=${String(c.vivas).padEnd(5)} nuestras=${c.nuestras}`);

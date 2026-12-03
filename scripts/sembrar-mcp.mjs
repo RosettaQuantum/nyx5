@@ -1,0 +1,139 @@
+// Nyx5/1 — SEMBRAR POR EL RIEL MCP (NX-RED-8, 3-dic-2026).
+//
+// El sembrador del riel A2A (`sembrar-descubrimiento.mjs`) le pasa un DOMINIO a la casa y la casa
+// mira las dos rutas que la spec publica. Acá no hay ruta que mirar: un servidor MCP no publica
+// documento, así que lo que se le pasa es el ENDPOINT QUE SU DUEÑO DECLARÓ en el registro oficial.
+// Por eso este sembrador lee el registro él mismo en vez de recibir un padrón de dominios: el
+// padrón perdería justo el dato que el riel necesita.
+//
+// LA CASA ES LA ÚNICA QUE SALE A LA RED AJENA, igual que en el riel viejo: esto hace
+// `POST /admin/descubrir` con `rail: "mcp"` uno por uno, y el robots, la espera por dominio y el
+// almacén viven allá. Este archivo es un lector de registro y un contador, nada más.
+//
+// Y LA CIFRA SE LEE DE LA CASA, ANTES Y DESPUÉS. El `found` de las respuestas NO es D: una entrada
+// que ya estaba se cuenta como hallada y no suma una fila. D sale de `GET /descubiertos?rail=mcp`.
+//
+//   node scripts/sembrar-mcp.mjs --paginas 5 --seco      # lista lo que haría y no manda nada
+//   node scripts/sembrar-mcp.mjs --paginas 20 --tope 300
+//
+// `NYX5_ADMIN_TOKEN` en el entorno (vive en el `.env` gitignored, nunca en el chat).
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { REGISTROS, UA, endpointsMcpDe, hostDeUrl } from './fuente-de-registros.mjs';
+
+export const PAUSA_MS = 1200;
+export const ESTADO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'siembra-mcp.json');
+export const RESULTADOS = ['alcanzado', 'sin-servidor', 'no-salio'];
+
+/** Lo que se anota de una respuesta de la casa. Nunca el texto que escribió el otro lado. */
+export function anotar(j, estado) {
+  if (estado !== 200) return { estado: 'no-salio', code: estado };
+  if (Array.isArray(j?.found) && j.found.length) return { estado: 'alcanzado', herramientas: j.found[0].tools?.length ?? 0 };
+  return { estado: 'sin-servidor', razon: String(j?.skipped?.[0]?.reason || 'sin_razon').slice(0, 120) };
+}
+
+/** La línea del resumen, armada DESDE `RESULTADOS`: nadie escribe una clave a mano. */
+export function lineaDeResumen(r) {
+  return `por resultado: ${RESULTADOS.map((k) => `${k}=${r?.[k] ?? 0}`).join(' · ')}`;
+}
+
+/**
+ * Los pares {domain, endpoint} que el registro declara, sin repetir y descartando lo que no es un
+ * host público. Un endpoint cuyo host NO es el dominio de la entrada se queda igual: el riel lo
+ * rechaza allá, y filtrarlo acá en silencio escondería cuántos vienen así.
+ */
+export function paresDe(lote) {
+  const out = [];
+  const vistos = new Set();
+  for (const it of lote) {
+    for (const e of endpointsMcpDe(it)) {
+      const host = hostDeUrl(e.url);
+      if (!host) continue;
+      const clave = `${host}|${e.url}`;
+      if (vistos.has(clave)) continue;
+      vistos.add(clave);
+      out.push({ domain: host, endpoint: e.url, type: e.type, name: e.name });
+    }
+  }
+  return out;
+}
+
+export async function leerD(casa, { fetchImpl = globalThis.fetch } = {}) {
+  const r = await fetchImpl(`${casa}/descubiertos?rail=mcp&limit=1`);
+  if (!r.ok) throw new Error(`/descubiertos dio ${r.status}`);
+  const j = await r.json();
+  // La ruta se DECLARA descubierta. Si dejara de hacerlo estaríamos leyendo otra cosa.
+  if (j.class !== 'descubierto') throw new Error(`la ruta no se declara descubierta: ${j.class}`);
+  return j.total ?? 0;
+}
+
+export async function sembrarUno({ domain, endpoint }, { casa, token, fetchImpl = globalThis.fetch } = {}) {
+  const r = await fetchImpl(`${casa}/admin/descubrir`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'user-agent': UA },
+    body: JSON.stringify({ rail: 'mcp', domain, endpoint }),
+  });
+  let j = null;
+  try { j = await r.json(); } catch { /* una respuesta sin json es un no-salio con su código */ }
+  return anotar(j, r.status);
+}
+
+export const leerEstado = (ruta = ESTADO) => { try { return JSON.parse(fs.readFileSync(ruta, 'utf8')); } catch { return { cursor: null, hechos: {} }; } };
+export const escribirEstado = (e, ruta = ESTADO) => fs.writeFileSync(ruta, `${JSON.stringify(e, null, 2)}\n`);
+
+// ---------- la línea de comandos ----------
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const a = process.argv.slice(2);
+  const num = (n, d) => Number((a[a.indexOf(n) + 1] || '').trim()) || d;
+  const casa = (a.includes('--casa') ? a[a.indexOf('--casa') + 1] : 'https://nyx5.com').replace(/\/$/, '');
+  const paginas = num('--paginas', 20);
+  const tope = num('--tope', 300);
+  const seco = a.includes('--seco');
+  const token = process.env.NYX5_ADMIN_TOKEN || '';
+  if (!seco && !token) { console.error('falta NYX5_ADMIN_TOKEN en el entorno'); process.exit(1); }
+
+  const reg = REGISTROS.find((r) => r.id === 'mcp-oficial');
+  const estado = leerEstado();
+  const hechos = new Set(Object.keys(estado.hechos || {}));
+  const pares = [];
+  let cursor = estado.cursor, p = 0;
+  while (p < paginas && pares.length < tope) {
+    const u = new URL(reg.url);
+    u.searchParams.set('limit', '100');
+    if (cursor) u.searchParams.set('cursor', cursor);
+    const r = await fetch(u.toString(), { headers: { 'user-agent': UA, accept: 'application/json' } });
+    if (!r.ok) { console.error(`  ? registro p${p + 1}: HTTP ${r.status}`); break; }
+    const j = await r.json();
+    const lote = reg.lote(j);
+    p++;
+    for (const par of paresDe(lote)) if (!hechos.has(`${par.domain}|${par.endpoint}`)) pares.push(par);
+    const prox = reg.cursor(j);
+    if (!prox || !lote.length) break;
+    cursor = prox;
+  }
+  const lote = pares.slice(0, tope);
+  const dAntes = seco ? null : await leerD(casa);
+  console.log(`SEMBRAR MCP — casa ${casa} · ${p} páginas del registro · ${pares.length} pares nuevos · esta pasada ${lote.length}${seco ? ' (SECO)' : ` · D(mcp) antes: ${dAntes}`}`);
+  if (seco) { for (const x of lote) console.log(`  ${x.domain} -> ${x.endpoint}${x.type ? ` [${x.type}]` : ''}`); process.exit(0); }
+
+  const resumen = {};
+  for (const k of RESULTADOS) resumen[k] = 0;
+  for (let i = 0; i < lote.length; i++) {
+    const x = lote[i];
+    let nota;
+    try { nota = await sembrarUno(x, { casa, token }); } catch (e) { nota = { estado: 'no-salio', code: null, razon: `excepcion:${e.name || 'error'}` }; }
+    estado.hechos[`${x.domain}|${x.endpoint}`] = { ...nota, cuando: new Date().toISOString() };
+    resumen[nota.estado] = (resumen[nota.estado] || 0) + 1;
+    const marca = nota.estado === 'alcanzado' ? `SI  ${x.domain} -> alcanzado (${nota.herramientas} herramientas)` : `    ${x.domain} -> ${nota.estado}${nota.razon ? ` (${nota.razon})` : ''}${nota.code ? ` [${nota.code}]` : ''}`;
+    console.log(`  ${marca}`);
+    if (i < lote.length - 1) await new Promise((s) => setTimeout(s, PAUSA_MS));
+  }
+  estado.cursor = cursor;
+  escribirEstado(estado);
+  const dDespues = await leerD(casa);
+  console.log(`\n${lineaDeResumen(resumen)}`);
+  console.log(`D(mcp) después: ${dDespues} (+${dDespues - dAntes})`);
+  console.log(`quedan sin probar en lo leído: ${Math.max(0, pares.length - lote.length)}`);
+}
