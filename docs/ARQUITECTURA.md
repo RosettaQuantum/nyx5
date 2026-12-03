@@ -1015,8 +1015,27 @@ a escribir una vez y no dos.
 **Apagada por defecto, con dos interruptores separados a propósito**: `NYX5_A2A_IN` enciende el
 riel y `NYX5_A2A_IN_TOKENS` / `NYX5_A2A_IN_OPEN` deciden quién pasa. Con el riel encendido y
 ninguna de las dos cosas dichas, la puerta **sigue cerrada**: encender un riel no es decidir quién
-entra. 17 pruebas en `test/riel-a2a-entrada.test.js`; las siete mutaciones sobre los guardias
-nuevos gritan.
+entra. 20 pruebas en `test/riel-a2a-entrada.test.js`; las mutaciones sobre los guardias nuevos
+gritan.
+
+**Y el destinatario lo tiene que poder LEER** (medido en producción el 3-dic-2026, el mismo día,
+con las 17 pruebas de arriba en verde). El primer mensaje real de entrada llegó al buzón y el
+cliente murió al abrirlo: `GET https://nyx5.com/agents/a2a -> 404`. `Agent.open` tenía desde el
+2-dic una rama para `urn:nyx5:ext:a2a` con `verified`, y esta mitad usa su **propia** extensión
+`urn:nyx5:ext:a2a-in` con `sender_verified`: no casaba, así que caía a resolver la tarjeta de
+`a2a@<casa>`, que no existe porque la pasarela no es un agente. Es el defecto del 2-dic repetido en
+la otra mitad y por la misma causa de método — las 17 pruebas miraban el sobre en el **almacén**, y
+ninguna lo abría con un cliente. Tres cosas de la rama nueva:
+
+- es **estrecha** (extensión + sin firma + `sender_verified === false`): un sobre FIRMADO puede
+  llevar la misma extensión por el invariante 7, y ése tiene que seguir verificándose;
+- el `from` que devuelve es la **pasarela**, nunca el remitente declarado: ponerlo ahí disfrazaría
+  de hecho lo que es un dicho. El dicho viaja en `a2a_in.sender_claimed`, al lado de su desmentido;
+- una prueba cruza el URI literal de `agente.js` con el `EXT_A2A_IN` que exporta el riel: dos
+  literales iguales en dos archivos es como se desincroniza una pasarela en silencio.
+
+**Lo que esto deja como regla**: de una pasarela no se prueba el sobre que escribe, se prueba que
+el destinatario lo lea. La prueba corre el camino de `nyx5 inbox` (`inbox()` + `open()`).
 
 ## 5. Interoperabilidad
 

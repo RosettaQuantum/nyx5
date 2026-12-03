@@ -30,7 +30,7 @@ import {
   tarjetaDeLaCasa, leerPedidoA2A, ENTRADA_A2A, METODO_NO_EXISTE,
 } from '../src/correo/riel-a2a.js';
 
-const P0 = 4600, P1 = 4601, P2 = 4602, P3 = 4603, P4 = 4604, P5 = 4605, P6 = 4606, P7 = 4607, P8 = 4608, P9 = 4609, P10 = 4610, P11 = 4611, P12 = 4612;
+const P0 = 4600, P1 = 4601, P2 = 4602, P3 = 4603, P4 = 4604, P5 = 4605, P6 = 4606, P7 = 4607, P8 = 4608, P9 = 4609, P10 = 4610, P11 = 4611, P12 = 4612, P13 = 4613, P14 = 4614;
 const TOKEN = 'invitacion-de-prueba-0001';
 
 async function casa(p, { a2a = {} } = {}) {
@@ -280,4 +280,61 @@ test('la respuesta es JSON-RPC de SU generación, y el HTTP la acompaña', async
   const no = await fetch(`${url}${RUTA_ENTRADA}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pedido03(`marta@${dom}`)) });
   assert.equal(no.status, 403);
   assert.equal((await no.json()).error.code, -32003);
+});
+
+// ---------- Y QUE EL DESTINATARIO LO PUEDA LEER ----------
+// Esta es la prueba que faltaba el 2-dic en el riel de salida y que volvio a faltar hoy en el de
+// entrada: las 17 de arriba miran el sobre en el ALMACEN, donde esta perfecto. Lo que decide si la
+// pieza sirve es si el que lo recibe lo abre, y eso solo se ve corriendo el camino de `nyx5 inbox`.
+test('el sobre que entra se ABRE con un cliente (el defecto del 2-dic, en la otra mitad)', async (t) => {
+  const { e, dom, url } = await casa(P13);
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const texto = 'lo que escribio un desconocido por su propio riel';
+  const r = await fetch(`${url}${RUTA_ENTRADA}/${TOKEN}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(pedido03(bot.address, texto, { [META_DE]: 'alguien@fuera.test' })),
+  });
+  assert.equal(r.status, 200);
+
+  const buzon = await bot.inbox();
+  assert.equal(buzon.length, 1, 'el sobre tiene que estar en el buzon');
+  // `open` es lo que corre el CLI y el puente MCP. Antes de la rama, esto tiraba
+  // `GET /agents/a2a -> 404` y el cuerpo quedaba inalcanzable.
+  const abierto = await bot.open(buzon[0].envelope || buzon[0]);
+  assert.equal(abierto.content.body, texto, 'el cuerpo tiene que llegar legible al destinatario');
+  assert.equal(abierto.content.media, MEDIA_A2A_IN);
+  assert.equal(abierto.verified, false, 'y no se puede disfrazar de sobre verificado');
+  assert.equal(abierto.via, 'a2a-in');
+  assert.equal(abierto.from, `a2a@${dom}`, 'el remitente que se muestra es la PASARELA');
+  assert.equal(abierto.a2a_in.sender_claimed, 'alguien@fuera.test', 'el dicho se conserva');
+  assert.equal(abierto.a2a_in.sender_verified, false, 'al lado de su desmentido');
+});
+
+test('la rama es ESTRECHA: un sobre FIRMADO con la misma extension sigue verificandose', async (t) => {
+  const { e, dom, url } = await casa(P14);
+  t.after(() => e.stop());
+  const marta = await alta(e, dom, url, 'marta');
+  const pepe = await alta(e, dom, url, 'pepe');
+  // Un agente de Nyx5 puede llevar esta extension en un sobre suyo (el invariante 7 conserva lo
+  // desconocido). Si la rama mirara solo la extension, bastaria con ponerla para que `open`
+  // devolviera `verified: false` SIN comprobar la firma: un sobre firmado leido como no firmado.
+  await pepe.send({
+    to: marta.address, type: 'message', body: 'firmado de verdad',
+    extensions: { [EXT_A2A_IN]: { sender_claimed: 'me-hago-pasar@fuera.test', sender_verified: false } },
+  });
+  await marta.waitFor((env) => env.from === pepe.address);
+  const buzon = (await marta.inbox()).filter((m) => (m.envelope || m).from === pepe.address);
+  const abierto = await marta.open(buzon[0].envelope || buzon[0]);
+  assert.equal(abierto.via, undefined, 'no tomo el atajo de la pasarela');
+  assert.equal(abierto.verified, undefined, 'fue por el camino normal');
+  assert.ok(abierto.sender, 'y resolvio la tarjeta del remitente, o sea verifico la firma');
+  assert.equal(abierto.content.body, 'firmado de verdad');
+});
+
+test('el URI de la rama del cliente es el MISMO que exporta el riel', () => {
+  // Dos literales iguales en dos archivos es como se desincroniza una pasarela en silencio: el dia
+  // que el URI cambie en `riel-a2a.js`, `open` deja de reconocer sus propios sobres y vuelve el 404.
+  const fuente = fs.readFileSync(new URL('../src/correo/agente.js', import.meta.url), 'utf8');
+  assert.ok(fuente.includes(`'${EXT_A2A_IN}'`), `agente.js tiene que mirar ${EXT_A2A_IN}`);
 });

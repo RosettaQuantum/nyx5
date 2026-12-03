@@ -792,6 +792,19 @@ export class Agent {
     if (ja && !envelope.signature && ja.verified === false) {
       return { id: envelope.id, from: envelope.from, to: envelope.to, type: envelope.type, created: envelope.created, verified: false, via: 'a2a', a2a: ja, content: envelope.content };
     }
+    // Y lo que ENTRO por el riel ajeno (urn:nyx5:ext:a2a-in, ARQUITECTURA 4.18): el mismo caso una
+    // vez mas, con su PROPIA extension y su PROPIO campo, asi que la rama de arriba no lo cubre.
+    // Sin esto, `open` resolvia la PASARELA y moria con `GET /agents/a2a -> 404`: el sobre entraba
+    // al buzon y nadie podia leerlo. MEDIDO en produccion el 3-dic-2026 con el primer mensaje real
+    // de entrada, con las 17 pruebas de la pieza EN VERDE — todas miraban el sobre en el ALMACEN y
+    // ninguna lo abria con un cliente. Es el defecto del 2-dic repetido en la otra mitad: lo que
+    // hay que probar de una pasarela no es el sobre que escribe, es que el destinatario lo lea.
+    // El `from` que vuelve es la PASARELA, nunca el remitente declarado: ponerlo ahi disfrazaria de
+    // hecho lo que es un dicho. El dicho viaja en `a2a_in.sender_claimed`, al lado de su desmentido.
+    const ai = envelope.extensions?.['urn:nyx5:ext:a2a-in'];
+    if (ai && !envelope.signature && ai.sender_verified === false) {
+      return { id: envelope.id, from: envelope.from, to: envelope.to, type: envelope.type, created: envelope.created, verified: false, via: 'a2a-in', a2a_in: ai, content: envelope.content };
+    }
     const card = await this.resolver.agentCardForKid(envelope.from, envelope.signature?.kid, { onBehalfOf: this.address });
     const verified = Resolver.acceptedKids(card).includes(envelope.signature?.kid) && verifyObject(envelope, envelope.signature.kid);
     if (!verified) throw new Error(`invalid signature on envelope ${envelope.id} from ${envelope.from}`);
