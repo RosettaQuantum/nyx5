@@ -2940,6 +2940,21 @@ export class Estafeta {
     // es de la carta fría, y ponerle a una medición el nombre de otra cosa es como se pierde una
     // tarde. El viejo se borra si quedó, para que no sume como una reserva más.
     const llaveCursor = 'cursor:recorrido';
+    // EL CUPO DEL DÍA SE MIRA ANTES DE INTENTAR, y esto nació de un defecto medido: `_frenosDeRiel`
+    // SUMA y después compara —no puede hacer otra cosa, un contador atómico no permite comparar
+    // antes de sumar sin una carrera—, así que cada pasada frenada quemaba un punto. Con el reloj
+    // cada minuto eso son ~240 intentos inútiles por noche: el contador del día pasaba a decir 390
+    // cuando habían salido 151, y escribía en la base una vez por minuto para nada. Un contador
+    // que cuenta los rechazos deja de ser la medición que su nombre promete.
+    // Esto es una lectura, NO un freno: el guardia atómico sigue corriendo igual para todos. Si
+    // el cupo ya está gastado, la pasada no toca nada y lo dice.
+    if (this.store.kvGet && this.a2a.porDia) {
+      const dia = iso(now()).slice(0, 10);
+      const usado = Number(await this.store.kvGet('a2a-fianza', `${this.conmutador.desde}:${dia}`)) || 0;
+      if (usado >= this.a2a.porDia) {
+        return { ok: false, cupoGastado: true, usado, reason: `${this.conmutador.desde} already used its ${this.a2a.porDia} a2a messages for ${dia}: the pass waits for the next UTC day` };
+      }
+    }
     const cursor = (await this.store.kvGet(NS, llaveCursor))?.after ?? null;
     if (!cursor && this.store.kvDelete) await this.store.kvDelete(NS, `cursor:${fria}`);
     const { discovered, next } = await this.store.descubiertosList({ rail: RIEL_A2A, limit: 10, ...(cursor ? { after: cursor } : {}) });

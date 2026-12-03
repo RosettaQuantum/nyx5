@@ -60,6 +60,33 @@ export function sqlDe(filas, { porLote = 60, ahora = new Date().toISOString() } 
 }
 
 /**
+ * EL SQL QUE DEVUELVE LA SEÑAL QUE PERDÍ AL SEMBRAR, y es un defecto mío de hace una hora.
+ *
+ * Las 150 reservas de `alcance` entraron con un `INSERT ... SELECT` desde el registro propio de la
+ * casa (`nyx5_kv` ns `a2a-destino`), para que ningún dominio pasara por el contexto de un modelo.
+ * Ese registro sabe A QUIÉN se le habló y no sabe QUÉ CONTESTÓ, así que el documento quedó en
+ * `sembrado-de-a2a-destino`. Correcto como procedencia e inútil como señal: el reloj decide si
+ * manda la invitación leyendo `estado === 'conmutado'`, así que con eso los 35 que contestaron no
+ * la recibirían NUNCA y el embudo quedaría cerrado de nuevo, esta vez en silencio.
+ *
+ * Esto marca sólo a los que CONTESTARON, leyéndolo del archivo de la pasada manual, que es la
+ * única fuente que lo sabe. No toca a los demás: un `no-salio` y un `error-del-otro` siguen
+ * marcados como lo que son, y su reserva sigue valiendo para no volver a hablarles.
+ */
+export function sqlDeContestados(estado) {
+  const esc = (x) => `'${String(x).replace(/'/g, "''")}'`;
+  const claves = Object.entries(estado?.dominios || {})
+    .filter(([dom, n]) => n?.estado === 'conmutado' && DOMINIO_OK.test(dom))
+    .map(([dom]) => esc(`alcance:${dom}`));
+  if (!claves.length) return { esperado: 0, sql: null };
+  const doc = JSON.stringify({ estado: 'conmutado', fuente: 'conmutacion.json' });
+  return {
+    esperado: claves.length,
+    sql: `UPDATE nyx5_kv SET doc = ${esc(doc)} WHERE ns = 'conmutacion' AND key IN (${claves.join(', ')});`,
+  };
+}
+
+/**
  * Una sola consulta con los dos números que tienen que dar lo mismo: cuántas reservas hay en la
  * casilla, y cuántas de las que este archivo conoce están ahí. Iguales a `filas.length` las dos
  * significa que el conjunto de la base ES el del archivo; cualquier otra combinación es un
@@ -84,6 +111,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.error(`reservas a sembrar: ${filas.length} ${JSON.stringify(porCarta)}`);
   if (rechazados.length) console.error(`RECHAZADOS (no son dominios): ${rechazados.join(', ')}`);
   if (process.argv.includes('--contar')) process.exit(0);
+  if (process.argv.includes('--contestados')) {
+    const c = sqlDeContestados(estado);
+    console.error(`contestaron ${c.esperado}: ese es el "changes" que tiene que devolver`);
+    if (c.sql) console.log(c.sql);
+    process.exit(0);
+  }
   if (process.argv.includes('--verificar')) {
     const v = sqlDeVerificacion(filas);
     console.error(`las dos cifras tienen que dar ${v.esperado}`);
