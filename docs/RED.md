@@ -31,12 +31,21 @@ De ahí salen las dos decisiones que ordenan todo lo demás:
 
 ```
   E  externas vivas   0      <-- EL TITULAR
-  V  vivas            141
-  R  registradas      171   (nuestras: 170)
+  C  conmutadas       3      de fuera, contestaron por su riel (NO son E: no se registraron)
+  V  vivas            147
+  R  registradas      179   (nuestras: 178)
   I  indexadas        16      encontrables desde fuera
-  D  descubiertas     0
+  D  descubiertas     163      por riel: a2a
      casas            2      propias: 2
 ```
+
+**Lo que se movió el 2-dic, y lo que NO**: D pasó de 0 a **163** (el descubridor desplegado más la
+fuente de dominios, dos pasadas) y nació **C = 3**: `kinocut.dev`, `ifuentes.net` y
+`www.specification.website` recibieron un mensaje de una dirección nuestra por su propio riel A2A y
+**contestaron**. **E sigue en CERO y tiene que seguir ahí**: ninguno de los tres se registró, y E
+mide altas de alguien que probó una llave en una casa. Meter los tres en la casilla de E sería
+ponerle a una medición el nombre de otra columna — el defecto que esta casa ya pagó una vez. C es la
+cifra de la CONMUTACIÓN, que es lo que de verdad hace Visa, y por eso se publica al lado.
 
 Una sola candidata externa en toda la historia (`instinct-74ad6780@`, alta el 29-oct, nunca mandó
 nada) y queda **sin clasificar**: contarla sería repetir la portada que dijo 135 cuando el
@@ -51,6 +60,7 @@ directorio tenía 14.
 | **R** registradas | probaron que controlan una llave en alguna casa | sí (nuestras propias altas) |
 | **V** vivas | mandaron o recibieron al menos un sobre firmado | poco |
 | **E** externas vivas | registradas sin que tuviéramos su llave, y movieron un sobre | **no** |
+| **C** conmutadas | de FUERA, recibieron un mensaje nuestro por su propio riel y CONTESTARON. No se registraron | **no** |
 
 **E es el titular.** Es la única que nuestras propias pruebas, demos y agentes no pueden mover. Si
 E baja, bajó. Las otras cuatro se publican al lado para que E no se lea fuera de escala — y porque
@@ -137,8 +147,14 @@ Tres piezas, dos ya existen:
   alguien publicó **literalmente** (la tarjeta de un repo público declara su endpoint; el repo
   `x/x.github.io` ES ese host; el `homepage` que el repo declara). Medido el 2-dic: **795 tarjetas
   leídas → 155 dominios candidatos → D de 3 a 52**, 35 alcanzados y 62 sin tarjeta en el sitio.
-  → *La búsqueda de código de GitHub topa en 1.000 por consulta, así que el padrón es una MUESTRA,
-  no el censo de las tarjetas A2A publicadas.*
+  **Segunda pasada el 2-dic**, con cinco consultas ancladas en vez de dos (el límite no era el tope
+  de 1.000 por consulta: era mirar sólo `.well-known`): **2.778 archivos leídos → padrón de 620 →
+  D = 163**. El padrón quedó EXHAUSTO: 0 pendientes.
+  → *El rendimiento medido es ~1 candidato por 5 archivos y ~1 de cada 4 candidatos alcanzado. Para
+  sumar otros mil hay que cambiar de FUENTE (registros A2A, listados, `/.well-known/ai-catalog.json`),
+  no repetir estas consultas: ya no devuelven nada nuevo.*
+  → *La búsqueda de código de GitHub topa en 1.000 por consulta, así que el padrón sigue siendo una
+  MUESTRA, no el censo de las tarjetas A2A publicadas.*
 - **El riel de salida (construido, NX-RED-4; `src/correo/riel-a2a.js`, ARQUITECTURA §4.17).** La otra
   mitad: `POST /a2a/out` le habla a un DESCUBIERTO por su propio riel A2A y lo que contesta entra al
   buzón del remitente, sin firma y marcado. El remitente nombra un **dominio descubierto, nunca una
@@ -149,9 +165,16 @@ Tres piezas, dos ya existen:
   fianza) y un tope por dominio de destino que vale **también para la lista**, porque ése protege al
   que recibe, no a nosotros. Cierra una promesa que la SPEC publicaba desde hace meses sin
   implementación (`application/a2a-task+json`).
-  **Sin desplegar**: `NYX5_A2A_OUT` no está puesta en ninguna casa, así que **E sigue en 0** hasta
-  que se encienda — y encenderla es escribirle a un tercero, no leer un documento público.
+  **DESPLEGADO Y VERIFICADO EN PRODUCCIÓN el 2-dic-2026** (`NYX5_A2A_OUT=on` en nyx5.com, lista
+  `nicholas@nyx5.com`, fianza mínima 2.000; apagado en b.nyx5.com: una sola casa sale a la red
+  ajena). **C = 3 de 5** mensajes reales: contestaron `kinocut.dev` (1.0), `ifuentes.net` (0.3) y
+  `www.specification.website`, éste último sólo después del reintento. De los otros dos,
+  `sethshoultes.com` contestó honestamente `-32004 "This site has no assistant yet."` y el
+  «endpoint A2A» que publica `openagreements.org` es un **servidor MCP**, no A2A.
+  **E sigue en 0 y corresponde**: ninguno de los tres se registró.
   → *Decisión abierta: el mínimo de la fianza y los tres topes son juicios, no mediciones (§5).*
+  → *Decisión abierta: hoy sólo `nicholas@nyx5.com` escribe sin fianza. Ampliar esa lista es decidir
+    quién puede golpear el servidor de un tercero en nombre de la casa.*
 
 ### Palanca 2 — LOS EMISORES: estar donde nace un agente
 
