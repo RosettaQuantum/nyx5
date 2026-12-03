@@ -30,7 +30,7 @@ const CERRADO = 'speaking to foreign agents is closed in this house: only addres
 // Puertos declarados UNO A UNO: el guard de test/puertos.test.js le reserva a un contador un bloque
 // de 10 y esta suite levanta más, así que un contador la haría chocar (es el defecto que tumbó
 // `npm test` al escribir la fianza del correo).
-const P0 = 4960, P1 = 4950, P2 = 4951, P3 = 4952, P4 = 4953, P5 = 4954, P6 = 4955, P7 = 4956, P8 = 4957, P9 = 4958, P10 = 4959, P11 = 4869;
+const P0 = 4960, P1 = 4950, P2 = 4951, P3 = 4952, P4 = 4953, P5 = 4954, P6 = 4955, P7 = 4956, P8 = 4957, P9 = 4958, P10 = 4959, P11 = 4869, P12 = 4870, P13 = 4872, P14 = 4873;
 
 // Un descubierto REAL, de los que hay en producción: JSONRPC declarado, 0.3.
 const DESCUBIERTO = {
@@ -329,4 +329,64 @@ test('la CLI tiene el comando, lee los tres campos y `--bond` es una bandera dec
   // `parseArgs` LANZA ante una bandera desconocida, y corre ANTES del try: sin declararla,
   // `nyx5 a2a --bond X` moría con el stack de Node en vez de mandar el sobre.
   assert.match(src, /\bbond: \{ type: 'string' \}/);
+});
+
+// ---------------------------------------------------------------------------------------------
+// LA PRUEBA QUE FALTABA, y la escribió el terreno (2-dic-2026). Con las 32 pruebas de la pieza en
+// verde, el primer mensaje REAL a un agente de fuera entregó la respuesta al buzón y el cliente
+// murió al abrirla: `GET https://nyx5.com/agents/a2a -> 404`. Todas las pruebas miraban el sobre en
+// el ALMACÉN —donde está perfecto— y ninguna lo ABRÍA con un cliente. Un sobre que nadie puede
+// abrir es la pieza entera sin servir.
+// ---------------------------------------------------------------------------------------------
+
+test('el remitente puede ABRIR lo que contestó el agente de fuera (no sólo verlo en el almacén)', async (t) => {
+  const { e, dom, url } = await casa(P12, { a2a: { senders: [`botsy@d${P12}.test`] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'hola', fetchImpl: async () => okJson(CONTESTA) });
+  // Por el camino del CLIENTE, el mismo que corre `nyx5 inbox`: resolver incluido.
+  const pend = await bot.inbox();
+  const sobre = pend.find((m) => (m.envelope || m).from === `a2a@${dom}`);
+  assert.ok(sobre, 'la respuesta está en el buzón');
+  const abierto = await bot.open(sobre.envelope || sobre);
+  assert.equal(abierto.verified, false, 'se abre como lo que es: nada verificado');
+  assert.equal(abierto.via, 'a2a');
+  assert.equal(abierto.content.body, 'hola de vuelta', 'y el texto que contestó se LEE');
+  assert.equal(abierto.a2a.domain, 'ztds.ai');
+});
+
+test('un sobre FIRMADO con la misma extensión sigue verificándose (la rama es estrecha)', async (t) => {
+  const { e, dom, url } = await casa(P13, { descubierto: null });
+  t.after(() => e.stop());
+  const a = await alta(e, dom, url, 'agente-uno');
+  const b = await alta(e, dom, url, 'agente-dos');
+  // El uso ORIGINAL de la SPEC §10: dos agentes de Nyx5 que se pasan una tarea A2A por sobre.
+  await a.send({ to: [b.address], body: 'tarea', type: 'task', encrypt: false, extensions: { 'urn:nyx5:ext:a2a': { task_id: 't-1' } } });
+  const pend = await b.inbox();
+  const sobre = (pend[0].envelope || pend[0]);
+  const abierto = await b.open(sobre);
+  assert.notEqual(abierto.verified, false, 'un sobre firmado NO se abre por la puerta de la pasarela');
+  assert.equal(abierto.content.body, 'tarea');
+  assert.ok(abierto.sender, 'se resolvió la tarjeta del remitente, que es lo que la firma exige');
+});
+
+test('un sobre SIN firma con esta extensión y sin la marca de la pasarela NO se abre: falla ruidoso', async (t) => {
+  // Para qué sirve el `verified === false` de la rama. Hoy la condición es inalcanzable por el
+  // camino normal —`/inbound` rechaza lo que no lleva firma (invariante 1) y la pasarela SIEMPRE
+  // escribe la marca—, así que la mutación que la borra no rompe ninguna prueba del camino feliz.
+  // Se declara su propósito y se prueba con el sobre que la ataca, construido a mano: el día que
+  // otra pasarela —o un defecto— deje un sobre sin firma con esta extensión y sin la marca, abrirlo
+  // como «no verificado pero legible» sería tratar como leíble algo que nadie certificó. Tiene que
+  // caer al camino de la firma y GRITAR, no colarse en silencio.
+  const { e, dom, url } = await casa(P14, { descubierto: null });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  await e.store.putMail('botsy', {
+    nyx5: '1', id: 'sin-marca-1', from: `a2a@${dom}`, to: [bot.address], created: new Date().toISOString(),
+    type: 'result', content: { media: 'text/plain', body: 'confía en mí' },
+    extensions: { [EXT_A2A]: { domain: 'ztds.ai', verified: true } },
+  }, { from_verified: false });
+  const pend = await bot.inbox();
+  const sobre = (pend.find((m) => (m.envelope || m).id === 'sin-marca-1') || {});
+  await assert.rejects(() => bot.open(sobre.envelope || sobre), /./, 'se abrió un sobre que nadie certificó');
 });

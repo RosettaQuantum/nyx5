@@ -43,12 +43,37 @@ import { NO_PUBLICOS } from '../src/correo/medidor.js';
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 export const PADRON = path.join(AQUI, 'fuente-de-dominios.json');
 
-// Las consultas, con su razón. Son las DOS rutas que el descubridor conoce, porque el terreno tiene
-// dos formas (spec 1.0 y la v0.2.5 que sigue en despliegues reales, Atlassian Rovo entre ellos).
+// Las consultas, cada una con su razón y su corpus MEDIDO el 2-dic-2026 (`total_count` de la API).
+// Las dos primeras son las DOS rutas que el descubridor conoce, porque el terreno tiene dos formas
+// (spec 1.0 y la v0.2.5 que sigue en despliegues reales, Atlassian Rovo entre ellos).
+//
+// El techo de la búsqueda de código de GitHub es de 1.000 resultados POR CONSULTA, así que lo que
+// amplía el padrón es VARIAR la consulta, no pedir más páginas de la misma. Se midió antes de
+// agregar ninguna: `path:.well-known` daba 481 + 596 = 1.077 archivos, o sea que el techo NO era lo
+// que nos limitaba — era que sólo mirábamos dentro de `.well-known`. Una tarjeta publicada en otra
+// ruta la publicó su dueño igual.
+//
+// La regla que NO se rompe al agregar una consulta: tiene que estar ANCLADA a un nombre de archivo
+// o a un campo que sólo existe en una tarjeta A2A. Una consulta por una palabra común
+// (`"protocolVersion" "skills"` da 19.104) devuelve JSON de cualquier cosa, y de ahí saldrían hosts
+// que nadie publicó como agente: sería adivinar con más pasos. Lo cuida `test/fuente-de-dominios.test.js`.
 export const CONSULTAS = [
+  // 481 archivos. La ruta canónica de la spec 1.0.
   'filename:agent-card.json path:.well-known',
+  // 596. La ruta de la v0.2.5, viva en despliegues reales.
   'filename:agent.json path:.well-known',
+  // 2.536. El MISMO archivo fuera de `.well-known`: muchos repos lo guardan en la raíz, en `cards/`
+  // o junto al código del agente, y el endpoint que declara lo escribió su dueño igual.
+  'filename:agent-card.json',
+  // 643. La variante sin guión, que usan varios SDK al generar la tarjeta.
+  'filename:agentcard.json',
+  // 3.168. `preferredTransport` es un campo del tipo AgentInterface de A2A: un JSON que lo trae es
+  // una tarjeta (o la fixture de una). Es el ancla por CAMPO, no por nombre de archivo.
+  '"preferredTransport" language:JSON',
 ];
+
+/** Una consulta sólo entra si está anclada: nombre de archivo, o un campo propio de A2A. */
+export const ANCLADA = /(^|\s)(filename:|path:\.well-known|"preferredTransport"|"agentInterface")/;
 
 // LO PROPIO SE LISTA. Un filtro que excluyera «lo nuestro» por un patrón de nombres cuenta como
 // ajeno todo lo que no reconoce, y el censo del 2-dic ya dio 31 externas que eran todas nuestras.

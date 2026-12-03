@@ -779,6 +779,19 @@ export class Agent {
     if (em && !envelope.signature) {
       return { id: envelope.id, from: em.from, to: envelope.to, type: envelope.type, created: envelope.created, verified: false, via: 'email', subject: em.subject || null, content: envelope.content };
     }
+    // Lo que contestó un agente de FUERA por su riel (urn:nyx5:ext:a2a, NX-RED-4): mismo caso y el
+    // mismo tratamiento. Sin esta rama, `open` iba a resolver `a2a@<casa>` —un remitente de
+    // PASARELA, que no tiene tarjeta porque no es un agente— y el cliente moría con
+    // `GET /agents/a2a -> 404`: la respuesta quedaba en el buzón sin que nadie pudiera leerla.
+    // MEDIDO en producción el 2-dic-2026 con el primer mensaje real, con las 32 pruebas de la pieza
+    // en verde: todas miraban el sobre en el ALMACÉN y ninguna lo abría con un cliente.
+    // La condición es estrecha a propósito: un sobre FIRMADO entre dos agentes de Nyx5 puede llevar
+    // esta misma extensión (es el uso original de la SPEC §10, una tarea A2A con buzón) y ése tiene
+    // que seguir verificándose. `verified: false` sólo lo escribe la pasarela.
+    const ja = envelope.extensions?.['urn:nyx5:ext:a2a'];
+    if (ja && !envelope.signature && ja.verified === false) {
+      return { id: envelope.id, from: envelope.from, to: envelope.to, type: envelope.type, created: envelope.created, verified: false, via: 'a2a', a2a: ja, content: envelope.content };
+    }
     const card = await this.resolver.agentCardForKid(envelope.from, envelope.signature?.kid, { onBehalfOf: this.address });
     const verified = Resolver.acceptedKids(card).includes(envelope.signature?.kid) && verifyObject(envelope, envelope.signature.kid);
     if (!verified) throw new Error(`invalid signature on envelope ${envelope.id} from ${envelope.from}`);
