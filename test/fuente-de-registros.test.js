@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { REGISTROS, hostDeUrl, recorrer, UA } from '../scripts/fuente-de-registros.mjs';
 import { paresDe, anotar, lineaDeResumen, leerD, RESULTADOS } from '../scripts/sembrar-mcp.mjs';
+import { esMcp, endpointMcpDe, candidatosDe, leerDescubiertas } from '../scripts/puente-a2a-mcp.mjs';
 import { fundir } from '../scripts/fuente-de-dominios.mjs';
 
 const mcp = REGISTROS.find((r) => r.id === 'mcp-oficial');
@@ -166,4 +167,57 @@ test('D(mcp) se lee de la ruta que SE DECLARA descubierta, y del riel pedido', a
   assert.match(pedidas[0], /rail=mcp/, 'si no filtra por riel, estaría leyendo la cifra del otro');
   const miente = async () => new Response(JSON.stringify({ class: 'agents', total: 999 }), { status: 200, headers: { 'content-type': 'application/json' } });
   await assert.rejects(() => leerD('https://casa.test', { fetchImpl: miente }), /no se declara descubierta/);
+});
+
+// ---------- EL PUENTE DE LOS QUE YA TENÍAMOS (NX-RED-8) ----------
+// LAS FORMAS SON REALES Y SE MIDIERON EN PRODUCCIÓN EL 3-DIC-2026, no se inventaron: de 150
+// dominios a los que la casa les habló por el riel A2A, 26 contestaron que su riel no es ése, y
+// entre las razones aparecieron estas cuatro escrituras del MISMO transporte. Si el puente clavara
+// `binding === 'MCP'`, las otras tres quedan sin puente y son la mayoría.
+const BINDINGS_REALES = ['MCP', 'MCP-streamable-http', 'MCP-STREAMABLE-HTTP', 'streamable-http', 'https://modelcontextprotocol.io/specific', 'mcp'];
+
+test('las cuatro escrituras reales de «MCP» se reconocen, y «JSONRPC» no', () => {
+  for (const b of BINDINGS_REALES) assert.equal(esMcp(b), true, `${b} es MCP y no se reconoció`);
+  for (const b of ['JSONRPC', 'HTTP+JSON', 'GRPC', '', null, undefined, 'HTTP+JSON+X402']) assert.equal(esMcp(b), false, `${b} NO es MCP`);
+});
+
+test('el puente toma el endpoint cuyo binding dice MCP, no el primero de la tarjeta', () => {
+  // La forma real de `agentgates.ai`: ofrece JSONRPC primero y MCP después. El primero es justo el
+  // que ya falló, así que tomar `endpoints[0]` sería reintentar el riel que no sirve.
+  const e = { domain: 'agentgates.ai', endpoints: [
+    { url: 'https://agentgates.ai/a2a', binding: 'JSONRPC' },
+    { url: 'https://agentgates.ai/mcp', binding: 'MCP' },
+    { url: 'https://agentgates.ai/http', binding: 'HTTP+JSON' },
+  ] };
+  assert.equal(endpointMcpDe(e), 'https://agentgates.ai/mcp');
+  assert.equal(endpointMcpDe({ domain: 'x.com', endpoints: [{ url: 'https://x.com/a2a', binding: 'JSONRPC' }] }), null);
+  assert.equal(endpointMcpDe({}), null);
+  // Y también cuando lo que nombra MCP es la VERSIÓN del protocolo y no el binding, que es la forma
+  // de las tarjetas que traen `https://modelcontextprotocol.io/specific…` ahí.
+  assert.equal(endpointMcpDe({ domain: 'y.com', endpoints: [{ url: 'https://y.com/mcp', binding: null, protocol_version: 'https://modelcontextprotocol.io/specific' }] }), 'https://y.com/mcp');
+});
+
+test('el candidato de OTRO host sale marcado, no filtrado: un total que esconde 13 miente', () => {
+  const cand = candidatosDe([
+    { domain: 'aadhar.sh', endpoints: [{ url: 'https://aadhar.sh/mcp', binding: 'MCP' }] },
+    // La forma real de `childadhd.ai`: su tarjeta declara el endpoint en el host de otro.
+    { domain: 'childadhd.ai', endpoints: [{ url: 'https://www.emorahealth.com/mcp', binding: 'mcp' }] },
+    { domain: 'sin-mcp.com', endpoints: [{ url: 'https://sin-mcp.com/a2a', binding: 'JSONRPC' }] },
+  ]);
+  assert.equal(cand.length, 2, 'los que declaran MCP son dos, y el de otro host es uno de ellos');
+  assert.deepEqual(cand.map((c) => c.mismoHost), [true, false]);
+  assert.equal(cand[1].host, 'www.emorahealth.com', 'se dice a qué host apunta, para poder decidirlo después');
+});
+
+test('el puente lee la ruta que SE DECLARA descubierta, y pagina hasta el final', async () => {
+  const paginas = [
+    { class: 'descubierto', total: 3, discovered: [{ domain: 'a.com' }, { domain: 'b.com' }], next: 'b.com' },
+    { class: 'descubierto', total: 3, discovered: [{ domain: 'c.com' }], next: null },
+  ];
+  let i = 0;
+  const fetchImpl = async () => new Response(JSON.stringify(paginas[i++]), { status: 200, headers: { 'content-type': 'application/json' } });
+  const todas = await leerDescubiertas('https://casa.test', { fetchImpl });
+  assert.deepEqual(todas.map((e) => e.domain), ['a.com', 'b.com', 'c.com'], 'una sola página habría dejado a c.com fuera en silencio');
+  const miente = async () => new Response(JSON.stringify({ class: 'agents', discovered: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  await assert.rejects(() => leerDescubiertas('https://casa.test', { fetchImpl: miente }), /no se declara descubierta/);
 });
