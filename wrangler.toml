@@ -77,6 +77,11 @@ NYX5_A2A_OUT = "on"
 # `*` = toda direccion de ESTA casa y sus subagentes (decision de Nicholas, 2-dic-2026).
 # La fianza sigue siendo el camino de quien NO es de la casa, y los tres topes valen para todos.
 NYX5_A2A_SENDERS = "*"
+# La mitad de ENTRADA (NX-RED-7, decision de Nicholas del 3-dic-2026: «si, con fianza»).
+# Encenderla NO decide quien pasa: los tokens de invitacion van como SECRET
+# (NYX5_A2A_IN_TOKENS) y sin ellos la puerta esta cerrada, que es lo que corresponde.
+# NYX5_A2A_IN_OPEN se queda apagado: abierta es justo lo que el dijo que no.
+NYX5_A2A_IN = "on"
 # El camino afianzado, con el MISMO minimo que el correo. El numero NO esta medido: se hereda del
 # que Nicholas fijo el 2-dic para la salida de correo, y coincide con NYX5_WELCOME a proposito (si
 # fuera mayor, un recien llegado no podria pagarlo y la puerta volveria a ser un muro).
