@@ -545,7 +545,12 @@ test('un caudal que no es un entero positivo cae al del código, no a «sin tope
   // exactamente la clase de perilla que esta casa ya pagó una vez.
   for (const malo of [0, -1, '150', 1.5, null]) {
     const { e } = await casa(P16, { a2a: { senders: ['*'], day_max: malo } });
-    assert.equal(e.a2a.porDia, FIANZA_A2A.porDia, `day_max=${JSON.stringify(malo)} tiene que caer al del código`);
-    await e.stop();
+    // `finally`, y no un `stop()` después del assert: las cinco casas comparten puerto, así que si
+    // el assert se cae con el servidor arriba, la corrida no FALLA — se COLGARÁ 45 s en el puerto
+    // ocupado y CI dirá «timeout», que es el disfraz más caro que puede llevar un defecto. Medido
+    // al mutar este mismo guardia.
+    try {
+      assert.equal(e.a2a.porDia, FIANZA_A2A.porDia, `day_max=${JSON.stringify(malo)} tiene que caer al del código`);
+    } finally { await e.stop(); }
   }
 });
