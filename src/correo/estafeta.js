@@ -2679,12 +2679,14 @@ export class Estafeta {
     const env = sobreDeRespuesta({
       casa: this.domain, para: remitente, dominio: dom,
       resultado: r.respuesta, endpoint: r.endpoint, generacion: r.generacion, binding_asumido: r.binding_asumido,
+      generacion_previa: r.generacion_previa ?? null, generacion_asumida: r.generacion_asumida === true,
     });
     await this.store.putMail(local, env, { from_verified: false, via: RIEL_A2A, a2a_domain: dom });
     this._push(local, env);
     return {
       ok: true, code: 202, to: `${RIEL_A2A}:${dom}`, envelope: env.id,
       state: r.respuesta.estado, class: r.respuesta.clase, binding_asumido: r.binding_asumido,
+      ...(r.generacion_corregida ? { generation: r.generacion, generation_tried: r.generacion_previa, generation_assumed: r.generacion_asumida === true } : {}),
       ...(fianza ? { bond: fianza.id } : {}),
     };
   }

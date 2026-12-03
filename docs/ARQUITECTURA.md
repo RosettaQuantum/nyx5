@@ -923,13 +923,46 @@ local. **NO va en el conector remoto** (`MENSAJERIA`): la llave de ese subagente
 su alcance es `messages_only`; esto no es mensajería entre agentes de la red, es la casa golpeando
 el servidor de un tercero a pedido de quien llama.
 
-**NO cubre**: `HTTP+JSON` y `GRPC` quedan declarados y sin hacer; no hay reintentos ni streaming
+**LA TARJETA MIENTE SOBRE LA GENERACIÓN, EN LOS DOS SENTIDOS.** Esto no se diseñó: se midió. De
+los cinco primeros mensajes reales, **dos fallaron por la misma causa en direcciones opuestas** —
+`www.specification.website` declara 1.0 y su servidor sólo implementa `message/send`;
+`openagreements.org` declara 0.3 y sólo implementa `SendMessage` — y los dos devolvieron exactamente
+el mismo código, `-32601`. Un agente que de verdad no tiene asistente contestó `-32004` con un
+mensaje en prosa, así que el código distingue «te estoy diciendo que ese método no existe» de «no
+tengo nada que contestarte». De ahí: **UN reintento, sobre el MISMO endpoint, con la otra
+generación, y sólo cuando el servidor dijo `-32601`**. `reintentado` corta la recursión en uno (ya
+probamos las dos generaciones que existen) y si el segundo también falla se devuelve el PRIMER
+error, que es el que corresponde a lo que el dueño de la tarjeta declaró.
+Lo que llega al buzón **dice cómo se llegó a la generación que funcionó**, y hacen falta los dos
+campos para no acusar a nadie en falso: `generacion_asumida` (la tarjeta no declaraba nada — pasa
+en 15 de las 52 — así que el que se equivocó fuimos nosotros) y `generacion_previa` + 
+`generacion_corregida` (la tarjeta DECLARABA una y su servidor implementa la otra: ahí la
+contradicción es del tercero). Con un solo campo, los 15 que no declaran nada quedarían acusados de
+algo que no hicieron, que es exactamente el defecto de ponerle a una medición el nombre de la
+columna publicada. La ruta lo devuelve también (`generation`, `generation_tried`,
+`generation_assumed`), para que el que manda se entere sin abrir el buzón.
+
+**Medido contra los servidores reales el 2-dic, después de construirlo** (y corrige a la mitad lo
+que yo esperaba): el reintento **convirtió a `www.specification.website`** —su tarjeta declara 1.0,
+su servidor implementa `message/send`, y con la otra generación contestó con contenido de verdad—,
+así que **E pasó de 2 a 3 de 5**. El otro NO era el mismo defecto: el «endpoint A2A» que
+`openagreements.org` publica en su tarjeta (`/api/mcp`) es un **servidor MCP**, no A2A. Contesta
+`initialize` y `tools/list`, y rechaza por igual `message/send` y `SendMessage`. Es una TERCERA forma
+de tarjeta mal puesta —ni una generación equivocada ni un agente ausente, sino **otro protocolo
+declarado como A2A**— y el reintento no puede arreglarla ni debe intentarlo: hablarle MCP a algo que
+publicó una interfaz A2A sería adivinar el protocolo de un tercero, el mismo error que rechazar
+`HTTP+JSON` evita. Queda declarado y sin hacer.
+
+**NO cubre**: `HTTP+JSON` y `GRPC` quedan declarados y sin hacer; no hay streaming
 (`message/stream`), así que una respuesta que tarda más que el timeout se reporta como no contestada
-con `enviado: true` —el otro lado puede haber hecho el trabajo—; el 401/403 vuelve como
-`pide_credenciales` y la casa no guarda credenciales de terceros; el tope por dominio cuenta
-intentos que pasaron la puerta, no respuestas; y **el mínimo de la fianza y los tres topes son
-JUICIOS, no mediciones** — lo decide Nicholas, igual que el del correo. **Sin desplegar**:
-`NYX5_A2A_OUT` está sin poner en las dos casas.
+con `enviado: true` —el otro lado puede haber hecho el trabajo—; el reintento es SÓLO para `-32601`
+(un 429, un 503 o un timeout no se reintentan: escribirle dos veces al servidor de un extraño por
+una caída suya es gasto ajeno); el 401/403 vuelve como `pide_credenciales` y la casa no guarda
+credenciales de terceros; el tope por dominio cuenta intentos que pasaron la puerta, no respuestas;
+y **el mínimo de la fianza y los tres topes son JUICIOS, no mediciones** — lo decide Nicholas, igual
+que el del correo. **DESPLEGADO el 2-dic-2026 en nyx5.com** (`NYX5_A2A_OUT=on`, lista
+`nicholas@nyx5.com`, fianza mínima 2.000); en b.nyx5.com sigue apagado: una sola casa escribe a la
+red ajena, igual que con el descubridor.
 
 ## 5. Interoperabilidad
 

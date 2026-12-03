@@ -69,6 +69,17 @@ import { esHttpsPublica, RIEL_A2A } from './descubridor.js';
 export const UA = 'nyx5-riel-a2a/1 (+https://nyx5.com)';
 
 // Las dos generaciones que hay vivas. El nombre es nuestro; lo que mandan son las dos specs.
+// El `-32601` de JSON-RPC: «el método no existe». MEDIDO en producción el 2-dic-2026 con los cinco
+// primeros mensajes reales: DOS de los tres fallos eran la tarjeta declarando una generación y el
+// servidor implementando la otra, **en los dos sentidos** — `www.specification.website` declara 1.0
+// y contestó `-32601 Method not found: SendMessage`; `openagreements.org` declara 0.3 y contestó
+// `-32601 Method not supported: "message/send"`. O sea que la generación declarada MIENTE, y es el
+// modo de fallo más común que vimos: 2 de 5.
+// Por eso UN reintento con el otro método, y sólo con este código exacto. No es adivinar: es el
+// MISMO endpoint, y el servidor acaba de decir que ese método no existe. La precisión la da el
+// código: `sethshoultes.com` contestó `-32004` («este sitio no tiene asistente todavía»), que es un
+// no de verdad y no se reintenta.
+export const METODO_NO_EXISTE = -32601;
 export const GEN_10 = '1.0';
 export const GEN_03 = '0.3';
 
@@ -93,6 +104,14 @@ export const TEXTO_MAX = 8_000;         // lo que mandamos, acotado en la fuente
  * desconocidos, mientras que al revés un servidor 0.3 estricto rechaza `role: "ROLE_USER"` porque
  * no está en su enum. Falla hacia la forma que más probablemente entiendan.
  */
+// ¿La tarjeta DECLARA una generación, o la estamos asumiendo? 15 de las 52 tarjetas reales no
+// declaran `protocol_version`, y ahí caemos a 0.3 por la asimetría de tolerancia del invariante 7.
+// Hay que poder distinguir las dos cosas: si asumimos nosotros y acertamos mal, la tarjeta no
+// mintió — el que escribió una cifra con el nombre de otra ya nos costó una tarde.
+export function generacionAsumida(entry) {
+  return !/^(0\.3|1)/.test(String(entry?.protocol_version ?? '').trim());
+}
+
 export function generacionDe(entry) {
   const v = String(entry?.protocol_version ?? '').trim();
   if (/^1\./.test(v) || v === '1') return GEN_10;
@@ -277,7 +296,7 @@ const leerAcotado = async (res, max) => {
  * `{ ok: false, reason, http? }`. Toda negativa va NOMBRADA, y las que se deciden antes de la
  * petición no gastan ni una: a un tercero no se le pide nada que ya sepamos que no sabemos leer.
  */
-export async function hablarA2A(entry, { texto, fetchImpl = globalThis.fetch, timeoutMs = TIMEOUT_MS, messageId } = {}) {
+export async function hablarA2A(entry, { texto, fetchImpl = globalThis.fetch, timeoutMs = TIMEOUT_MS, messageId, reintentado = false } = {}) {
   if (entry?.rail && entry.rail !== RIEL_A2A) return { ok: false, reason: `riel_ajeno:${limpio(String(entry.rail), 20)}` };
   const via = endpointParaHablar(entry);
   if (via.reason) return { ok: false, reason: via.reason };
@@ -312,6 +331,20 @@ export async function hablarA2A(entry, { texto, fetchImpl = globalThis.fetch, ti
   try { json = JSON.parse(leido.crudo); } catch { return { ok: false, reason: 'respuesta_no_es_json', http: res.status, enviado: true }; }
   const r = leerRespuestaA2A(json);
   if (r.reason) return { ok: false, reason: r.reason, http: res.status, enviado: true };
+  // La tarjeta miente: UN reintento con la otra generación, mismo endpoint, y sólo si el servidor
+  // dijo con el código exacto que ese método no existe. `reintentado` corta la recursión en uno: un
+  // segundo `-32601` es la respuesta final, porque ya probamos las dos generaciones que existen.
+  if (r.clase === 'error' && r.codigo === METODO_NO_EXISTE && !reintentado) {
+    const otra = gen === GEN_10 ? GEN_03 : GEN_10;
+    const segundo = await hablarA2A({ ...entry, protocol_version: otra, endpoints: [{ url: via.url, binding: via.binding, protocol_version: otra }] },
+      { texto, fetchImpl, timeoutMs, messageId, reintentado: true });
+    // Sólo se prefiere el segundo si de verdad fue mejor. Si también falló, se devuelve el PRIMERO:
+    // es el que corresponde a lo que el dueño de la tarjeta declaró, y cambiarlo por el otro error
+    // le contaría al lector una historia que no es la de su propia tarjeta.
+    if (segundo.ok && segundo.respuesta?.clase !== 'error') {
+      return { ...segundo, generacion_previa: gen, generacion_corregida: true, binding_asumido: via.asumido === true, generacion_asumida: generacionAsumida(entry) };
+    }
+  }
   return {
     ok: true,
     riel: RIEL_A2A,
@@ -320,6 +353,7 @@ export async function hablarA2A(entry, { texto, fetchImpl = globalThis.fetch, ti
     // JSONRPC o si nosotros lo dimos por hecho.
     binding_asumido: via.asumido === true,
     generacion: gen,
+    generacion_asumida: generacionAsumida(entry),
     http: res.status,
     respuesta: r,
   };
@@ -338,7 +372,7 @@ export async function hablarA2A(entry, { texto, fetchImpl = globalThis.fetch, ti
 export const EXT_A2A = 'urn:nyx5:ext:a2a';
 export const MEDIA_A2A = 'application/a2a-task+json';
 
-export function sobreDeRespuesta({ casa, para, dominio, resultado, endpoint, generacion, binding_asumido = false, id = uuid() } = {}) {
+export function sobreDeRespuesta({ casa, para, dominio, resultado, endpoint, generacion, binding_asumido = false, generacion_previa = null, generacion_asumida = false, id = uuid() } = {}) {
   const textos = Array.isArray(resultado?.textos) ? resultado.textos : [];
   return {
     nyx5: '1',
@@ -358,6 +392,14 @@ export function sobreDeRespuesta({ casa, para, dominio, resultado, endpoint, gen
         // La suposición del riel llega hasta el buzón: quien lee la respuesta sabe si el otro lado
         // DIJO que hablaba JSONRPC o si nosotros lo dimos por hecho.
         binding_asumido,
+        // `protocol_version` es la que FUNCIONÓ. Estas dos dicen cómo se llegó a ella, y juntas son
+        // las que permiten acusar a una tarjeta sin inventar: si hubo corrección y NO fue asumida,
+        // la tarjeta de ese tercero declara una generación y su servidor implementa la otra (medido
+        // en dos agentes reales, en direcciones opuestas, los dos con `-32601`). Si fue asumida,
+        // el que se equivocó fuimos nosotros y la tarjeta no dijo nada.
+        generacion_asumida,
+        generacion_previa,
+        generacion_corregida: generacion_previa != null && generacion_previa !== generacion,
         class: resultado?.clase ?? null,
         state: resultado?.estado ?? null,
         state_raw: resultado?.estado_crudo ?? null,

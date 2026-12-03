@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { normalizarA2A } from '../src/correo/descubridor.js';
 import {
   hablarA2A, cuerpoA2A, cabecerasA2A, leerRespuestaA2A, endpointParaHablar, generacionDe,
-  GEN_10, GEN_03, ESTADOS, UA,
+  GEN_10, GEN_03, ESTADOS, UA, METODO_NO_EXISTE, generacionAsumida, sobreDeRespuesta, EXT_A2A,
 } from '../src/correo/riel-a2a.js';
 
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'a2a');
@@ -253,4 +253,129 @@ test('un timeout dice que SÍ se envió: no distingue «no llegó» de «llegó 
   // Lo importante: si llegó, el otro lado puede haber hecho el trabajo. Quien lea esto no puede
   // concluir que no pasó nada.
   assert.equal(r.enviado, true);
+});
+
+// ---------------------------------------------------------------------------------------------
+// LA TARJETA MIENTE (medido en producción el 2-dic-2026, los cinco primeros mensajes reales).
+// Dos de los tres fallos fueron la generación declarada contra la implementada, EN LOS DOS
+// SENTIDOS. Los cuerpos de estas pruebas son los que contestaron esos servidores, textuales.
+// ---------------------------------------------------------------------------------------------
+
+// Un servidor que SÓLO implementa uno de los dos métodos, y contesta el -32601 real al otro.
+const servidorQueSoloHabla = (metodo, { mensaje } = {}) => {
+  const pedidos = [];
+  const impl = async (url, opciones) => {
+    const cuerpo = JSON.parse(opciones.body);
+    pedidos.push({ url, metodo: cuerpo.method, version: opciones.headers['A2A-Version'] || null, tipo: opciones.headers['content-type'] });
+    if (cuerpo.method !== metodo) {
+      return respuesta({ jsonrpc: '2.0', id: cuerpo.id, error: { code: -32601, message: mensaje || `Method not found: ${cuerpo.method}` } });
+    }
+    return respuesta({ jsonrpc: '2.0', id: cuerpo.id, result: { kind: 'message', role: 'agent', parts: [{ kind: 'text', text: 'al fin' }] } });
+  };
+  return { impl, pedidos };
+};
+
+test('declara 1.0 y sólo implementa 0.3: UN reintento lo convierte, y se dice que la tarjeta mentía', async () => {
+  // El caso de www.specification.website, textual: declara 1.0 y contestó
+  // `-32601 Method not found: SendMessage`.
+  const e = entrada('www.specification.website.agent-card.json', 'www.specification.website');
+  assert.equal(generacionDe(e), GEN_10, 'la tarjeta declara 1.0');
+  const { impl, pedidos } = servidorQueSoloHabla('message/send', { mensaje: 'Method not found: SendMessage' });
+  const r = await hablarA2A(e, { texto: 'hola', fetchImpl: impl, messageId: 'm-1' });
+  assert.equal(r.ok, true);
+  assert.equal(r.respuesta.clase, 'message', 'contestó de verdad');
+  assert.deepEqual(r.respuesta.textos, ['al fin']);
+  assert.equal(r.generacion, GEN_03, 'la generación del resultado es la que FUNCIONÓ');
+  assert.equal(r.generacion_previa, GEN_10, 'y queda dicho con qué generación se habló primero');
+  assert.equal(r.generacion_asumida, false, 'esta tarjeta SÍ declaraba: la contradicción es suya, no nuestra');
+  assert.equal(r.generacion_corregida, true);
+  // Dos peticiones, al MISMO endpoint. Si el reintento cambiara de URL, estaríamos adivinando.
+  assert.equal(pedidos.length, 2);
+  assert.equal(pedidos[0].url, pedidos[1].url);
+  assert.deepEqual(pedidos.map((p) => p.metodo), ['SendMessage', 'message/send']);
+  // Y el segundo va con las cabeceras de SU generación, no con las del primero.
+  assert.equal(pedidos[0].version, '1.0');
+  assert.equal(pedidos[1].version, null);
+  assert.equal(pedidos[1].tipo, 'application/json');
+});
+
+test('y al revés: declara 0.3 y sólo implementa 1.0 (el caso de openagreements.org)', async () => {
+  const e = entrada('a2a.atlassian.com.agent.json', 'a2a.atlassian.com');
+  assert.equal(generacionDe(e), GEN_03, 'la tarjeta declara 0.3');
+  const { impl, pedidos } = servidorQueSoloHabla('SendMessage', { mensaje: 'Method not supported: "message/send"' });
+  const r = await hablarA2A(e, { texto: 'hola', fetchImpl: impl, messageId: 'm-2' });
+  assert.equal(r.respuesta.clase, 'message');
+  assert.equal(r.generacion, GEN_10);
+  assert.equal(r.generacion_corregida, true);
+  assert.deepEqual(pedidos.map((p) => p.metodo), ['message/send', 'SendMessage']);
+});
+
+test('un NO de verdad no se reintenta: UNA sola petición', async () => {
+  // sethshoultes.com contestó `-32004` con «This site has no assistant yet». Es un no honesto, no un
+  // desajuste de versión. Reintentar sería pedirle dos veces lo mismo a alguien que ya dijo que no:
+  // la precisión la da el CÓDIGO, no la forma del mensaje.
+  const e = entrada('www.specification.website.agent-card.json', 'www.specification.website');
+  let n = 0;
+  const impl = async (u, o) => { n++; return respuesta({ jsonrpc: '2.0', id: JSON.parse(o.body).id, error: { code: -32004, message: 'This site has no assistant yet.' } }); };
+  const r = await hablarA2A(e, { texto: 'hola', fetchImpl: impl, messageId: 'm-3' });
+  assert.equal(n, 1, 'un -32004 no gasta una segunda petición en el servidor de un tercero');
+  assert.equal(r.respuesta.codigo, -32004);
+  assert.equal(r.generacion_corregida, undefined);
+  assert.equal(METODO_NO_EXISTE, -32601, 'el código que SÍ reintenta es el estándar de JSON-RPC');
+});
+
+test('si las dos generaciones fallan, se devuelve el error de la que la tarjeta DECLARÓ, y van dos', async () => {
+  const e = entrada('www.specification.website.agent-card.json', 'www.specification.website');
+  let n = 0;
+  const impl = async (u, o) => {
+    n++;
+    const c = JSON.parse(o.body);
+    return respuesta({ jsonrpc: '2.0', id: c.id, error: { code: -32601, message: `Method not found: ${c.method}` } });
+  };
+  const r = await hablarA2A(e, { texto: 'hola', fetchImpl: impl, messageId: 'm-4' });
+  assert.equal(n, 2, 'exactamente dos: el reintento no recurre');
+  assert.equal(r.respuesta.clase, 'error');
+  // El primero, el de la generación declarada: contarle al lector el error del OTRO método sería
+  // contarle una historia que no es la de su propia tarjeta.
+  assert.equal(r.respuesta.mensaje, 'Method not found: SendMessage');
+  assert.equal(r.generacion, GEN_10);
+  assert.equal(r.generacion_corregida, undefined);
+});
+
+test('una tarjeta que NO declara generación y se corrige: el que se equivocó fuimos NOSOTROS', async () => {
+  // 15 de las 52 tarjetas reales no declaran `protocol_version`. Ahí caemos a 0.3 por la asimetría
+  // de tolerancia, y si el servidor resulta ser 1.0 la tarjeta no mintió: nosotros asumimos. Sin
+  // esta distinción, el campo `generacion_corregida` acusaría a 15 agentes de algo que no hicieron.
+  const sinDeclarar = { rail: 'a2a', endpoints: [{ url: 'https://ztds.ai/a2a', binding: 'JSONRPC' }] };
+  const r = await hablarA2A(sinDeclarar, { texto: 'hola', fetchImpl: servidorQueSoloHabla('SendMessage').impl });
+  assert.equal(r.ok, true);
+  assert.equal(r.generacion, GEN_10, 'terminó hablando la que el servidor implementa');
+  assert.equal(r.generacion_previa, GEN_03, 'se intentó la 0.3, que es la que asumimos');
+  assert.equal(r.generacion_asumida, true, 'la tarjeta no declaró nada: no se le puede imputar una contradicción');
+});
+
+test('y una que declara `1.0.0` cuenta como DECLARADA: la asimetría no se traga una versión con parche', async () => {
+  const declara = { rail: 'a2a', protocol_version: '1.0.0', endpoints: [{ url: 'https://ztds.ai/a2a', binding: 'JSONRPC' }] };
+  const r = await hablarA2A(declara, { texto: 'hola', fetchImpl: servidorQueSoloHabla('message/send').impl });
+  assert.equal(r.ok, true);
+  assert.equal(r.generacion_asumida, false);
+  assert.equal(r.generacion_previa, GEN_10);
+});
+
+test('acusar a una tarjeta ajena exige que las dos generaciones SEAN distintas', async () => {
+  // La comparación `generacion_previa !== generacion` es inalcanzable por el camino normal: hoy la
+  // previa sólo se llena cuando el reintento FUNCIONÓ con la otra generación. Su mutación quedó en
+  // SILENCIO, así que en vez de inventarle una prueba de camino feliz se declara PARA QUÉ sirve y
+  // se prueba eso: el día que alguien agregue un segundo reintento —por transporte, por un 429, por
+  // un `message/stream`— `generacion_previa` va a quedar puesta sin que nadie se haya contradicho,
+  // y `generacion_corregida: true` sería una afirmación FALSA sobre la tarjeta de un tercero
+  // publicada en el buzón de uno de los nuestros. Se construye a mano, que es la única forma.
+  const env = sobreDeRespuesta({
+    casa: 'nyx5.com', para: 'botsy@nyx5.com', dominio: 'ztds.ai',
+    resultado: { clase: 'message', estado: 'completado', textos: ['ok'] },
+    endpoint: 'https://ztds.ai/a2a', generacion: GEN_03, generacion_previa: GEN_03,
+  });
+  const x = env.extensions[EXT_A2A];
+  assert.equal(x.generacion_previa, GEN_03, 'el dato se conserva: hubo dos intentos');
+  assert.equal(x.generacion_corregida, false, 'pero nadie se contradijo, así que a nadie se acusa');
 });

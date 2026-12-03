@@ -56,7 +56,7 @@ examples/ci/nyx5-ejecutor.yml  el workflow que se copia a `.github/workflows/` d
 scripts/revision-vivos/  los seis ataques con script de la revisión de `vivos` (26-oct-2026): casa local, API simulada, cero gasto
 src/correo/indice.js     búsqueda del índice (NX-302): columnas de la tarjeta, puntaje arbitrado, cursor opaco por generación, filtros; UNA definición para FileStore y D1Store
 src/correo/descubridor.js EL DESCUBRIDOR (NX-RED-1, 2-dic-2026): baja la tarjeta de un agente que NO está en Nyx5 (Agent Card A2A, las DOS rutas y las DOS formas de endpoint medidas en tarjetas reales). Tabla y ruta PROPIAS: una descubierta no se puede contar como registrada por olvido. robots.txt (RFC 9309), UA propio, https sin redirecciones, una pasada por dominio por hora en el almacén. `NYX5_DISCOVER=on`
-src/correo/riel-a2a.js   EL RIEL DE SALIDA (NX-RED-4, 2-dic-2026): le habla a un DESCUBIERTO por su propio riel A2A. El remitente nombra un DOMINIO, nunca una URL (si no, la casa es un lanzador de peticiones ajenas). JSONRPC y nada más, medido sobre los 52 reales; las DOS generaciones vivas (1.0 `SendMessage` sin `kind` · 0.3 `message/send` con `kind` obligatorio). La respuesta entra al buzón sin firma y marcada. `NYX5_A2A_OUT=on`
+src/correo/riel-a2a.js   EL RIEL DE SALIDA (NX-RED-4, 2-dic-2026): le habla a un DESCUBIERTO por su propio riel A2A. El remitente nombra un DOMINIO, nunca una URL (si no, la casa es un lanzador de peticiones ajenas). JSONRPC y nada más, medido sobre los 52 reales; las DOS generaciones vivas (1.0 `SendMessage` sin `kind` · 0.3 `message/send` con `kind` obligatorio) y UN reintento con la otra cuando el servidor contesta `-32601`, porque la tarjeta miente en los DOS sentidos (medido). La respuesta entra al buzón sin firma y marcada. `NYX5_A2A_OUT=on`
 src/libro/verifica.js    evaluador de referencia: http_status | sha256 | json_path | regex | size | header | exit_0; veredicto y "indeciso"; `pruebaDeAceptacion` (NX-305: la prueba de un pedido al catálogo)
 src/libro/tareas.js      trabajo sembrado: catálogo, cupos por agente/día, y que la cotización coincida
 src/puentes/x402.js      adaptador x402 v2: PAYMENT-REQUIRED / PAYMENT-SIGNATURE / PAYMENT-RESPONSE, /x402/supported
@@ -65,7 +65,7 @@ src/nucleo/keccak.js     Keccak-256 (el de Ethereum, NO sha3-256) en JS puro; sr
 docs/interop/            mapeos contra otros protocolos (ap2.md, x402.md) con la regla de los cuatro veredictos
 test/                    correo · libro · registro · invariantes+D1 · indice · concurrencia · altos ·
                          diferidos · aval · email · mcp · unirse · verifica · tareas · instrumentacion ·
-                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · descubridor · email-fianza · fuente-de-dominios · riel-a2a · riel-a2a-casa -> `npm test` (839)
+                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · descubridor · email-fianza · fuente-de-dominios · riel-a2a · riel-a2a-casa -> `npm test` (848)
 test/_migraciones.js     todas las migraciones en orden (agregar una .sql no exige tocar cada suite)
 scripts/fuente-de-dominios.mjs  LA FUENTE DE DOMINIOS (NX-RED-3, 2-dic-2026): de dónde salen los dominios que el descubridor mira. Sólo hosts que alguien publicó LITERALMENTE (la tarjeta de un repo público declara su endpoint, el repo `x/x.github.io` ES ese host, el `homepage` del repo). No se deriva el apex, no se quita el `www`, no entran los compartidos ni los túneles efímeros, y lo propio se lista. Padrón acumulativo en `scripts/fuente-de-dominios.json`
 scripts/sembrar-descubrimiento.mjs  del padrón a la cifra D: le pide `POST /admin/descubrir` a la casa de a uno. D se lee de `GET /descubiertos` ANTES y DESPUÉS; los `found` de las respuestas NO son D
@@ -76,7 +76,7 @@ docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y p
 ## Comandos
 
 ```
-npm test                 # 839 pruebas, todas deben pasar antes de cualquier commit
+npm test                 # 848 pruebas, todas deben pasar antes de cualquier commit
 npm run revision         # revisión adversarial automatizable contra una casa local (scripts/revision-adversarial.md)
 node demo/edge-local.mjs # el código del edge sobre NODE (CSP, parseo, HEAD). NO es workerd: ver trampas
 npx wrangler dev --port 8790 --local   # el Worker en workerd REAL (.dev.vars + d1 execute --local)
@@ -1128,8 +1128,8 @@ palanca de alcance más grande que tenemos es el puente de correo, y estaba CERR
 
 ### 2-dic-2026 — EL RIEL DE SALIDA (rama `riel-a2a`, NX-RED-4): hablarle a un descubierto
 `src/correo/riel-a2a.js` + `a2aOut`/`_fianzaDeRiel`/`_frenosDeRiel` + `POST /a2a/out` en la estafeta
-+ `Agent.a2a`/`Agent.a2aBond` + `nyx5_a2a` (puente local) + `nyx5 a2a`, `test/riel-a2a.test.js` (18)
-y `test/riel-a2a-casa.test.js` (14), SPEC §10, ARQUITECTURA §4.17. El descubridor dejó **52 agentes
++ `Agent.a2a`/`Agent.a2aBond` + `nyx5_a2a` (puente local) + `nyx5 a2a`, `test/riel-a2a.test.js` (25)
+y `test/riel-a2a-casa.test.js` (19), SPEC §10, ARQUITECTURA §4.17. El descubridor dejó **52 agentes
 de fuera** y el censo con **E —externas vivas— en CERO**: tener la tarjeta de alguien no es haberle
 hablado. Y no es función nueva: `application/a2a-task+json` y `urn:nyx5:ext:a2a` llevaban meses
 publicados en la SPEC y en el sitio con **cero implementación**.
@@ -1197,3 +1197,34 @@ el uso original de la SPEC §10 —una tarea A2A entre dos agentes de Nyx5— y 
 verificándose. La tercera mutación (borrar `verified === false`) quedó en SILENCIO: la condición es
 inalcanzable por el camino normal, así que en vez de inventarle una prueba se declaró para qué
 sirve y se probó con el sobre que la ataca, construido a mano.
+
+**Y la tarjeta MIENTE sobre su generación, en los DOS sentidos (2-dic-2026, `riel-a2a-la-tarjeta-miente`).**
+De los cinco primeros mensajes reales, **dos fallaron por la misma causa en direcciones opuestas**:
+`www.specification.website` declara 1.0 y sólo implementa `message/send`, `openagreements.org`
+declara 0.3 y sólo implementa `SendMessage`, y los dos devolvieron exactamente `-32601`. Un agente
+que de verdad no tiene asistente contestó `-32004` con prosa, así que el código SÍ distingue «ese
+método no existe» de «no tengo nada que decirte». UN reintento con la otra generación, mismo
+endpoint, sólo ante `-32601`. Tres cosas que no hay que romper: si el segundo también falla se
+devuelve el PRIMER error (el que corresponde a lo que el dueño de la tarjeta declaró); el reintento
+NO cubre un 429, un 503 ni un timeout (escribirle dos veces al servidor de un extraño por una caída
+suya es gasto ajeno); y hacen falta DOS campos para no acusar en falso — `generacion_asumida` (15 de
+las 52 tarjetas no declaran nada: ahí el que se equivocó fuimos nosotros) y
+`generacion_previa`/`generacion_corregida` (la tarjeta declaraba una y su servidor implementa la
+otra). Con un solo campo, esos 15 quedarían acusados de algo que no hicieron, que es el defecto de
+ponerle a una medición el nombre de la columna publicada.
+**Lo que enseñó la mutación**: `generacion_previa !== generacion` quedó en SILENCIO, porque hoy la
+previa sólo se llena cuando el reintento funcionó. En vez de inventarle una prueba de camino feliz
+se declaró para qué sirve —el día que alguien agregue un reintento de transporte, esa comparación es
+lo único que evita publicar una acusación FALSA sobre un tercero en el buzón de uno de los
+nuestros— y se probó con un sobre construido a mano.
+
+**Medido contra los servidores reales el 2-dic, después de construirlo** (y corrige a la mitad lo
+que yo esperaba): el reintento **convirtió a `www.specification.website`** —su tarjeta declara 1.0,
+su servidor implementa `message/send`, y con la otra generación contestó con contenido de verdad—,
+así que **E pasó de 2 a 3 de 5**. El otro NO era el mismo defecto: el «endpoint A2A» que
+`openagreements.org` publica en su tarjeta (`/api/mcp`) es un **servidor MCP**, no A2A. Contesta
+`initialize` y `tools/list`, y rechaza por igual `message/send` y `SendMessage`. Es una TERCERA forma
+de tarjeta mal puesta —ni una generación equivocada ni un agente ausente, sino **otro protocolo
+declarado como A2A**— y el reintento no puede arreglarla ni debe intentarlo: hablarle MCP a algo que
+publicó una interfaz A2A sería adivinar el protocolo de un tercero, el mismo error que rechazar
+`HTTP+JSON` evita. Queda declarado y sin hacer.
