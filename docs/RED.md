@@ -157,9 +157,26 @@ Tres piezas, dos ya existen:
   → *El rendimiento CAYÓ: de ~1 de cada 4 candidatos a **1 de cada 14** (7%). Las anclas nuevas traen
   más archivos pero peores dominios: `*.example.com`, `*.github.io` sin Pages, `*.vercel.app` muertos,
   `*.run.app` con 403. La conclusión medida es que **+1.000 descubiertas no sale de GitHub**: ni
-  repitiendo consultas ni agregando anclas. Sale de una fuente que LISTE agentes de terceros —
-  `/.well-known/ai-catalog.json` (ARD, 161 archivos medidos) y los registros A2A — que necesita su
-  propio parser porque cada archivo trae N endpoints ajenos en vez de uno propio.*
+  repitiendo consultas ni agregando anclas.*
+- **La fuente de registros (construida el 3-dic, NX-RED-6; `scripts/fuente-de-registros.mjs`).**
+  Hosts que un TERCERO lista, no que un repositorio declara. **Y lo primero que hay que decir es que
+  mi hipótesis anterior era falsa, medida antes de construir sobre ella**: 34 archivos
+  `/.well-known/ai-catalog.json` reales traen **21 entradas A2A entre todos, 19 hosts**, y casi
+  siempre el dominio del propio catálogo. El `ai-catalog.json` **no lista agentes ajenos**: es una
+  autodeclaración, un host por archivo, igual que la tarjeta. Construir un parser contra esa creencia
+  habría dado ~75 hosts, la mayoría ya descubiertos.
+  Lo que sí lista a terceros es el **registro oficial de MCP**: 20.000 servidores recorridos (tope de
+  la medición, no el final), 17.377 con endpoint HTTP real, **6.051 hosts distintos** y sólo 92 en
+  plataformas efímeras.
+  → *La trampa es la de `openagreements.org` generalizada: **ese registro es de MCP, no de A2A**. Un
+  host de ahí es la HIPÓTESIS de que además publique tarjeta A2A. Medido sobre 120 hosts: **13 la
+  publican (10,8%)**, y la muestra está sesgada hacia `*.ai`, así que 10,8% es un TECHO, no un
+  promedio. A ese techo, 6.051 hosts valen ~650 descubiertas nuevas **sin construir ningún riel**. El
+  candidato lleva `fuente: registro-mcp-oficial` porque acá un `sin-tarjeta` es el resultado NORMAL:
+  sin esa marca, nueve de cada diez parecen un sembrador roto.*
+  → *Y no se le habla MCP a nadie. Alcanzar a los 6.051 como agentes —no sólo a los que además son
+  A2A— exige un **riel MCP** construido y probado en esta casa. Eso es alcance, no un parser, y es
+  decisión de Nicholas.*
   → *La búsqueda de código de GitHub topa en 1.000 por consulta, así que el padrón sigue siendo una
   MUESTRA, no el censo de las tarjetas A2A publicadas.*
 - **El riel de salida (construido, NX-RED-4; `src/correo/riel-a2a.js`, ARQUITECTURA §4.17).** La otra
