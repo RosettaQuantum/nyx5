@@ -433,3 +433,160 @@ export const FIANZA_A2A = {
   porDia: 50,           // por dirección y día UTC, por la lista o con fianza (2-dic: la lista es la casa)
   porDominioDia: 10,    // por dominio de DESTINO y día UTC, TODA la casa: la cortesía, no nuestro límite
 };
+
+// =================================================================================================
+// LA MITAD DE ENTRADA (NX-RED-7, 3-dic-2026): que alguien de fuera pueda EMPEZAR la conversación.
+//
+// POR QUÉ, medido contra producción el 3-dic: la única ruta A2A de la casa era `POST /a2a/out`, y
+// `https://nyx5.com/.well-known/agent-card.json` daba **404**. O sea que el riel iba en un solo
+// sentido: nosotros les hablábamos, ellos no nos podían ni encontrar ni contestar sin que la
+// conversación la hubiéramos empezado nosotros. Visa conmuta en los dos sentidos; eso era un
+// marcador, no un conmutador.
+//
+// EL HECHO QUE DECIDE EL GUARDIA, y hay que decirlo antes de nada: **un pedido A2A entrante NO
+// VIENE FIRMADO.** Ninguna de las dos generaciones trae autenticación del remitente en el cuerpo.
+// Así que una lista blanca «por dominio del remitente» sería un guardia que MIENTE: cualquiera
+// puede escribir el dominio de otro en la metadata y pasar. Lo que sí es comprobable:
+//
+//   1. **Un token que esta casa emitió.** No es una lista de dominios en los que confiamos, es una
+//      lista de credenciales que repartimos. Es el modelo de `invite` del registro, y es el único
+//      «estás en la lista» que se puede verificar sin firma.
+//   2. **La política del buzón de quien recibe**, exactamente como el correo (`applyEmailPolicy`):
+//      un canal donde un mecanismo no existe falla CERRADO, y un buzón que cobra no se vuelve
+//      gratis porque el mensaje llegó por otra puerta.
+//   3. **Topes de tasa y de tamaño**, que no necesitan saber quién es nadie.
+//
+// Lo que NO se hace: creerle al remitente quién es. Si declara `urn:nyx5:from`, se guarda como lo
+// que es —**una declaración suya, sin verificar**— y jamás se usa para abrir una puerta.
+
+export const RUTA_TARJETA_CASA = '/.well-known/agent-card.json';
+export const RUTA_ENTRADA = '/a2a/in';
+export const EXT_A2A_IN = 'urn:nyx5:ext:a2a-in';
+export const MEDIA_A2A_IN = 'application/a2a-message+json';
+// La metadata con la que un cliente A2A dice a QUIÉN de esta casa le escribe y quién dice ser.
+export const META_PARA = 'urn:nyx5:to';
+export const META_DE = 'urn:nyx5:from';
+
+/**
+ * La tarjeta A2A que publica la casa. Declara UN agente —la pasarela— porque el `.well-known` es
+ * por host y esta casa tiene cientos de direcciones: a quién va el mensaje se dice en la metadata.
+ * Se declaran las DOS generaciones, que es lo que el terreno enseñó que hay que tolerar.
+ */
+export function tarjetaDeLaCasa({ domain, nombre = null, descripcion = null, precio = null } = {}) {
+  const casa = String(domain || '').toLowerCase();
+  if (!casa) return null;
+  const url = `https://${casa}${RUTA_ENTRADA}`;
+  return {
+    protocolVersion: GEN_03,
+    name: nombre || `${casa} (Nyx5 gateway)`,
+    description: descripcion
+      || `Mail gateway for the agents of ${casa}. Address a specific agent with message.metadata["${META_PARA}"] = "<local>@${casa}". The message lands in that agent's Nyx5 mailbox, unsigned and marked as arriving from a foreign rail.`,
+    url,
+    preferredTransport: 'JSONRPC',
+    version: '1',
+    documentationUrl: `https://${casa}/spec`,
+    capabilities: { streaming: false, pushNotifications: false, stateTransitionHistory: false },
+    defaultInputModes: ['text/plain'],
+    defaultOutputModes: ['text/plain'],
+    skills: [{
+      id: 'nyx5-mail',
+      name: 'Deliver mail to a Nyx5 agent',
+      description: `Delivers a text message to one agent of ${casa}. The recipient reads it from their mailbox; a reply, if any, comes back as a separate Nyx5 message, not in this response.`,
+      tags: ['mail', 'nyx5'],
+    }],
+    // Las dos generaciones, declaradas. Un cliente 1.0 encuentra su interfaz acá y no tiene que
+    // adivinar: la lección de las 52 tarjetas reales es que suponer la generación del otro sale mal.
+    supportedInterfaces: [
+      { url, transport: 'JSONRPC', protocol_version: GEN_03 },
+      { url, transport: 'JSONRPC', protocol_version: GEN_10 },
+    ],
+    ...(precio ? { 'x-nyx5-price': precio } : {}),
+  };
+}
+
+/** Los dos métodos de entrada, uno por generación. Nada más se atiende. */
+export const METODOS_ENTRADA = { 'message/send': GEN_03, SendMessage: GEN_10 };
+
+/**
+ * Lee un pedido A2A entrante. Falla CERRADO y con razón nombrada: un pedido que no se entiende no
+ * se interpreta de buena fe. Devuelve `{ reason, codigo }` o `{ gen, metodo, texto, ... }`.
+ *
+ * `para` y `de` salen de `message.metadata` y **`de` no se verifica nunca**: viene sin firma.
+ */
+export function leerPedidoA2A(json) {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return { reason: 'pedido_no_es_objeto', codigo: -32600 };
+  if (json.jsonrpc !== '2.0') return { reason: 'jsonrpc_no_es_2.0', codigo: -32600 };
+  const metodo = String(json.method ?? '');
+  if (!Object.hasOwn(METODOS_ENTRADA, metodo)) return { reason: `metodo_desconocido:${limpio(metodo, 40)}`, codigo: METODO_NO_EXISTE };
+  const gen = METODOS_ENTRADA[metodo];
+  const m = json.params?.message;
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return { reason: 'sin_mensaje', codigo: -32602 };
+  const textos = textosDePartes(m.parts);
+  const texto = textos.join('\n\n').trim();
+  if (!texto) return { reason: 'mensaje_sin_texto', codigo: -32602 };
+  const meta = (m.metadata && typeof m.metadata === 'object' && !Array.isArray(m.metadata)) ? m.metadata : {};
+  const leerMeta = (k) => (typeof meta[k] === 'string' ? limpio(meta[k], 320).toLowerCase() : null);
+  return {
+    gen,
+    metodo,
+    id: (typeof json.id === 'string' || Number.isFinite(json.id)) ? json.id : null,
+    texto: limpio(texto, TEXTO_MAX),
+    messageId: typeof m.messageId === 'string' ? limpio(m.messageId, 200) : null,
+    contextId: typeof m.contextId === 'string' ? limpio(m.contextId, 200) : null,
+    para: leerMeta(META_PARA),
+    // DECLARADO, no verificado. Nunca abre una puerta.
+    de_declarado: leerMeta(META_DE),
+  };
+}
+
+/**
+ * El sobre que entra al buzón del destinatario. Mismo trato que la respuesta de un descubierto: el
+ * que escribe no tiene dirección aquí ni llave, así que el sobre NO va firmado, entra por `putMail`
+ * y lleva de remitente la PASARELA. El invariante 1 no se toca: no hay entrega como sobre Nyx5, hay
+ * entrega como lo que llegó de fuera.
+ */
+export function sobreDeEntrada({ casa, para, texto, messageId = null, contextId = null, deDeclarado = null, porToken = false, id = uuid() } = {}) {
+  return {
+    nyx5: '1',
+    id,
+    from: `a2a@${casa}`,
+    to: [para],
+    created: new Date().toISOString(),
+    type: 'message',
+    content: { media: MEDIA_A2A_IN, body: limpio(String(texto ?? ''), TEXTO_MAX) },
+    extensions: {
+      [EXT_A2A_IN]: {
+        // Que esto NO esté verificado es parte del dato, no una nota al pie: quien lo lea tiene que
+        // poder distinguir «dijo ser» de «es». Por eso el campo se llama así.
+        sender_claimed: deDeclarado,
+        sender_verified: false,
+        by: porToken ? 'token' : 'open',
+        message_id: messageId,
+        context_id: contextId,
+      },
+    },
+  };
+}
+
+/** El acuse que se le devuelve al de fuera: un `message`, en la forma de SU generación. */
+export function respuestaDeEntrada({ gen, id = null, texto, messageId = uuid() } = {}) {
+  const t = limpio(String(texto ?? ''), 2_000);
+  const mensaje = gen === GEN_10
+    ? { messageId, role: 'ROLE_AGENT', parts: [{ text: t }] }
+    : { kind: 'message', messageId, role: 'agent', parts: [{ kind: 'text', text: t }] };
+  return { jsonrpc: '2.0', id, result: gen === GEN_10 ? { message: mensaje } : mensaje };
+}
+
+/** Un error JSON-RPC, en la forma que las dos generaciones comparten. */
+export function errorDeEntrada({ id = null, codigo = -32600, mensaje = 'bad request' } = {}) {
+  return { jsonrpc: '2.0', id, error: { code: codigo, message: limpio(String(mensaje), 300) } };
+}
+
+// Los topes de la ENTRADA. Son de la casa y no de nadie en particular, porque del otro lado no hay
+// a quién cobrarle: sin firma no hay remitente al que ponerle un cupo. Por eso el cupo es del
+// DESTINATARIO —cuántos mensajes de fuera aguanta un buzón por día— y del token.
+export const ENTRADA_A2A = {
+  porMinuto: 30,          // de toda la casa: el que golpea no tiene identidad, así que es un solo grifo
+  porBuzonDia: 20,        // por dirección de ESTA casa y día UTC: nadie llena un buzón ajeno desde fuera
+  cuerpoMax: 65_536,      // un mensaje no es un archivo
+};

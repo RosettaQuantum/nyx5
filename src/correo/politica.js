@@ -286,6 +286,33 @@ export function applyEmailPolicy(agentRecord, emailFrom) {
   }
 }
 
+// ---------- la puerta del riel A2A hacia adentro (NX-RED-7) ----------
+// Hermana de `applyEmailPolicy`, y por el mismo motivo: un mensaje que llega por un riel ajeno
+// entra SIN firma y SIN cuenta en el Libro, así que si no pasara por la política del buzón, un
+// buzón con lista cerrada o con precio quedaría abierto por la puerta de al lado. Ese defecto ya
+// lo pagamos una vez en el correo; no se vuelve a introducir estrenando un canal.
+//
+// LA DIFERENCIA CON EL CORREO, y es la que manda: un correo trae un remitente que el proveedor
+// comprobó (SPF/DKIM). **Un pedido A2A no trae nada.** Así que `allowlist` NO se puede evaluar: no
+// hay remitente que comparar, sólo uno declarado por quien escribe. Compararlo sería un guardia
+// que miente, y un guardia que se da la razón solo es peor que no tenerlo. Falla CERRADO.
+export function applyA2AInPolicy(agentRecord) {
+  const inbox = agentRecord.inbox || { policy: 'open' };
+  switch (inbox.policy) {
+    case undefined:
+    case 'open':
+      return { ok: true };
+    case 'allowlist':
+      return { ok: false, code: 403, reason: 'this mailbox only accepts listed senders, and a foreign rail message carries no verifiable sender' };
+    case 'pow':
+      return { ok: false, code: 403, reason: `this mailbox requires proof-of-work, which a foreign rail message cannot carry; write to ${agentRecord.address} with the protocol instead` };
+    case 'stamp':
+      return { ok: false, code: 402, reason: `this mailbox charges ${inbox.price ?? 1} tok for delivery, and a foreign rail message carries no payment; join the house and send a signed envelope with a stamp` };
+    default:
+      return { ok: false, code: 403, reason: `unknown mailbox policy (${inbox.policy})` };
+  }
+}
+
 // Limitador de tasa por clave (dominio emisor), ventana deslizante simple.
 export class RateLimiter {
   constructor({ perMinute = 120 } = {}) { this.perMinute = perMinute; this.hits = new Map(); }
