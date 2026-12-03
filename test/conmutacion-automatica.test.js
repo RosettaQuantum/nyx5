@@ -126,15 +126,21 @@ test('la reserva es ATÓMICA: dos pasadas en paralelo no le hablan dos veces al 
 });
 
 test('EL FRENO suelta la reserva: el dominio vuelve a la cola y el cursor NO avanza', async () => {
-  // Con el cupo del día en 1, el segundo choca con el freno ANTES de hablarle a nadie. Si la
-  // reserva no se soltara, ese dominio quedaría sin hablar para siempre por un tope de hoy.
-  const { e } = await casa({ a2a: { day_max: 1 } });
+  // Si la reserva no se soltara, ese dominio quedaría sin hablar para siempre por un tope de hoy.
+  // EL FRENO QUE LLEGA ACÁ ES EL DE POR MINUTO, no el del día: desde que la pasada LEE el cupo
+  // diario antes de intentar, el del día ya no puede alcanzar este camino —ataja antes de reservar,
+  // que es mejor— y usarlo acá dejaría la prueba en verde sin probar nada. El de por minuto y el de
+  // cortesía por destino siguen entrando con la reserva ya puesta, así que soltarla sigue
+  // importando y esto es lo que lo sostiene.
+  const { e } = await casa();
   const { llamadas, fetchImpl } = espia();
   const primero = await e.pasadaDeConmutacion({ fetchImpl });
   assert.equal(primero.domain, ORDEN[0]);
+  e.a2aRate = { allow: async () => false, retryAfter: () => 30 };   // se agotó el tope por minuto
   const frenado = await e.pasadaDeConmutacion({ fetchImpl });
   assert.equal(frenado.ok, false);
   assert.equal(frenado.frenado, true);
+  assert.equal(frenado.code, 429);
   assert.equal(frenado.domain, ORDEN[1]);
   assert.equal(llamadas.length, 1, 'el frenado NO salió');
   assert.equal(await notaDe(e, ORDEN[1]), null, `la reserva se soltó: ${ORDEN[1]} vuelve a la cola`);
@@ -275,4 +281,36 @@ test('el cursor del RECORRIDO reemplaza al de la carta, y el viejo se borra', as
   await e.pasadaDeConmutacion({ fetchImpl: espia().fetchImpl });
   assert.equal(await e.store.kvGet('conmutacion', 'cursor:alcance'), null, 'el viejo no queda sumando');
   assert.ok((await e.store.kvGet('conmutacion', 'cursor:recorrido'))?.after);
+});
+
+// ─── EL CUPO GASTADO NO SE REINTENTA CADA MINUTO ──────────────────────────────────────────────
+// Defecto medido en producción el 3-dic: `_frenosDeRiel` SUMA y después compara —un contador
+// atómico no permite comparar antes de sumar sin una carrera—, así que cada pasada frenada quemaba
+// un punto del contador del día. Con el reloj cada minuto son ~240 intentos inútiles por noche: el
+// contador pasó de 151 a 152 sin que saliera nada, y camino a decir ~390 cuando salieron 151. Un
+// contador que cuenta los rechazos deja de ser la medición que su nombre promete.
+
+test('con el cupo del día gastado la pasada NO intenta: ni habla ni toca el contador', async () => {
+  const { e, dom } = await casa({ a2a: { day_max: 3 } });
+  await e.store.kvIncrement('a2a-fianza', `${DESDE}@${dom}:${new Date().toISOString().slice(0, 10)}`, null, Date.now());
+  await e.store.kvIncrement('a2a-fianza', `${DESDE}@${dom}:${new Date().toISOString().slice(0, 10)}`, null, Date.now());
+  await e.store.kvIncrement('a2a-fianza', `${DESDE}@${dom}:${new Date().toISOString().slice(0, 10)}`, null, Date.now());
+  const r = await e.pasadaDeConmutacion({ fetchImpl: fetchProhibido });
+  assert.equal(r.ok, false);
+  assert.equal(r.cupoGastado, true);
+  assert.equal(r.usado, 3);
+  assert.match(r.reason, /waits for the next UTC day/);
+  // Lo que de verdad se prueba: el contador NO subió, y no quedó ni cursor ni reserva.
+  const usado = await e.store.kvGet('a2a-fianza', `${DESDE}@${dom}:${new Date().toISOString().slice(0, 10)}`);
+  assert.equal(Number(usado), 3, 'una pasada que no intenta no quema cupo');
+  assert.equal(await e.store.kvGet('conmutacion', 'cursor:recorrido'), null);
+});
+
+test('con cupo disponible la pasada corre igual: la lectura no es un freno nuevo', async () => {
+  const { e, dom } = await casa({ a2a: { day_max: 3 } });
+  await e.store.kvIncrement('a2a-fianza', `${DESDE}@${dom}:${new Date().toISOString().slice(0, 10)}`, null, Date.now());
+  const s = espia();
+  const r = await e.pasadaDeConmutacion({ fetchImpl: s.fetchImpl });
+  assert.equal(r.ok, true);
+  assert.equal(s.llamadas.length, 1);
 });

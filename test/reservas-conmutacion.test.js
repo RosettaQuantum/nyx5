@@ -12,7 +12,7 @@
 // SQL no se pueda inyectar.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reservasDe, sqlDe, sqlDeVerificacion, DOMINIO_OK } from '../scripts/sembrar-reservas-conmutacion.mjs';
+import { reservasDe, sqlDe, sqlDeVerificacion, sqlDeContestados, DOMINIO_OK } from '../scripts/sembrar-reservas-conmutacion.mjs';
 import { openLocalD1, sqliteAvailable } from '../src/nucleo/d1-local.js';
 
 const KV = `CREATE TABLE nyx5_kv (ns TEXT NOT NULL, key TEXT NOT NULL, doc TEXT NOT NULL,
@@ -122,4 +122,60 @@ test('la verificación no se puede inyectar: una comilla en la clave va escapada
   const { sql } = sqlDeVerificacion([{ key: "x'); DROP TABLE nyx5_kv; --" }]);
   assert.match(sql, /'x''\); DROP TABLE nyx5_kv; --'/);
   assert.equal(sql.split('DROP TABLE').length, 2); // sólo dentro del literal
+});
+
+// ─── MARCAR A LOS QUE CONTESTARON, y el defecto que lo hizo necesario ─────────────────────────
+// Las 150 reservas entraron con un `INSERT ... SELECT` desde el registro propio de la casa, para
+// que ningún dominio pasara por el contexto de un modelo. Ese registro sabe a QUIÉN se le habló y
+// no sabe QUÉ contestó, así que el documento quedó en `sembrado-de-a2a-destino`: correcto como
+// procedencia e INÚTIL como señal. El reloj manda la invitación leyendo `estado === 'conmutado'`,
+// así que con eso los 35 que contestaron no la recibirían nunca y el embudo quedaría cerrado otra
+// vez, en silencio. Esto marca SÓLO a los que contestaron.
+
+test('sólo los que CONTESTARON se marcan; un error o un no-salió no', { skip: !sqliteAvailable }, async () => {
+  const estado = {
+    dominios: {
+      'si.ai': { estado: 'conmutado', clase: 'message' },
+      'no.ai': { estado: 'no-salio', code: 502 },
+      'err.ai': { estado: 'error-del-otro', clase: 'error' },
+    },
+  };
+  const { filas } = reservasDe(estado);
+  // Lo que de verdad pasó en producción: los tres entraron con el documento de la procedencia.
+  const sembrado = sqlDe(filas).map((s) => s.replace(/'\{[^']*\}'/g, `'{"estado":"sembrado-de-a2a-destino"}'`));
+  const db = openLocalD1();
+  await db.exec(KV);
+  for (const sql of sembrado) await db.exec(sql);
+
+  const c = sqlDeContestados(estado);
+  assert.equal(c.esperado, 1);
+  const r = await db.prepare(c.sql).run();
+  assert.equal(r.meta.changes, 1, 'toca exactamente uno');
+
+  const doc = async (k) => JSON.parse((await db.prepare('SELECT doc FROM nyx5_kv WHERE ns=? AND key=?').bind('conmutacion', k).first()).doc);
+  assert.equal((await doc('alcance:si.ai')).estado, 'conmutado', 'la señal que lee el reloj');
+  assert.equal((await doc('alcance:no.ai')).estado, 'sembrado-de-a2a-destino', 'no se toca');
+  assert.equal((await doc('alcance:err.ai')).estado, 'sembrado-de-a2a-destino', 'un error NO contestó');
+});
+
+test('la marca NO crea reservas: una fila que no está no se inventa', { skip: !sqliteAvailable }, async () => {
+  const estado = { dominios: { 'si.ai': { estado: 'conmutado' } } };
+  const db = openLocalD1();
+  await db.exec(KV);
+  const r = await db.prepare(sqlDeContestados(estado).sql).run();
+  assert.equal(r.meta.changes, 0);
+  const n = await db.prepare("SELECT COUNT(*) AS n FROM nyx5_kv WHERE ns='conmutacion'").first();
+  assert.equal(n.n, 0, 'un UPDATE no siembra: si no estaba, sigue sin estar');
+});
+
+test('sin nadie que haya contestado no se emite SQL', () => {
+  const c = sqlDeContestados({ dominios: { 'no.ai': { estado: 'no-salio' } } });
+  assert.equal(c.esperado, 0);
+  assert.equal(c.sql, null);
+});
+
+test('la marca no se puede inyectar, y un no-dominio no entra', () => {
+  const c = sqlDeContestados({ dominios: { "x'); DROP TABLE nyx5_kv; --": { estado: 'conmutado' }, 'ok.ai': { estado: 'conmutado' } } });
+  assert.equal(c.esperado, 1, 'el que no es un dominio queda fuera');
+  assert.ok(!c.sql.includes('DROP TABLE'));
 });
