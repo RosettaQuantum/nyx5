@@ -17,6 +17,9 @@
 //   NYX5_MEDIDOR       'on' para el medidor (atiende pedidos de medición sin modelo; exige NYX5_VAULT_KEY)
 //   NYX5_DISCOVER      'on' para el descubridor (POST /admin/descubrir y GET /descubiertos; NX-RED-1)
 //   NYX5_A2A_OUT       'on' para hablarle a un descubierto por su riel (POST /a2a/out; NX-RED-4)
+//   NYX5_A2A_RELE      'on' para que la casa releve entre dos agentes de FUERA (NX-RED-9). Exige
+//                      token de entrada Y el riel de salida encendido: nunca releva por la puerta
+//                      abierta, y con la salida apagada tampoco sale.
 //   NYX5_A2A_SENDERS   direcciones que hablan por el riel ajeno sin fianza (coma); `*` = toda
 //                      dirección DE ESTA CASA, subagentes incluidos (decisión de Nicholas, 2-dic)
 //   NYX5_A2A_BOND      'off' cierra el camino con fianza  ·  NYX5_A2A_BOND_MIN  el mínimo en tokens
@@ -191,7 +194,12 @@ function estafetaDesde(env) {
       // wrangler.toml, y se rotan como cualquier otro.
       in: cfg('A2A_IN') === 'on',
       in_tokens: String(cfg('A2A_IN_TOKENS') || '').split(','),
-      in_open: cfg('A2A_IN_OPEN') === 'on' },
+      in_open: cfg('A2A_IN_OPEN') === 'on',
+      // EL RELÉ (NX-RED-9): que esta casa le hable a un tercero por pedido de otro tercero.
+      // Perilla SEPARADA de `in` a propósito: encender la entrada es aceptar correo para los
+      // nuestros, y relevar es prestarle el dominio a un desconocido para hablarle a alguien que
+      // no nos pidió nada. Son dos decisiones y nunca se toman juntas. Apagada.
+      rele: cfg('A2A_RELE') === 'on' },
     log: (...a) => console.log(...a),
   });
   return instancia;

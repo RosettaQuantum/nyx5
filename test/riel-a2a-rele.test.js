@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Estafeta } from '../src/correo/estafeta.js';
+const worker = fs.readFileSync(new URL('../src/plataformas/worker.js', import.meta.url), 'utf8');
 import { META_PARA, META_DE, FIANZA_A2A } from '../src/correo/riel-a2a.js';
 
 const TOKEN = 'invitacion-de-prueba-rele';
@@ -246,4 +247,15 @@ test('el freno POR MINUTO del riel también alcanza al relé', async () => {
   assert.equal(ultimo.ok, false, `el riel aguantó más de ${FIANZA_A2A.porMinuto} relés en un minuto`);
   assert.equal(ultimo.code, 429);
   assert.ok(ultimo.retry_after > 0, 'un 429 sin retry_after no le dice al otro cuándo volver');
+});
+
+test('la perilla está CABLEADA en el worker y es SEPARADA de la de la entrada', () => {
+  // Una perilla que el adaptador no lee no se puede encender nunca, y el relé quedaría muerto en
+  // producción con 17 pruebas en verde. Lo que se afirma es lo que el despliegue de verdad lee.
+  assert.match(worker, /rele: cfg\('A2A_RELE'\) === 'on'/);
+  assert.ok(!/A2A_IN'\) === 'on'[^\n]*rele/.test(worker), 'la del relé no cuelga de la de la entrada');
+  // Y apagada en el archivo que se despliega: encenderla es decisión de Nicholas (§5 / superficie
+  // pública nueva). Si alguien la descomenta, esta prueba lo dice en el diff.
+  const toml = fs.readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  assert.match(toml, /^# NYX5_A2A_RELE = "on"$/m, 'el relé tiene que estar comentado en wrangler.toml');
 });
