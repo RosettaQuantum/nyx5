@@ -167,9 +167,16 @@ export class Estafeta {
     // fianza para el resto), pero con lista PROPIA: la de correo la aprobó Nicholas el 11-sep para
     // escribirle a personas, y reusarla aquí ensancharía en silencio un permiso que dio para otra
     // cosa.
+    const remitentesA2A = (a2a.senders || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
     this.a2a = {
       enabled: a2a.enabled === true,
-      senders: new Set((a2a.senders || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean)),
+      // `*` = toda dirección DE ESTA CASA, sus subagentes incluidos (un subagente es
+      // `claude.nicholas@<casa>`, o sea el mismo dominio). Decisión de Nicholas del 2-dic-2026.
+      // El dominio se compara contra el de la casa y NUNCA se acepta el de otra: la dirección del
+      // remitente la probó una firma en `_authenticate`, pero una casa federada no es esta casa, y
+      // dejarle el camino gratis sería regalarle el dominio de salida a quien no responde por él.
+      todos: remitentesA2A.includes('*'),
+      senders: new Set(remitentesA2A.filter((x) => x !== '*')),
       bond: a2a.bond !== false,
       bondMin: Number.isInteger(a2a.bond_min) && a2a.bond_min > 0 ? a2a.bond_min : FIANZA_A2A.minimo,
     };
@@ -2641,7 +2648,7 @@ export class Estafeta {
 
     // La puerta: la lista escribe gratis, el resto pone fianza. Va PRIMERO, igual que en el correo,
     // para que quien no tiene permiso no aprenda nada del resto del camino.
-    const porLista = this.a2a.senders.has(remitente);
+    const porLista = this.a2a.senders.has(remitente) || (this.a2a.todos && remitente.endsWith(`@${this.domain}`));
     let fianza = null;
     if (!porLista) {
       const f = await this._fianzaDeRiel(remitente, bond);
@@ -2661,7 +2668,7 @@ export class Estafeta {
 
     // Los frenos van DESPUÉS de validar el destino, por la misma razón que en el correo: un dominio
     // mal escrito no es un envío y no puede comerle el cupo a quien sí puso fianza.
-    const frenos = await this._frenosDeRiel(remitente, dom, { conFianza: !!fianza });
+    const frenos = await this._frenosDeRiel(remitente, dom);
     if (!frenos.ok) return { ok: false, code: frenos.code, reason: frenos.reason, ...(frenos.code === 429 ? { retry_after: this.a2aRate.retryAfter() } : {}) };
 
     // EL RASTRO VA ANTES DE LA PETICIÓN, y acá importa más que en el correo: un timeout no
@@ -2717,21 +2724,23 @@ export class Estafeta {
   }
 
   // Tres frenos, y el tercero es el que de verdad define esta puerta.
-  async _frenosDeRiel(remitente, dominio, { conFianza } = {}) {
-    // El de por minuto y el del día son DEL REMITENTE y sólo sobre el camino con fianza: a la lista
-    // no se le cambia el caudal, igual que en el correo.
-    if (conFianza) {
-      if (!await this.a2aRate.allow(remitente)) {
-        return { ok: false, code: 429, reason: `rate limit for ${remitente} on the a2a rail (${FIANZA_A2A.porMinuto} per minute)` };
-      }
-      if (this.store.kvIncrement) {
-        const ahora = now();
-        const dia = iso(ahora).slice(0, 10);
-        try {
-          const n = await this.store.kvIncrement('a2a-fianza', `${remitente}:${dia}`, (Math.floor(ahora / 86_400_000) + 2) * 86_400_000, ahora);
-          if (n > FIANZA_A2A.porDia) return { ok: false, code: 403, reason: `this address reached its quota of ${FIANZA_A2A.porDia} bonded a2a messages per UTC day` };
-        } catch (e) { this.log(`cupo a2a afianzado de ${remitente}: ${e.message}`); }
-      }
+  async _frenosDeRiel(remitente, dominio) {
+    // El de por minuto y el del día son DEL REMITENTE y valen para TODOS, lista incluida. Nacieron
+    // sólo sobre el camino afianzado, con el argumento de que a una lista corta y nombrada a mano
+    // no se le cambia el caudal. **Ese argumento se murió el 2-dic-2026**, cuando Nicholas decidió
+    // que la lista es toda la casa: dejarlos ahí habría significado que ampliar la lista BORRABA
+    // los dos únicos frenos de volumen, y en la misma respuesta él dijo que los topes se quedan.
+    // Una perilla que al girarla apaga otra en silencio no es una decisión, es un accidente.
+    if (!await this.a2aRate.allow(remitente)) {
+      return { ok: false, code: 429, reason: `rate limit for ${remitente} on the a2a rail (${FIANZA_A2A.porMinuto} per minute)` };
+    }
+    if (this.store.kvIncrement) {
+      const ahora = now();
+      const dia = iso(ahora).slice(0, 10);
+      try {
+        const n = await this.store.kvIncrement('a2a-fianza', `${remitente}:${dia}`, (Math.floor(ahora / 86_400_000) + 2) * 86_400_000, ahora);
+        if (n > FIANZA_A2A.porDia) return { ok: false, code: 403, reason: `this address reached its quota of ${FIANZA_A2A.porDia} a2a messages per UTC day` };
+      } catch (e) { this.log(`cupo a2a diario de ${remitente}: ${e.message}`); }
     }
     // EL TOPE POR DOMINIO DE DESTINO SÍ VALE PARA TODOS, LISTA INCLUIDA, y es a propósito: no nos
     // protege a nosotros, protege al que recibe. Contestarnos le cuesta plata (del otro lado hay un

@@ -65,7 +65,7 @@ src/nucleo/keccak.js     Keccak-256 (el de Ethereum, NO sha3-256) en JS puro; sr
 docs/interop/            mapeos contra otros protocolos (ap2.md, x402.md) con la regla de los cuatro veredictos
 test/                    correo · libro · registro · invariantes+D1 · indice · concurrencia · altos ·
                          diferidos · aval · email · mcp · unirse · verifica · tareas · instrumentacion ·
-                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · descubridor · email-fianza · fuente-de-dominios · riel-a2a · riel-a2a-casa -> `npm test` (848)
+                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · descubridor · email-fianza · fuente-de-dominios · riel-a2a · riel-a2a-casa -> `npm test` (852)
 test/_migraciones.js     todas las migraciones en orden (agregar una .sql no exige tocar cada suite)
 scripts/fuente-de-dominios.mjs  LA FUENTE DE DOMINIOS (NX-RED-3, 2-dic-2026): de dónde salen los dominios que el descubridor mira. Sólo hosts que alguien publicó LITERALMENTE (la tarjeta de un repo público declara su endpoint, el repo `x/x.github.io` ES ese host, el `homepage` del repo). No se deriva el apex, no se quita el `www`, no entran los compartidos ni los túneles efímeros, y lo propio se lista. Padrón acumulativo en `scripts/fuente-de-dominios.json`
 scripts/sembrar-descubrimiento.mjs  del padrón a la cifra D: le pide `POST /admin/descubrir` a la casa de a uno. D se lee de `GET /descubiertos` ANTES y DESPUÉS; los `found` de las respuestas NO son D
@@ -76,7 +76,7 @@ docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y p
 ## Comandos
 
 ```
-npm test                 # 848 pruebas, todas deben pasar antes de cualquier commit
+npm test                 # 852 pruebas, todas deben pasar antes de cualquier commit
 npm run revision         # revisión adversarial automatizable contra una casa local (scripts/revision-adversarial.md)
 node demo/edge-local.mjs # el código del edge sobre NODE (CSP, parseo, HEAD). NO es workerd: ver trampas
 npx wrangler dev --port 8790 --local   # el Worker en workerd REAL (.dev.vars + d1 execute --local)
@@ -1228,3 +1228,22 @@ de tarjeta mal puesta —ni una generación equivocada ni un agente ausente, sin
 declarado como A2A**— y el reintento no puede arreglarla ni debe intentarlo: hablarle MCP a algo que
 publicó una interfaz A2A sería adivinar el protocolo de un tercero, el mismo error que rechazar
 `HTTP+JSON` evita. Queda declarado y sin hacer.
+
+**La lista del riel es TODA LA CASA, y ampliarla NO podía apagar los topes (2-dic-2026, decisión de
+Nicholas).** `NYX5_A2A_SENDERS=*` significa toda dirección de ESTA casa y sus subagentes (un
+subagente es `claude.<dueño>@<casa>`: mismo dominio). Dos cosas que no hay que romper:
+- **El comodín se compara contra el dominio de la casa, nunca contra otro.** La firma de
+  `_authenticate` prueba QUIÉN es el remitente, no que responda por este dominio; una casa federada
+  que heredara el camino gratis sería nuestro dominio de salida en manos de quien no responde por
+  él. Recibe el mismo 403 que cualquier desconocido.
+- **Los topes por minuto (6) y por día (50) pasaron a valer para TODOS.** Nacieron sólo sobre el
+  camino afianzado, con el argumento de que a una lista corta no se le cambia el caudal; con la
+  lista siendo la casa, dejarlos ahí habría hecho que **ampliar la lista apagara los dos únicos
+  frenos de volumen** — en la misma respuesta en que él dijo que los topes se quedan. Una perilla
+  que al girarla apaga otra en silencio no es una decisión, es un accidente.
+**Dos mutaciones en silencio, las dos declaradas en vez de tapadas**: el `*` guardado como si fuera
+una dirección no rompe nada hoy (ninguna dirección válida se llama así), pero `senders` promete ser
+«las direcciones que la casa nombró a mano» y cualquier panel o validador futuro la recorrería — se
+prueba eso. Y **el cupo del DÍA estaba sin probar desde que nació**, porque llegar a 50 envíos
+reales cuesta nueve minutos de reloj con el tope de 6 por minuto: la prueba PREPARA el contador en
+el almacén —donde el cupo vive— y mide el único envío que importa, el que lo pasa.
