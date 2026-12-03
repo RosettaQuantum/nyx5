@@ -4,11 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   TEXTO, pendientesDe, esTopeDelDia, esTopeDeCortesia, anotar, conmutar,
-  RESULTADOS, lineaDeResumen, CARTAS, yaEnviada, dondeAnotar, pendientesDeInvitacion, porQueNoSale, etiquetaDeLinea,
+  RESULTADOS, lineaDeResumen, CARTAS, yaEnviada, dondeAnotar, pendientesDeInvitacion, porQueNoSale, etiquetaDeLinea, lineasDeCierre,
 } from '../scripts/conmutar-descubiertos.mjs';
 
 const sinDormir = async () => {};
@@ -292,4 +293,31 @@ test('el log no llama SALTADO a lo que PARÓ la pasada', () => {
   assert.notEqual(etiquetaDeLinea(null, cupo), etiquetaDeLinea(null, cortesia));
   assert.equal(etiquetaDeLinea({ estado: 'conmutado', clase: 'message' }), 'conmutado (message)');
   assert.equal(etiquetaDeLinea({ estado: 'no-salio' }), 'no-salio');
+});
+
+test('una pasada parada NO dice que sigue sola, porque nada la programa', () => {
+  // «Mañana sigue solo» era mentira: ningún cron llama a este script. El `crons` del worker corre
+  // cada minuto y no lo toca, y el estado sólo evita repetir destinatarios. Un log que afirma que
+  // algo va a pasar solo es la razón por la que un trabajo queda meses parado con todo en verde.
+  const l = lineasDeCierre({ parado: 'tope-del-dia', quedaron: 35 }, { carta: 'invitacion' });
+  assert.equal(l.length, 2);
+  assert.match(l[0], /quedaron 35 sin hablar/);
+  assert.match(l[1], /NADIE lo reanuda solo/);
+  assert.match(l[1], /--carta invitacion/, 'tiene que decir el comando exacto, con la carta');
+  for (const x of l) assert.ok(!/sigue solo|automátic|solo\./i.test(x), `no promete autonomía: ${x}`);
+});
+
+test('una pasada que NO paró no imprime nada de cierre', () => {
+  assert.deepEqual(lineasDeCierre({ parado: null, quedaron: 0 }), []);
+  assert.deepEqual(lineasDeCierre(undefined), []);
+});
+
+test('y nada en el repo programa esta pasada: si eso cambia, este test lo dice', () => {
+  // El guard que sostiene la afirmación de arriba. Si algún día se agenda de verdad, esta prueba
+  // se cae y obliga a cambiar el texto en el mismo commit, en vez de dejarlo mintiendo al revés.
+  const raiz = new URL('..', import.meta.url);
+  for (const f of ['wrangler.toml', 'src/plataformas/worker.js', 'package.json']) {
+    const txt = readFileSync(new URL(f, raiz), 'utf8');
+    assert.ok(!/conmutar-descubiertos/.test(txt), `${f} ahora programa la pasada: actualizá lineasDeCierre`);
+  }
 });
