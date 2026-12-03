@@ -279,7 +279,10 @@ export function normalizarA2A(card, { domain, source_url, fetched_at, sha256, by
 // La misma lógica vive en `leerCuerpo` de `src/libro/verifica.js` y no está compartida a
 // propósito: para compartirla hay que exportarla desde el árbitro de los escrows o mudarla a un
 // módulo nuevo, y ninguna de las dos cosas se hace de pasada en esta pieza. Está declarado.
-const leerAcotado = async (res, max) => {
+// Se EXPORTA desde el 3-dic-2026, cuando el riel MCP se volvió el tercer lector de cuerpos ajenos.
+// Lo de arriba sigue valiendo para `verifica.js` —que vive en el Libro y no se muda de pasada— pero
+// una TERCERA copia dentro de `src/correo/` ya no es una decisión declarada, es una copia.
+export const leerAcotado = async (res, max) => {
   if (!res.body || typeof res.body.getReader !== 'function') {
     const bytes = new TextEncoder().encode(String(await res.text()));
     return bytes.byteLength > max ? { grande: true } : { crudo: new TextDecoder().decode(bytes) };
