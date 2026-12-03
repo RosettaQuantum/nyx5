@@ -20,6 +20,7 @@
 //   NYX5_A2A_SENDERS   direcciones que hablan por el riel ajeno sin fianza (coma); `*` = toda
 //                      dirección DE ESTA CASA, subagentes incluidos (decisión de Nicholas, 2-dic)
 //   NYX5_A2A_BOND      'off' cierra el camino con fianza  ·  NYX5_A2A_BOND_MIN  el mínimo en tokens
+//   NYX5_A2A_DAY       cupo del día por dirección (sin decirlo, 50). Es un caudal: lo decide Nicholas
 //   NYX5_A2A_IN        'on' acepta mensajes de fuera por A2A (GET /.well-known/agent-card.json +
 //                      POST /a2a/in; NX-RED-7). Encenderlo NO decide quién pasa:
 //   NYX5_A2A_IN_TOKENS tokens de invitación que esta casa emitió (coma). SECRET, nunca en el toml
@@ -181,6 +182,9 @@ function estafetaDesde(env) {
     // así que vive en la configuración y se cambia sin desplegar.
     a2a: { enabled: cfg('A2A_OUT') === 'on', senders: String(cfg('A2A_SENDERS') || '').split(','),
       bond: cfg('A2A_BOND') !== 'off', bond_min: /^\d{1,9}$/.test(String(cfg('A2A_BOND_MIN') || '')) ? Number(cfg('A2A_BOND_MIN')) : undefined,
+      // `A2A_DAY` es el CAUDAL del día por dirección, y es de Nicholas igual que el precio: lo subió
+      // a 150 el 3-dic-2026. Sin decirlo, vale el 50 del código.
+      day_max: /^\d{1,9}$/.test(String(cfg('A2A_DAY') || '')) ? Number(cfg('A2A_DAY')) : undefined,
       // La mitad de ENTRADA (NX-RED-7). Interruptor propio y SEPARADO del de quién pasa: encender
       // el riel no es decidir quién entra, y con `in` encendido y ninguna de las otras dos dichas,
       // la puerta sigue cerrada. Los tokens son secretos de la casa: van como secret, nunca en

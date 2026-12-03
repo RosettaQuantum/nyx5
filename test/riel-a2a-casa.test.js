@@ -30,7 +30,7 @@ const CERRADO = 'speaking to foreign agents is closed in this house: only addres
 // Puertos declarados UNO A UNO: el guard de test/puertos.test.js le reserva a un contador un bloque
 // de 10 y esta suite levanta más, así que un contador la haría chocar (es el defecto que tumbó
 // `npm test` al escribir la fianza del correo).
-const P0 = 4960, P1 = 4950, P2 = 4951, P3 = 4952, P4 = 4953, P5 = 4954, P6 = 4955, P7 = 4956, P8 = 4957, P9 = 4958, P10 = 4959, P11 = 4869, P12 = 4870, P13 = 4872, P14 = 4873, P15 = 4874;
+const P0 = 4960, P1 = 4950, P2 = 4951, P3 = 4952, P4 = 4953, P5 = 4954, P6 = 4955, P7 = 4956, P8 = 4957, P9 = 4958, P10 = 4959, P11 = 4869, P12 = 4870, P13 = 4872, P14 = 4873, P15 = 4874, P16 = 4900;
 
 // Un descubierto REAL, de los que hay en producción: JSONRPC declarado, 0.3.
 const DESCUBIERTO = {
@@ -507,4 +507,50 @@ test('`*` no se guarda como si fuera una dirección: la lista explícita son dir
   t.after(() => e.stop());
   assert.equal(e.a2a.todos, true, 'el comodín se leyó');
   assert.deepEqual([...e.a2a.senders], ['uno@otra.test'], 'y el conjunto quedó con direcciones, nada más');
+});
+
+// ---------- el cupo del día es un CAUDAL, y lo decide Nicholas (3-dic-2026) ----------
+// Nació como constante en el código (50). El 3-dic la siembra del registro de MCP dejó D en 436 y a
+// 50/día la red entera tardaba ocho días en recibir su primer saludo, así que él lo subió a 150.
+// Lo que estas dos pruebas fijan no es el número —ése cambia sin desplegar— sino que la perilla
+// EXISTE y que girarla cambia lo que la puerta hace Y lo que la puerta DICE: un tope que corta en
+// 150 mientras su mensaje sigue diciendo 50 es el defecto de ponerle a una medición el nombre de
+// otra columna, trasladado a un texto que leen agentes de fuera.
+test('el cupo del día se configura, y el mensaje dice el número que de verdad cortó', async (t) => {
+  const { e, dom, url } = await casa(P15 + 6, { a2a: { senders: ['*'], day_max: 150 } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  assert.equal(e.a2a.porDia, 150, 'la casa toma el caudal de su configuración');
+  assert.notEqual(FIANZA_A2A.porDia, 150, 'y la prueba no se cae si el valor del código fuera el mismo');
+  const dia = new Date().toISOString().slice(0, 10);
+  const manana = (Math.floor(Date.now() / 86_400_000) + 2) * 86_400_000;
+  // Preparado en 50, que es el tope VIEJO: con el caudal nuevo, el envío 51 tiene que SALIR.
+  await e.store.kvIncrement('a2a-fianza', `${bot.address}:${dia}`, manana, Date.now(), FIANZA_A2A.porDia);
+  let pedidas = 0;
+  const fetchImpl = async () => { pedidas++; return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { kind: 'message', role: 'agent', parts: [{ text: 'ok' }] } }), { status: 200, headers: { 'content-type': 'application/json' } }); };
+  const paso = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'la 51 ahora sale', fetchImpl });
+  assert.equal(paso.ok, true, 'con 150 de caudal, el 51 ya no es el tope');
+  assert.equal(pedidas, 1);
+  // Y en 150 corta, con su propio número en el texto.
+  await e.store.kvIncrement('a2a-fianza', `${bot.address}:${dia}`, manana, Date.now(), 150 - FIANZA_A2A.porDia - 1);
+  const cortado = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'la 151', fetchImpl: fetchProhibido });
+  assert.equal(cortado.code, 403);
+  assert.match(cortado.reason, /quota of 150 a2a messages per UTC day/);
+  assert.doesNotMatch(cortado.reason, /quota of 50 /, 'el texto no puede quedar nombrando el tope viejo');
+});
+
+test('un caudal que no es un entero positivo cae al del código, no a «sin tope»', async (t) => {
+  // Falla CERRADO: un `0`, un `-1` o un `'muchos'` en la configuración no puede significar que la
+  // casa hable sin límite. Un cero leído como «ninguno» apagaría el freno en silencio, que es
+  // exactamente la clase de perilla que esta casa ya pagó una vez.
+  for (const malo of [0, -1, '150', 1.5, null]) {
+    const { e } = await casa(P16, { a2a: { senders: ['*'], day_max: malo } });
+    // `finally`, y no un `stop()` después del assert: las cinco casas comparten puerto, así que si
+    // el assert se cae con el servidor arriba, la corrida no FALLA — se COLGARÁ 45 s en el puerto
+    // ocupado y CI dirá «timeout», que es el disfraz más caro que puede llevar un defecto. Medido
+    // al mutar este mismo guardia.
+    try {
+      assert.equal(e.a2a.porDia, FIANZA_A2A.porDia, `day_max=${JSON.stringify(malo)} tiene que caer al del código`);
+    } finally { await e.stop(); }
+  }
 });

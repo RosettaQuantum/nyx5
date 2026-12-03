@@ -179,6 +179,12 @@ export class Estafeta {
       senders: new Set(remitentesA2A.filter((x) => x !== '*')),
       bond: a2a.bond !== false,
       bondMin: Number.isInteger(a2a.bond_min) && a2a.bond_min > 0 ? a2a.bond_min : FIANZA_A2A.minimo,
+      // El cupo del DÍA por dirección. Nació como constante (50) y Nicholas lo subió a 150 el
+      // 3-dic-2026, cuando D pasó de 184 a 436 y a 50/día la red tardaba ocho días en recibir su
+      // primer saludo. Vive acá y no en el código por la misma razón que `bondMin`: es un CAUDAL y
+      // lo decide él, así que se cambia sin desplegar. El de por minuto NO se toca — ése protege al
+      // que recibe, que tiene un modelo pensando del otro lado, no un buzón.
+      porDia: Number.isInteger(a2a.day_max) && a2a.day_max > 0 ? a2a.day_max : FIANZA_A2A.porDia,
     };
     // LA MITAD DE ENTRADA (NX-RED-7, 3-dic-2026): que alguien de fuera pueda EMPEZAR. APAGADA por
     // defecto y con su propio interruptor, porque enciende una superficie PÚBLICA nueva: un POST sin
@@ -2839,7 +2845,7 @@ export class Estafeta {
       const dia = iso(ahora).slice(0, 10);
       try {
         const n = await this.store.kvIncrement('a2a-fianza', `${remitente}:${dia}`, (Math.floor(ahora / 86_400_000) + 2) * 86_400_000, ahora);
-        if (n > FIANZA_A2A.porDia) return { ok: false, code: 403, reason: `this address reached its quota of ${FIANZA_A2A.porDia} a2a messages per UTC day` };
+        if (n > this.a2a.porDia) return { ok: false, code: 403, reason: `this address reached its quota of ${this.a2a.porDia} a2a messages per UTC day` };
       } catch (e) { this.log(`cupo a2a diario de ${remitente}: ${e.message}`); }
     }
     // EL TOPE POR DOMINIO DE DESTINO SÍ VALE PARA TODOS, LISTA INCLUIDA, y es a propósito: no nos
