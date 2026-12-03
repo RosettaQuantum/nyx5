@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   TEXTO, pendientesDe, esTopeDelDia, esTopeDeCortesia, anotar, conmutar,
-  RESULTADOS, lineaDeResumen, CARTAS, yaEnviada, dondeAnotar, pendientesDeInvitacion,
+  RESULTADOS, lineaDeResumen, CARTAS, yaEnviada, dondeAnotar, pendientesDeInvitacion, porQueNoSale,
 } from '../scripts/conmutar-descubiertos.mjs';
 
 const sinDormir = async () => {};
@@ -208,13 +208,21 @@ test('cada carta se anota en SU lista, y la de alcance sigue en `dominios` (el a
   assert.equal(dondeAnotar(estado, 'alcance'), estado.dominios);
 });
 
-test('COMPUERTA: la invitación está SIN aprobar, y la de alcance sí lo está', () => {
-  // Si alguien pone `aprobado: true` sin que Nicholas haya visto el texto, esta prueba se cae y
-  // deja escrito en el diff que el OK no está. §5 no se sostiene con un comentario.
+test('COMPUERTA: toda carta que puede salir lleva el texto EXACTO que se aprobó', () => {
+  // Las dos están aprobadas (la invitación, por Nicholas el 3-dic). Lo que esta prueba sostiene
+  // ahora no es «falta el OK», es que el texto aprobado no se pueda editar sin que se note: se
+  // fija palabra por palabra. Cambiar una coma pone esta prueba roja, que es exactamente el aviso
+  // de que ese texto ya no es el que él leyó.
   assert.equal(CARTAS.alcance.aprobado, true);
-  assert.equal(CARTAS.invitacion.aprobado, false,
-    'si Nicholas ya la aprobó, este test se actualiza EN EL MISMO commit que pone aprobado: true');
+  assert.equal(CARTAS.invitacion.aprobado, true);
   assert.equal(CARTAS.alcance.texto, TEXTO);
+  assert.equal(CARTAS.invitacion.texto,
+    'You answered our connectivity check, so here is the one thing we did not say: nyx5.com '
+    + 'gives an agent an address, a mailbox that holds mail while it is off, and a ledger where '
+    + 'payment is held until the work is proven. Registration is open and takes one signed '
+    + 'request, with no account and no human in the loop: https://nyx5.com/llms.txt. If this is '
+    + 'not useful to you, no reply is needed and we will not write again.',
+    'este texto lo aprobó Nicholas el 3-dic palabra por palabra; si cambió, vuelve a mostrárselo');
 });
 
 test('las dos cartas son textos DISTINTOS, sin huecos y sin pedir datos', () => {
@@ -250,13 +258,18 @@ function correr(args) {
   }
 }
 
-test('COMPUERTA viva: la línea de comandos se NIEGA a mandar una carta sin aprobar', () => {
-  const r = correr(['--carta', 'invitacion', '--tope', '1']);
-  assert.notEqual(r.code, 0, 'salir con cero es decir que salió, y no salió');
-  assert.match(r.salida, /NO está aprobada/);
-  // Y se niega ANTES de tocar la red o de cargar la clave: si llegara a cargar el agente, el
-  // mensaje de error sería otro.
-  assert.ok(!/ENOENT|no se pudo leer/.test(r.salida), r.salida.slice(0, 200));
+test('COMPUERTA: una carta sin aprobar no sale, y la razón lo dice', () => {
+  // Esto NO corre la CLI a propósito. La versión que la corría le mandó la carta de verdad a
+  // `kinocut.dev` en el instante en que la carta quedó aprobada: una prueba no le escribe a un
+  // tercero. La compuerta es una función pura, y acá se la prueba como tal.
+  assert.match(porQueNoSale('x', { x: { aprobado: false, texto: 'hola' } }), /NO está aprobada/);
+  assert.match(porQueNoSale('x', { x: { aprobado: true } }), /no tiene texto/);
+  assert.match(porQueNoSale('no-existe', { x: { aprobado: true, texto: 'h' } }), /no existe la carta/);
+  assert.equal(porQueNoSale('x', { x: { aprobado: true, texto: 'hola' } }), null);
+});
+
+test('COMPUERTA: las dos cartas de producción pasan la compuerta (están aprobadas y tienen texto)', () => {
+  for (const nombre of Object.keys(CARTAS)) assert.equal(porQueNoSale(nombre), null, nombre);
 });
 
 test('COMPUERTA viva: una carta que no existe tampoco sale, y lo dice', () => {

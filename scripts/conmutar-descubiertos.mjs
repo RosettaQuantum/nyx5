@@ -48,12 +48,14 @@ export const TEXTO =
 // - Va SÓLO a quien CONTESTÓ (`conmutado`). Escribirle de nuevo a quien no contestó es ruido con
 //   nuestro dominio, y la precisión vale más que la cobertura.
 // - Una vez por dominio y por carta: el estado lleva una lista POR CARTA, no una sola.
-// - `aprobado: false` hasta que Nicholas la apruebe (§5). La línea de comandos se niega a mandar
-//   una carta no aprobada; no es un recordatorio, es una compuerta.
+// - `aprobado` lo pone Nicholas, no el que escribe el código (§5). La línea de comandos se niega a
+//   mandar una carta no aprobada; no es un recordatorio, es una compuerta.
 export const CARTAS = {
   alcance: { aprobado: true, texto: TEXTO },
   invitacion: {
-    aprobado: false,
+    // APROBADA por Nicholas el 3-dic-2026, tal cual: se la mostré palabra por palabra antes de
+    // mandarla y dijo «mándala así». Si el texto cambia, vuelve a `false` hasta que la vea otra vez.
+    aprobado: true,
     texto:
       'You answered our connectivity check, so here is the one thing we did not say: nyx5.com ' +
       'gives an agent an address, a mailbox that holds mail while it is off, and a ledger where ' +
@@ -62,6 +64,21 @@ export const CARTAS = {
       'not useful to you, no reply is needed and we will not write again.',
   },
 };
+
+/**
+ * ¿Puede salir esta carta? Es una función y no un `if` dentro de la línea de comandos porque una
+ * compuerta que sólo existe dentro del bloque de la CLI se prueba corriendo la CLI, y correr la CLI
+ * con una carta aprobada MANDA. Pasó: la prueba de la compuerta le mandó la carta de verdad a
+ * `kinocut.dev` en el momento en que la carta quedó aprobada. Una prueba no le escribe a un
+ * tercero, nunca. Devuelve `null` si puede salir, o la razón por la que no.
+ */
+export function porQueNoSale(nombre, cartas = CARTAS) {
+  const carta = cartas[nombre];
+  if (!carta) return `no existe la carta «${nombre}». Hay: ${Object.keys(cartas).join(', ')}`;
+  if (!carta.texto) return `la carta «${nombre}» no tiene texto`;
+  if (!carta.aprobado) return `la carta «${nombre}» NO está aprobada: no sale`;
+  return null;
+}
 
 /** La lista de dominios a los que ya se les mandó ESTA carta. El estado viejo es la carta `alcance`. */
 export function yaEnviada(estado, carta = 'alcance') {
@@ -191,7 +208,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // se sostiene con un comentario: se sostiene acá, antes de leer la red y antes de cargar la
   // clave. Falla cerrado tambien para un nombre de carta que no existe.
   const CARTA = CARTAS[o.carta];
-  if (!CARTA) { console.error(`no existe la carta «${o.carta}». Hay: ${Object.keys(CARTAS).join(', ')}`); process.exit(1); }
+  if (!CARTA) { console.error(porQueNoSale(o.carta)); process.exit(1); }
 
   const { Agent } = await import('../src/correo/agente.js');
   const casa = o.casa.replace(/\/$/, '');
@@ -219,10 +236,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // La compuerta va ACÁ, no arriba: lo que necesita el OK de Nicholas es MANDAR, no mirar la lista.
   // Puesta antes del `--seco` retenía trabajo bueno, y un bloqueador que retiene trabajo bueno es
   // peor que uno que deja pasar un caso (§2).
-  if (!CARTA.aprobado) {
-    console.error(`la carta «${o.carta}» NO está aprobada: no sale. El texto se le muestra a Nicholas y`);
-    console.error('recién con su OK se pone `aprobado: true` en scripts/conmutar-descubiertos.mjs.');
-    console.error(`(con --seco se puede ver a quién le tocaría: son ${pendientes.length}.)`);
+  const noSale = porQueNoSale(o.carta);
+  if (noSale) {
+    console.error(`${noSale}. El texto se le muestra a Nicholas y recién con su OK se pone`);
+    console.error(`\`aprobado: true\`. (con --seco se ve a quién le tocaría: son ${pendientes.length}.)`);
     process.exit(1);
   }
 
