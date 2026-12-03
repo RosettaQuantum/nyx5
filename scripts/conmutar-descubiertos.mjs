@@ -74,6 +74,20 @@ export function anotar(r) {
   return { estado: 'no-salio', code: r?.code ?? null, razon: String(r?.reason || '').slice(0, 160), cuando: new Date().toISOString() };
 }
 
+// Los tres resultados posibles de `anotar()`, en el orden en que se leen. Que esta lista exista es
+// el arreglo del defecto del 3-dic: la línea del resumen nombraba `conmutados` a mano mientras el
+// contador vivía en `conmutado`, así que imprimió un CERO con nueve conmutados en el log. Una clave
+// escrita a mano dentro de una plantilla no la cubre ninguna prueba del contador: la única forma de
+// que no vuelva a pasar es que la línea se arme DESDE las claves y nadie escriba una a mano.
+export const RESULTADOS = ['conmutado', 'error-del-otro', 'no-salio'];
+
+/** La línea que se imprime, armada desde `RESULTADOS`. */
+export function lineaDeResumen(resumen) {
+  const partes = RESULTADOS.map((k) => `${k}=${resumen?.[k] ?? 0}`);
+  if (resumen?.saltados) partes.push(`saltados=${resumen.saltados}`);
+  return `por resultado: ${partes.join(' · ')}`;
+}
+
 export function leerEstado(ruta = ESTADO) {
   try { return JSON.parse(fs.readFileSync(ruta, 'utf8')); } catch { return { dominios: {} }; }
 }
@@ -87,7 +101,8 @@ export function escribirEstado(estado, ruta = ESTADO) {
  * reglas sin mandarle nada a nadie.
  */
 export async function conmutar({ dominios, enviar, pausa = PAUSA_MS, dormir = (ms) => new Promise((s) => setTimeout(s, ms)), registrar = () => {}, estado = { dominios: {} } }) {
-  const resumen = { conmutados: 0, 'error-del-otro': 0, 'no-salio': 0, saltados: 0, parado: null, quedaron: 0 };
+  const resumen = { saltados: 0, parado: null, quedaron: 0 };
+  for (const k of RESULTADOS) resumen[k] = 0;
   for (let i = 0; i < dominios.length; i++) {
     const dom = dominios[i];
     const r = await enviar(dom);
@@ -143,6 +158,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     registrar: (dom, nota, r) => console.log(`  ${dom} -> ${nota ? nota.estado + (nota.clase ? ` (${nota.clase})` : '') : 'SALTADO'}${r && !r.ok ? ` [${r.code}] ${String(r.reason || '').slice(0, 90)}` : ''}`),
   });
   escribirEstado(estado);
-  console.log(`\npor resultado: conmutados=${resumen.conmutados} · error-del-otro=${resumen['error-del-otro']} · no-salio=${resumen['no-salio']}${resumen.saltados ? ` · saltados=${resumen.saltados}` : ''}`);
+  console.log(`\n${lineaDeResumen(resumen)}`);
   if (resumen.parado) console.log(`PARADO por ${resumen.parado}: quedaron ${resumen.quedaron} sin hablar. Mañana sigue solo.`);
 }
