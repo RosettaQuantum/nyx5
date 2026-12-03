@@ -430,6 +430,6 @@ export function sobreDeRespuesta({ casa, para, dominio, resultado, endpoint, gen
 export const FIANZA_A2A = {
   minimo: 2000,         // tokens retenidos mientras la dirección puede hablarle a agentes de fuera
   porMinuto: 6,         // por dirección y minuto; más apretado que el correo porque el otro lado PIENSA
-  porDia: 50,           // por dirección y día UTC por el camino con fianza
+  porDia: 50,           // por dirección y día UTC, por la lista o con fianza (2-dic: la lista es la casa)
   porDominioDia: 10,    // por dominio de DESTINO y día UTC, TODA la casa: la cortesía, no nuestro límite
 };

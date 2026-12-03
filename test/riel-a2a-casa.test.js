@@ -230,8 +230,12 @@ test('EL TOPE DE CORTESÍA vale también para la LISTA: no nos protege a nosotro
   const otra = await alta(e, dom, url, 'otra');
   let pedidas = 0;
   const fetchImpl = async () => { pedidas++; return okJson(CONTESTA); };
-  for (let i = 0; i < FIANZA_A2A.porDominioDia; i++) {
-    const r = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: `hola ${i}`, fetchImpl });
+  // Se reparte entre DOS direcciones a propósito: el tope por minuto de una dirección (6) es más
+  // bajo que el de cortesía del destino (10), así que una sola no puede llegar al segundo sin
+  // chocar antes con el primero. Lo que se mide acá es que el del DESTINO suma toda la casa.
+  const quienes = [bot, otra, bot, otra, bot, otra, bot, otra, bot, otra].slice(0, FIANZA_A2A.porDominioDia);
+  for (let i = 0; i < quienes.length; i++) {
+    const r = await e.a2aOut({ fromAgent: quienes[i].address, destino: 'ztds.ai', texto: `hola ${i}`, fetchImpl });
     assert.equal(r.ok, true, `el envío ${i + 1} debería pasar`);
   }
   // El siguiente NO pasa, y tampoco pasa desde OTRA dirección de la lista: el tope es del DESTINO y
@@ -437,4 +441,70 @@ test('sin reintento no hay marca: una respuesta a la PRIMERA no afirma nada sobr
   const x = (buzon[buzon.length - 1]).envelope.extensions[EXT_A2A];
   assert.equal(x.generacion_corregida, false);
   assert.equal(x.generacion_previa, null, 'no hubo una previa: se habló una sola vez');
+});
+
+test('la lista es TODA LA CASA con `*`, subagentes incluidos, y una casa ajena NO entra ahí', async (t) => {
+  // Decisión de Nicholas del 2-dic-2026. El dominio se compara contra el de la casa: la firma
+  // prueba QUIÉN es el remitente, no que responda por este dominio.
+  const { e, dom, url } = await casa(P15 + 2, { a2a: { senders: ['*'] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const r = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'hola', fetchImpl: async () => okJson(CONTESTA) });
+  assert.equal(r.ok, true, 'cualquier dirección de la casa escribe sin fianza');
+  assert.equal('bond' in r, false, 'y sin fianza no hay fianza que reportar');
+  // Un subagente es `claude.<dueño>@<casa>`: mismo dominio, así que entra por la misma puerta.
+  const sub = await e.a2aOut({ fromAgent: `claude.botsy@${dom}`, destino: 'ztds.ai', texto: 'hola', fetchImpl: async () => okJson(CONTESTA) });
+  assert.equal(sub.ok, true, 'un subagente de la casa también');
+  // Y una dirección de OTRA casa no: `*` es esta casa, no «cualquiera que sepa firmar».
+  const ajena = await e.a2aOut({ fromAgent: 'alguien@otra-casa.test', destino: 'ztds.ai', texto: 'hola', fetchImpl: fetchProhibido });
+  assert.equal(ajena.code, 403, 'una casa federada no hereda el camino gratis');
+  assert.match(ajena.reason, /only addresses the house authorizes/, 'y recibe el 403 de siempre, el mismo que cualquier desconocido');
+});
+
+test('ampliar la lista NO borra los topes: los dos frenos de volumen valen también sin fianza', async (t) => {
+  // Esto es el punto. Los topes por minuto y por día nacieron SÓLO sobre el camino afianzado, con
+  // el argumento de que a una lista corta no se le cambia el caudal. Con la lista siendo toda la
+  // casa, dejarlos ahí habría hecho que ampliarla APAGARA los dos únicos frenos de volumen — en la
+  // misma respuesta en que Nicholas dijo que los topes se quedan. Una perilla que al girarla apaga
+  // otra en silencio no es una decisión, es un accidente.
+  const { e, dom, url } = await casa(P15 + 3, { a2a: { senders: ['*'] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  let pedidas = 0;
+  const fetchImpl = async () => { pedidas++; return okJson(CONTESTA); };
+  for (let i = 0; i < FIANZA_A2A.porMinuto; i++) {
+    assert.equal((await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: `hola ${i}`, fetchImpl })).ok, true);
+  }
+  const cortado = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'una más', fetchImpl: fetchProhibido });
+  assert.equal(cortado.code, 429);
+  assert.match(cortado.reason, new RegExp(`${FIANZA_A2A.porMinuto} per minute`));
+  assert.equal(pedidas, FIANZA_A2A.porMinuto, 'ni una petición de más al tercero');
+});
+
+test('el cupo del DÍA corta aunque el del minuto no, y hasta hoy no tenía prueba', async (t) => {
+  // La mutación de este guardia quedó en SILENCIO, y no por mi cambio: estaba sin probar desde que
+  // nació en el camino afianzado. Llegar a 50 envíos reales cuesta nueve minutos de reloj por el
+  // tope de 6 por minuto, así que la prueba PREPARA el contador en el almacén —que es donde el
+  // cupo vive— y mide el único envío que importa: el que lo pasa.
+  const { e, dom, url } = await casa(P15 + 4, { a2a: { senders: ['*'] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const dia = new Date().toISOString().slice(0, 10);
+  const manana = (Math.floor(Date.now() / 86_400_000) + 2) * 86_400_000;
+  await e.store.kvIncrement('a2a-fianza', `${bot.address}:${dia}`, manana, Date.now(), FIANZA_A2A.porDia);
+  const cortado = await e.a2aOut({ fromAgent: bot.address, destino: 'ztds.ai', texto: 'la 51', fetchImpl: fetchProhibido });
+  assert.equal(cortado.code, 403, 'el día manda aunque el minuto esté libre');
+  assert.match(cortado.reason, new RegExp(`quota of ${FIANZA_A2A.porDia} a2a messages per UTC day`));
+});
+
+test('`*` no se guarda como si fuera una dirección: la lista explícita son direcciones', async (t) => {
+  // Mutación en silencio: dejar el `*` dentro del conjunto no rompe nada hoy, porque ninguna
+  // dirección válida se llama `*`. Se declara para qué sirve el filtro — `senders` es «las
+  // direcciones que la casa nombró a mano», y cualquier código futuro que lo recorra (un panel, un
+  // validador, un informe) leería `*` como una dirección y la mostraría o la verificaría — y se
+  // prueba eso, que es lo único que el filtro promete.
+  const { e } = await casa(P15 + 5, { a2a: { senders: ['*', 'UNO@Otra.test'] } });
+  t.after(() => e.stop());
+  assert.equal(e.a2a.todos, true, 'el comodín se leyó');
+  assert.deepEqual([...e.a2a.senders], ['uno@otra.test'], 'y el conjunto quedó con direcciones, nada más');
 });

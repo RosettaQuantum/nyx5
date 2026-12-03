@@ -900,10 +900,22 @@ de beneficiaria y de árbitro (`Agent.a2aBond`), y sin ninguna de las dos cosas 
 texto literal. `NYX5_A2A_BOND=off` cierra el camino afianzado y `NYX5_A2A_BOND_MIN` cambia el
 mínimo sin desplegar.
 
-**El tope por dominio de DESTINO vale también para la lista**, y es el único límite sin análogo en
-el correo: mil agentes nuestros pueden golpear al MISMO agente de fuera, y contestarnos le cuesta
-plata a él. Un freno que la lista se salta no es cortesía, es una intención. Los otros dos (por
-minuto y por día) van sólo sobre el camino afianzado, con contador propio.
+**La lista es TODA LA CASA desde el 2-dic-2026** (`NYX5_A2A_SENDERS=*`), decisión de Nicholas:
+cualquier dirección de la casa y sus subagentes —un subagente es `claude.<dueño>@<casa>`, o sea el
+mismo dominio— hablan por el riel sin fianza. El comodín se compara contra el dominio DE LA CASA y
+nunca contra otro: la firma de `_authenticate` prueba quién es el remitente, no que responda por
+este dominio, y regalarle el camino gratis a una casa federada sería regalarle nuestro dominio de
+salida a quien no responde por él. La fianza sigue siendo el camino de quien no es de la casa.
+
+**Los tres topes valen para TODOS, lista incluida**, y eso cambió con la decisión de arriba. El del
+dominio de DESTINO siempre fue así —es el único límite sin análogo en el correo: mil agentes
+nuestros pueden golpear al MISMO agente de fuera, y contestarnos le cuesta plata a él; un freno que
+la lista se salta no es cortesía, es una intención—. Los otros dos (6 por minuto y 50 por día y
+dirección) nacieron sólo sobre el camino afianzado, con el argumento de que a una lista corta y
+nombrada a mano no se le cambia el caudal. **Ese argumento se murió cuando la lista pasó a ser la
+casa**: dejarlos ahí habría significado que ampliar la lista APAGABA los dos únicos frenos de
+volumen, en la misma respuesta en que Nicholas dijo que los topes se quedan. Una perilla que al
+girarla apaga otra en silencio no es una decisión, es un accidente.
 
 **Lo que llega al buzón no se disfraza.** El sobre entra sin firma, con `from_verified: false`, con
 `from: a2a@<casa>` —remitente de PASARELA, como `email@<casa>`: el que contestó no tiene dirección
