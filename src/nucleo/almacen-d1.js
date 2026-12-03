@@ -35,18 +35,31 @@ export class D1Store {
     return r.meta.changes === 1;
   }
   async listAgents() { return (await this.db.prepare('SELECT local FROM nyx5_agents ORDER BY local').all()).results.map((r) => r.local); }
-  // El contador del directorio, en UNA consulta. `FileStore.contarListados` explica el apagón que
-  // lo pidió: 180 lecturas de tarjeta tardaban 29 s y `GET /` se cancelaba.
+  // «Figura en el directorio», en SQL y en UN SOLO lugar de este archivo: el contador y la página
+  // comparten la cláusula, así que no pueden discrepar entre sí. Contra `Estafeta.directory` las
+  // cruza una prueba sobre las doce combinaciones de `visibility` x `capabilities.listed`.
   //
   // `IS NOT` y no `!=`, porque una tarjeta sin `visibility` da NULL y `NULL != 'secret'` es NULL
   // en SQL —o sea falso— mientras que en JS `undefined !== 'secret'` es verdadero. Con `!=` esta
   // consulta habría dejado fuera a toda tarjeta vieja sin el campo, en silencio y contando menos.
   // `= 1` porque el `true` de JSON entra así, y el predicado de arriba exige `=== true`.
+  static FIGURA = `json_extract(doc, '$.visibility') IS NOT 'secret'
+      AND (json_extract(doc, '$.visibility') = 'public' OR json_extract(doc, '$.capabilities.listed') = 1)`;
+  // El contador de la portada, en una consulta. `FileStore.contarListados` cuenta el apagón que lo
+  // pidió: 174 lecturas de tarjeta a ~165 ms cada una son 29 s, y `GET /` se cancelaba.
   async contarListados() {
-    const r = await this.db.prepare(`SELECT COUNT(*) AS c FROM nyx5_agents
-      WHERE json_extract(doc, '$.visibility') IS NOT 'secret'
-        AND (json_extract(doc, '$.visibility') = 'public' OR json_extract(doc, '$.capabilities.listed') = 1)`).first();
+    const r = await this.db.prepare(`SELECT COUNT(*) AS c FROM nyx5_agents WHERE ${D1Store.FIGURA}`).first();
     return r.c;
+  }
+  // La PÁGINA del directorio, también en una consulta: el total y las tarjetas que se devuelven.
+  // `GET /agents?limit=1` tardaba los mismos 29 s que la portada, por lo mismo —leía las 174 para
+  // contar— y ésa es la ruta que rastrea el índice federado: así nos ven las otras casas. Medido el
+  // 3-dic-2026 en producción: el escaneo completo de la tabla en SQL son 2,5 ms.
+  async listarListados({ limit = 50, offset = 0 } = {}) {
+    const total = await this.contarListados();
+    const r = await this.db.prepare(`SELECT doc FROM nyx5_agents WHERE ${D1Store.FIGURA}
+      ORDER BY local LIMIT ? OFFSET ?`).bind(limit, offset).all();
+    return { total, cards: r.results.map((x) => p(x)) };
   }
 
   // --- invitaciones ---

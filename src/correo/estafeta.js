@@ -407,6 +407,18 @@ export class Estafeta {
   async directory({ capability, accepts, q, limit = 50, offset = 0 } = {}) {
     limit = Number.isInteger(Number(limit)) && Number(limit) > 0 ? Math.min(Number(limit), 200) : 50;
     offset = Number.isInteger(Number(offset)) && Number(offset) >= 0 ? Number(offset) : 0;
+    const limpias = (cs) => cs.map(Estafeta.sinPrivados).map(({ delegation, ...c }) => ({ ...c, delegated_by: delegation?.by }));
+    // SIN FILTROS, la página sale del almacén en una consulta. Con 174 tarjetas, leerlas una por
+    // una para poder CONTARLAS costaba 29 s en producción (~165 ms por viaje a D1) — los mismos
+    // 29 s que cancelaban la portada, y en la ruta que rastrea el índice federado, o sea la cara
+    // que esta casa le muestra a las otras. El mismo escaneo en SQL son 2,5 ms.
+    if (!capability && !accepts && !q && this.store.listarListados) {
+      const { total, cards } = await this.store.listarListados({ limit, offset });
+      return { total, offset, agents: limpias(cards) };
+    }
+    // CON FILTROS hay que mirar cada tarjeta igual: el filtro cae sobre capacidades que el almacén
+    // no indexa. Es el camino lento a propósito, y es el que corre para un almacén de un tercero
+    // que no implemente `listarListados`.
     const locals = (await this.store.listAgents()).sort();
     const cards = [];
     for (const l of locals) { const c = await this.agentCard(l); if (c) cards.push(c); }
@@ -417,7 +429,7 @@ export class Estafeta {
     if (capability) out = out.filter((c) => c.capabilities?.[capability]);
     if (accepts) out = out.filter((c) => c.capabilities?.accepts?.includes(accepts));
     if (q) { const needle = String(q).toLowerCase(); out = out.filter((c) => c.address.includes(needle) || JSON.stringify(c.capabilities).toLowerCase().includes(needle)); }
-    return { total: out.length, offset, agents: out.slice(offset, offset + limit).map(({ delegation, ...c }) => ({ ...c, delegated_by: delegation?.by })) };
+    return { total: out.length, offset, agents: limpias(out.slice(offset, offset + limit)) };
   }
   // Cuántos agentes puede CONTAR por su cuenta quien lea la portada (NX-810, 27-nov-2026).
   //
@@ -801,12 +813,16 @@ export class Estafeta {
   }
   static LOCAL = /^[a-z0-9][a-z0-9._-]{0,63}$/;
   static validLocal(local) { return typeof local === 'string' && Estafeta.LOCAL.test(local); }
+  // Lo que de una tarjeta GUARDADA se puede publicar. Existe como función y no como dos
+  // desestructuraciones porque el directorio también la necesita: desde que la página del
+  // directorio sale del almacén (y no de `agentCard` una por una), un campo privado nuevo se
+  // filtraría por ahí si cada camino hiciera su propio recorte. Un recorte, un lugar.
+  static sinPrivados(rec) { const { webhook, notify_email, ...card } = rec; return card; }
   async agentCard(local) {
     if (!Estafeta.validLocal(local)) return null;
     const rec = await this.store.getAgent(local);
     if (!rec) return null;
-    const { webhook, notify_email, ...card } = rec;
-    return card;
+    return Estafeta.sinPrivados(rec);
   }
 
   // ¿Por qué esta dirección de MI casa no puede recibir? Devuelve el motivo en una frase o null.

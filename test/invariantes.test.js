@@ -277,6 +277,16 @@ test('el contador del directorio: almacén y directory() cuentan lo mismo en las
     assert.equal(porDirectorio, esperados, `${nombre}: directory() cuenta los que figuran`);
     assert.equal(porAlmacen, esperados, `${nombre}: el almacén cuenta LO MISMO que directory()`);
     assert.equal(await casa.agentesListados({ ttlMs: 0 }), esperados, `${nombre}: la portada muestra ese mismo número`);
+    // Y la PÁGINA del almacén: mismo total, mismo orden y los mismos de siempre que `directory()`.
+    const pagina = await casa.store.listarListados({ limit: 200, offset: 0 });
+    assert.equal(pagina.total, esperados, `${nombre}: listarListados cuenta lo mismo`);
+    const dir = (await casa.directory({ limit: 200 })).agents.map((a) => a.address);
+    assert.deepEqual(pagina.cards.map((c) => c.address), dir, `${nombre}: los mismos y en el mismo orden`);
+    // Paginado: dos mitades pegadas tienen que dar la lista entera, sin repetir ni saltarse a nadie.
+    const mitad = Math.floor(esperados / 2);
+    const a1 = await casa.store.listarListados({ limit: mitad, offset: 0 });
+    const a2 = await casa.store.listarListados({ limit: esperados, offset: mitad });
+    assert.deepEqual([...a1.cards, ...a2.cards].map((c) => c.address), dir, `${nombre}: el paginado no pierde ni repite`);
     // Y uno por uno: un agregado correcto puede tapar dos errores que se cancelan.
     for (const c of COMBOS) {
       const card = await casa.agentCard(c.local);
@@ -300,22 +310,28 @@ test('D1 · una tarjeta sin `visibility` y con listed:true SÍ se cuenta (el cas
   assert.equal((await casa.directory({ limit: 1 })).total, base + 1, 'y directory() también');
 });
 
-// Un almacén de terceros que no implemente `contarListados` no puede dejar la portada en cero:
-// la Estafeta cae al camino lento, que es lento pero correcto.
-test('sin `contarListados` en el almacén, la portada cae a directory() y no a cero', async () => {
+// Un almacén de terceros que no implemente los métodos nuevos no puede dejar la portada ni el
+// directorio en cero: los dos caen al camino lento, que es lento pero correcto.
+test('un almacén sin los métodos nuevos cae al camino lento, no a cero', async () => {
   const casa = await new Estafeta({ domain: 'viejo.test', store: d1store(), adminToken: 'x', log: () => {} }).init();
   const k = generateKeys();
   await casa.registerAgent({ local: 'figura', sig: k.sig, enc: k.enc, capabilities: { listed: true } });
-  const esperado = (await casa.directory({ limit: 1 })).total;
+  const esperado = (await casa.directory({ limit: 50 })).total;
+  const direcciones = (await casa.directory({ limit: 50 })).agents.map((a) => a.address).sort();
   assert.ok(esperado > 0, 'hay alguien que figura');
-  casa.store.contarListados = undefined;   // un almacén que no conoce el método nuevo
-  assert.equal(await casa.agentesListados({ ttlMs: 0 }), esperado);
+  casa.store.contarListados = undefined;      // un almacén que no conoce ninguno de los dos
+  casa.store.listarListados = undefined;
+  const lento = await casa.directory({ limit: 50 });
+  assert.equal(lento.total, esperado, 'el camino lento cuenta lo mismo');
+  assert.deepEqual(lento.agents.map((a) => a.address).sort(), direcciones, 'y devuelve a los mismos');
+  assert.equal(await casa.agentesListados({ ttlMs: 0 }), esperado, 'la portada también');
 });
 
 // La prueba que habría cazado el apagón: el defecto no era un número mal contado —era N lecturas
-// de tarjeta por visita a la portada. Un conteo correcto y lento deja la puerta de calle cerrada
-// igual. Así que se mide lo que de verdad falló: cuántas tarjetas lee.
-test('la portada NO lee una tarjeta por agente (el apagón era el costo, no el número)', async () => {
+// de tarjeta por visita. Un conteo correcto y lento deja la puerta de calle cerrada igual. Así que
+// se mide lo que de verdad falló: cuántas tarjetas lee. Y se miden las DOS rutas, porque
+// `GET /agents` tardaba los mismos 29 s que la portada y es la que rastrea el índice federado.
+test('ni la portada ni el directorio leen una tarjeta por agente (el apagón era el costo)', async () => {
   const casa = await new Estafeta({ domain: 'costo.test', store: d1store(), adminToken: 'x', log: () => {} }).init();
   for (let i = 0; i < 25; i++) {
     const k = generateKeys();
@@ -324,16 +340,47 @@ test('la portada NO lee una tarjeta por agente (el apagón era el costo, no el n
   let lecturas = 0;
   const getAgent = casa.store.getAgent.bind(casa.store);
   casa.store.getAgent = async (l) => { lecturas++; return getAgent(l); };
+  const midiendo = async (fn) => { lecturas = 0; const r = await fn(); return { r, lecturas }; };
 
-  lecturas = 0;
-  await casa.directory({ limit: 1 });
-  const caminoLento = lecturas;
-  assert.ok(caminoLento >= 25, `directory() lee una tarjeta por agente (leyó ${caminoLento})`);
+  const portada = await midiendo(() => casa.agentesListados({ ttlMs: 0 }));
+  assert.equal(portada.r, 25 + 1, 'cuenta a los 25 que figuran más verifica@');
+  assert.ok(portada.lecturas <= 2, `la portada leyó ${portada.lecturas} tarjetas`);
 
-  lecturas = 0;
-  const n = await casa.agentesListados({ ttlMs: 0 });
-  assert.equal(n, 25 + 1, 'cuenta a los 25 que figuran más verifica@');
-  assert.ok(lecturas <= 2, `la portada no lee tarjeta por agente (leyó ${lecturas} de ${caminoLento})`);
+  const dir = await midiendo(() => casa.directory({ limit: 1 }));
+  assert.equal(dir.r.total, 26, 'el total del directorio no depende de cuántas devuelva');
+  assert.equal(dir.r.agents.length, 1);
+  assert.ok(dir.lecturas <= 2, `GET /agents?limit=1 leyó ${dir.lecturas} tarjetas`);
+
+  // El camino con filtro SÍ escanea, y eso está bien: el filtro cae sobre capacidades que el
+  // almacén no indexa. Se afirma para que quede claro cuál de los dos caminos corrió.
+  const filtrado = await midiendo(() => casa.directory({ capability: 'listed', limit: 1 }));
+  assert.ok(filtrado.lecturas >= 25, `el camino con filtro escanea (leyó ${filtrado.lecturas})`);
+});
+
+// La página del directorio ya no pasa por `agentCard`, así que sale del almacén con los campos
+// privados puestos. Si alguien agrega un campo privado nuevo y el recorte vive en dos lados, se
+// filtra por acá. Por eso el recorte es UNA función y esta prueba la fija en las dos rutas.
+test('el directorio no publica `webhook` ni `notify_email` por ninguno de los dos caminos', async () => {
+  const casa = await new Estafeta({ domain: 'privado.test', store: d1store(), adminToken: 'x', log: () => {} }).init();
+  const k = generateKeys();
+  await casa.registerAgent({
+    local: 'conhook', sig: k.sig, enc: k.enc, capabilities: { listed: true },
+    webhook: { url: 'https://ejemplo.com/hook', secret: 'no-publicar' }, notify_email: 'privado@ejemplo.com',
+  });
+  const guardada = await casa.store.getAgent('conhook');
+  assert.ok(guardada.webhook && guardada.notify_email, 'la tarjeta guardada SÍ los tiene');
+  const rutas = {
+    rapido: (await casa.directory({ limit: 50 })).agents,
+    lento: (await casa.directory({ capability: 'listed', limit: 50 })).agents,
+    tarjeta: [await casa.agentCard('conhook')],
+  };
+  for (const [nombre, cards] of Object.entries(rutas)) {
+    const c = cards.find((x) => x.address === 'conhook@privado.test');
+    assert.ok(c, `${nombre}: la tarjeta figura`);
+    assert.equal(c.webhook, undefined, `${nombre}: no publica webhook`);
+    assert.equal(c.notify_email, undefined, `${nombre}: no publica notify_email`);
+    assert.ok(!JSON.stringify(c).includes('no-publicar'), `${nombre}: el secreto del webhook no sale por ningún campo`);
+  }
 });
 
 // El contrato del almacén es asíncrono aunque FileStore conteste sincrónico. Un `for...of` sobre
@@ -349,4 +396,43 @@ test('contarListados respeta el contrato asíncrono del almacén (promesa sin du
   assert.equal(await casa.store.contarListados(), (await casa.directory({ limit: 1 })).total, 'cuenta igual con métodos async');
   casa.store.listAgents = async () => { throw new Error('almacén caído'); };
   await assert.rejects(() => casa.store.contarListados(), /almacén caído/, 'el fallo se propaga al que llama, no se queda huérfano');
+});
+
+// Los dos huecos que dejó el camino rápido, cada uno cazado por su mutación muda.
+test('el camino rápido NO se lo come el filtro de texto, y la página sale ordenada por nombre', async () => {
+  const casa = await new Estafeta({ domain: 'orden.test', store: d1store(), adminToken: 'x', log: () => {} }).init();
+  // Se registran al revés del alfabeto: así el orden de inserción NO coincide con el orden por
+  // nombre, y un SQL sin `ORDER BY` deja de pasar por casualidad (devolvía el orden de rowid).
+  for (const l of ['zulu', 'mike', 'alfa']) {
+    const k = generateKeys();
+    await casa.registerAgent({ local: l, sig: k.sig, enc: k.enc, capabilities: { listed: true, accepts: ['text/plain'] } });
+  }
+  const dir = await casa.directory({ limit: 50 });
+  const mios = dir.agents.map((a) => a.address).filter((a) => /^(zulu|mike|alfa)@/.test(a));
+  assert.deepEqual(mios, ['alfa@orden.test', 'mike@orden.test', 'zulu@orden.test'], 'ordenado por nombre, no por antigüedad');
+
+  // `q` tiene que filtrar aunque el almacén sepa paginar: si el camino rápido se come el filtro,
+  // una búsqueda devuelve la casa entera y el que busca no se entera.
+  const q = await casa.directory({ q: 'mike', limit: 50 });
+  assert.equal(q.total, 1, 'q acota el total, no sólo la página');
+  assert.deepEqual(q.agents.map((a) => a.address), ['mike@orden.test']);
+  assert.ok(dir.total > q.total, 'y sin q hay más');
+  // Y los otros dos filtros, por la misma razón.
+  assert.ok((await casa.directory({ capability: 'libro', limit: 50 })).total < dir.total, 'capability acota');
+  assert.ok((await casa.directory({ accepts: 'text/plain', limit: 50 })).total < dir.total, 'accepts acota');
+});
+
+// El orden del FileStore no puede colgar de que `readdir` venga ordenado: en APFS viene, así que
+// una mutación que borre el `.sort()` pasa muda en este Mac y rompe en otro sistema de archivos.
+// Se le inyecta un `listAgents` desordenado, que es lo que el contrato permite devolver.
+test('FileStore ordena la página aunque el almacén le dé los nombres desordenados', async () => {
+  const casa = await new Estafeta({ domain: 'desorden.test', dataDir: path.join(tmp, 'desorden'), adminToken: 'x', log: () => {} }).init();
+  for (const l of ['alfa', 'mike', 'zulu']) {
+    const k = generateKeys();
+    await casa.registerAgent({ local: l, sig: k.sig, enc: k.enc, capabilities: { listed: true } });
+  }
+  const lista = casa.store.listAgents.bind(casa.store);
+  casa.store.listAgents = async () => (await lista()).reverse();
+  const mios = (await casa.store.listarListados({ limit: 50 })).cards.map((c) => c.address).filter((a) => /^(alfa|mike|zulu)@/.test(a));
+  assert.deepEqual(mios, ['alfa@desorden.test', 'mike@desorden.test', 'zulu@desorden.test']);
 });
