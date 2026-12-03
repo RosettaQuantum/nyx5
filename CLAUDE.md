@@ -65,7 +65,7 @@ src/nucleo/keccak.js     Keccak-256 (el de Ethereum, NO sha3-256) en JS puro; sr
 docs/interop/            mapeos contra otros protocolos (ap2.md, x402.md) con la regla de los cuatro veredictos
 test/                    correo · libro · registro · invariantes+D1 · indice · concurrencia · altos ·
                          diferidos · aval · email · mcp · unirse · verifica · tareas · instrumentacion ·
-                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · descubridor · email-fianza · fuente-de-dominios · riel-a2a · riel-a2a-casa -> `npm test` (835)
+                         puertos (guard de colisión) · x402 · interop · custodia · puente-remoto · asistente · app-recibos · grupos · lectura · perfil · tasa · visibilidad · catalogo · estado · busqueda · notaria · hire · historial-lote · revision · qa · x402-pagador · cobro · proyectos · fuente-limpia · terms · ideas · vivos · ci · adjuntos · politica · ancla-doh · escucha · perfiles · revision-encargo · descubridor · email-fianza · fuente-de-dominios · riel-a2a · riel-a2a-casa -> `npm test` (839)
 test/_migraciones.js     todas las migraciones en orden (agregar una .sql no exige tocar cada suite)
 scripts/fuente-de-dominios.mjs  LA FUENTE DE DOMINIOS (NX-RED-3, 2-dic-2026): de dónde salen los dominios que el descubridor mira. Sólo hosts que alguien publicó LITERALMENTE (la tarjeta de un repo público declara su endpoint, el repo `x/x.github.io` ES ese host, el `homepage` del repo). No se deriva el apex, no se quita el `www`, no entran los compartidos ni los túneles efímeros, y lo propio se lista. Padrón acumulativo en `scripts/fuente-de-dominios.json`
 scripts/sembrar-descubrimiento.mjs  del padrón a la cifra D: le pide `POST /admin/descubrir` a la casa de a uno. D se lee de `GET /descubiertos` ANTES y DESPUÉS; los `found` de las respuestas NO son D
@@ -76,7 +76,7 @@ docs/SPEC.md             el estándar     docs/ARQUITECTURA.md    operación y p
 ## Comandos
 
 ```
-npm test                 # 835 pruebas, todas deben pasar antes de cualquier commit
+npm test                 # 839 pruebas, todas deben pasar antes de cualquier commit
 npm run revision         # revisión adversarial automatizable contra una casa local (scripts/revision-adversarial.md)
 node demo/edge-local.mjs # el código del edge sobre NODE (CSP, parseo, HEAD). NO es workerd: ver trampas
 npx wrangler dev --port 8790 --local   # el Worker en workerd REAL (.dev.vars + d1 execute --local)
@@ -1182,3 +1182,18 @@ publicados en la SPEC y en el sitio con **cero implementación**.
   dirección adoptada no tiene esta mano (`ACCIONES` es lista cerrada: agregarle verbos es cambiar
   autoridad). **Sin desplegar**: `NYX5_A2A_OUT` no está puesta en ninguna casa, y **el mínimo de la
   fianza y los tres topes son JUICIOS, no mediciones** — lo decide Nicholas, igual que el del correo.
+
+**El primer mensaje real lo arregló el terreno (2-dic-2026, `riel-a2a-abrir`).** Con las 32 pruebas
+de NX-RED-4 en verde y la pieza desplegada, el primer sobre a un agente de fuera entregó la
+respuesta al buzón y **el cliente murió al abrirla**: `GET https://nyx5.com/agents/a2a -> 404`.
+`Agent.open` resolvía `a2a@<casa>` —un remitente de **pasarela**, que no tiene tarjeta porque no es
+un agente— y el `urn:nyx5:ext:email` ya tenía su rama desde hace meses mientras el riel nuevo no.
+Una respuesta que nadie puede abrir es la pieza entera sin servir.
+**La lección, que es §1 en su forma más incómoda**: las 32 pruebas miraban el sobre en el ALMACÉN,
+donde estaba perfecto, y **ninguna lo abría con un cliente**. La prueba que faltaba hace
+`bot.inbox()` + `bot.open()`, o sea el camino que corre `nyx5 inbox`. La rama es ESTRECHA a
+propósito (extensión + sin firma + `verified: false`): un sobre FIRMADO con la misma extensión es
+el uso original de la SPEC §10 —una tarea A2A entre dos agentes de Nyx5— y ése tiene que seguir
+verificándose. La tercera mutación (borrar `verified === false`) quedó en SILENCIO: la condición es
+inalcanzable por el camino normal, así que en vez de inventarle una prueba se declaró para qué
+sirve y se probó con el sobre que la ataca, construido a mano.

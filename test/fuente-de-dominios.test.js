@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hostDeEvidencia, hostsDeTarjeta, hostDePages, buscar, fundir, PLANTILLA } from '../scripts/fuente-de-dominios.mjs';
+import { hostDeEvidencia, hostsDeTarjeta, hostDePages, buscar, fundir, PLANTILLA, CONSULTAS, ANCLADA } from '../scripts/fuente-de-dominios.mjs';
 import { leerD, sembrar, correrLote } from '../scripts/sembrar-descubrimiento.mjs';
 import { dominioValido } from '../src/correo/medidor.js';
 
@@ -200,4 +200,20 @@ test('el CLI de sembrar le pasa el escritor al lote (el que corre es el CLI, no 
   assert.match(cli, /correrLote\(/, 'el CLI corre el lote reanudable');
   assert.match(cli, /guardar:\s*seco\s*\?\s*null\s*:\s*escribirPadron/, 'y le pasa el escritor, salvo en --seco');
   assert.doesNotMatch(cli, /writeFileSync/, 'el CLI ya no escribe el padrón una sola vez al final');
+});
+
+test('cada consulta está ANCLADA a un archivo o a un campo propio de A2A', () => {
+  // El techo de GitHub es por consulta, así que ampliar el padrón se hace variando la consulta. La
+  // tentación es aflojar el ancla: `"protocolVersion" "skills"` devuelve 19.104 archivos, pero son
+  // JSON de cualquier cosa, y de ahí saldrían hosts que nadie publicó como agente — adivinar con
+  // más pasos, que es exactamente lo que la regla de cortesía prohíbe.
+  assert.ok(CONSULTAS.length >= 2, 'las dos rutas que el descubridor conoce, como mínimo');
+  for (const q of CONSULTAS) assert.ok(ANCLADA.test(q), `consulta sin ancla: ${q}`);
+  // Y el ancla tiene que RECHAZAR de verdad lo que no lo está: un ancla que acepta todo no es ancla.
+  for (const suelta of ['"protocolVersion" "skills" language:JSON', 'a2a agent language:JSON', '"skills"']) {
+    assert.equal(ANCLADA.test(suelta), false, `el ancla dejó pasar una consulta suelta: ${suelta}`);
+  }
+  // Las dos rutas canónicas siguen estando: una consulta nueva AGREGA, no reemplaza.
+  assert.ok(CONSULTAS.includes('filename:agent-card.json path:.well-known'));
+  assert.ok(CONSULTAS.includes('filename:agent.json path:.well-known'));
 });
