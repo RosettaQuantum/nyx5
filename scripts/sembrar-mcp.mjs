@@ -124,7 +124,42 @@ export const leerEstado = (ruta = ESTADO) => {
   }
   return { ...e, hechos };
 };
-export const escribirEstado = (e, ruta = ESTADO) => fs.writeFileSync(ruta, `${JSON.stringify(e, null, 2)}\n`);
+/**
+ * Cuántas mediciones DE VERDAD hay en un estado. `aplazado` no cuenta: es nuestro propio freno por
+ * dominio, no una respuesta de nadie, y `leerEstado` lo saca a propósito para que vuelva a la cola.
+ */
+export const medidos = (e) => Object.values(e?.hechos || {}).filter((v) => v?.estado && v.estado !== 'aplazado').length;
+
+/**
+ * Escribir el estado NO puede perder mediciones, y el guard existe porque ya se perdieron.
+ *
+ * Qué pasó el 3-dic-2026: `gh pr merge --squash --delete-branch` cambió de rama en medio del
+ * trabajo, y al pasar a `main` git dejó en el disco la versión VIEJA de este archivo —1.618 pares—
+ * encima de la de 2.029 que acababa de medirse. La pasada siguiente leyó esa versión vieja, probó
+ * 412 pares más y escribió 2.030: los contadores fueron PARA ATRÁS (637 alcanzados a 512) sin un
+ * solo error, y el log de la pasada se veía perfecto. Las mediciones se recuperaron del commit que
+ * sí se había empujado, pero sólo porque se miraron los números y no el log.
+ *
+ * Así que esto falla CERRADO: si lo que se va a escribir tiene menos mediciones reales que lo que
+ * hay en el disco, no se escribe. Deja el archivo intacto y devuelve la razón, que es lo que
+ * corresponde cuando lo que está en duda es si el que escribe sabe lo que ya se midió.
+ */
+export function escribirEstado(e, ruta = ESTADO, { forzar = false } = {}) {
+  if (!forzar) {
+    let previo = null;
+    try { previo = JSON.parse(fs.readFileSync(ruta, 'utf8')); } catch { /* no había archivo: nada que perder */ }
+    if (previo) {
+      const antes = medidos(previo), ahora = medidos(e);
+      if (ahora < antes) {
+        return { ok: false, razon: `no se escribe: el estado nuevo tiene ${ahora} mediciones y el del disco ${antes}. `
+          + 'Alguien cambió el archivo por debajo (un cambio de rama, otra pasada) y escribir borraría '
+          + `${antes - ahora}. Reconciliá a mano antes de seguir.`, antes, ahora };
+      }
+    }
+  }
+  fs.writeFileSync(ruta, `${JSON.stringify(e, null, 2)}\n`);
+  return { ok: true, medidos: medidos(e) };
+}
 
 // ---------- la línea de comandos ----------
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -177,7 +212,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (i < lote.length - 1) await new Promise((s) => setTimeout(s, PAUSA_MS));
   }
   estado.cursor = cursor;
-  escribirEstado(estado);
+  // Si el guard se niega, la pasada NO se anuncia como si hubiera quedado guardada: se dice en voz
+  // alta y se sale con código distinto de cero. Un «listo» con el archivo sin escribir es
+  // exactamente la clase de aviso que hizo falta mirar los números para desmentir.
+  const guardado = escribirEstado(estado);
+  if (!guardado.ok) {
+    console.error(`\nESTADO NO GUARDADO. ${guardado.razon}`);
+    console.error(`Las ${lote.length} mediciones de esta pasada están en el log y NO en el archivo.`);
+    process.exitCode = 1;
+  }
   const dDespues = await leerD(casa);
   console.log(`\n${lineaDeResumen(resumen)}`);
   console.log(`D(mcp) después: ${dDespues} (+${dDespues - dAntes})`);
