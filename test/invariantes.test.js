@@ -223,3 +223,115 @@ test('D1 · statement acota el límite (limit negativo o gigante no vuelca el di
   const r = await gamma.libro.store.libroStatement(nico.address, 5);
   assert.ok(r.length <= 5);
 });
+
+// ---------- el contador del directorio: tres copias del mismo predicado ----------
+// Nació de un apagón medido el 3-dic-2026: la portada contaba los agentes del directorio
+// llamando a `directory()`, que lee UNA tarjeta por agente. Con 180 registradas eso tardaba 29 s
+// y `GET /` se cancelaba antes de contestar — la puerta de calle de las dos casas llevaba días
+// cerrada con todas las rutas de API en verde, y lo dijo un agente de FUERA, no una prueba.
+//
+// El arreglo cuenta en el almacén, así que el predicado «figura en el directorio» quedó
+// DUPLICADO en tres lugares: `FileStore.contarListados`, el SQL de `D1Store.contarListados` y el
+// filtro de `Estafeta.directory`. Compartirlo exigiría que `src/nucleo/` importara de
+// `src/correo/`. Lo que impide que se desincronicen es esta prueba, no la memoria de nadie: cruza
+// los tres sobre las DOCE combinaciones de `visibility` x `capabilities.listed`.
+const COMBOS = [
+  { local: 'combo01', visibility: undefined, listed: undefined, figura: false },
+  { local: 'combo02', visibility: undefined, listed: true, figura: true },
+  { local: 'combo03', visibility: undefined, listed: false, figura: false },
+  { local: 'combo04', visibility: 'public', listed: undefined, figura: true },
+  { local: 'combo05', visibility: 'public', listed: true, figura: true },
+  { local: 'combo06', visibility: 'public', listed: false, figura: true },  // `public` manda sobre listed:false
+  { local: 'combo07', visibility: 'private', listed: undefined, figura: false },
+  { local: 'combo08', visibility: 'private', listed: true, figura: true },
+  { local: 'combo09', visibility: 'private', listed: false, figura: false },
+  { local: 'combo10', visibility: 'secret', listed: undefined, figura: false },
+  { local: 'combo11', visibility: 'secret', listed: true, figura: false },   // secreto gana a listed:true
+  { local: 'combo12', visibility: 'secret', listed: false, figura: false },
+];
+const sembrarCombos = async (casa) => {
+  for (const c of COMBOS) {
+    const k = generateKeys();
+    await casa.registerAgent({
+      local: c.local, sig: k.sig, enc: k.enc,
+      capabilities: c.listed === undefined ? {} : { listed: c.listed },
+      visibility: c.visibility,
+    });
+  }
+};
+
+test('el contador del directorio: almacén y directory() cuentan lo mismo en las 12 combinaciones', async () => {
+  // Casas propias, sin puerto: `init()` monta todo menos el servidor HTTP. Así esta prueba no
+  // pelea por un puerto con nadie ni perturba las casas compartidas de la suite.
+  const casas = {
+    d1: await new Estafeta({ domain: 'cuenta-d1.test', store: d1store(), adminToken: 'x', log: () => {} }).init(),
+    file: await new Estafeta({ domain: 'cuenta-file.test', dataDir: path.join(tmp, 'cuenta-file'), adminToken: 'x', log: () => {} }).init(),
+  };
+  for (const [nombre, casa] of Object.entries(casas)) {
+    const base = (await casa.directory({ limit: 1 })).total;       // los de sistema que ya figuran
+    assert.equal(await casa.store.contarListados(), base, `${nombre}: el almacén y directory() arrancan iguales`);
+    await sembrarCombos(casa);
+    const esperados = base + COMBOS.filter((c) => c.figura).length;
+    const porDirectorio = (await casa.directory({ limit: 1 })).total;
+    const porAlmacen = await casa.store.contarListados();
+    assert.equal(porDirectorio, esperados, `${nombre}: directory() cuenta los que figuran`);
+    assert.equal(porAlmacen, esperados, `${nombre}: el almacén cuenta LO MISMO que directory()`);
+    assert.equal(await casa.agentesListados({ ttlMs: 0 }), esperados, `${nombre}: la portada muestra ese mismo número`);
+    // Y uno por uno: un agregado correcto puede tapar dos errores que se cancelan.
+    for (const c of COMBOS) {
+      const card = await casa.agentCard(c.local);
+      const figura = card.visibility !== 'secret' && (card.visibility === 'public' || card.capabilities?.listed === true);
+      assert.equal(figura, c.figura, `${nombre}: ${c.local} (visibility=${c.visibility} listed=${c.listed})`);
+    }
+  }
+});
+
+// El `IS NOT` del SQL de D1 no es cosmético: con `!=`, una tarjeta SIN `visibility` da
+// `NULL != 'secret'` -> falso, y toda tarjeta vieja quedaría fuera del conteo en silencio. En JS
+// el mismo predicado da verdadero. Esta prueba fija justo ese caso, que es la mayoría de las
+// tarjetas en producción.
+test('D1 · una tarjeta sin `visibility` y con listed:true SÍ se cuenta (el caso que mata a `!=`)', async () => {
+  const casa = await new Estafeta({ domain: 'sinvis.test', store: d1store(), adminToken: 'x', log: () => {} }).init();
+  const base = await casa.store.contarListados();
+  const k = generateKeys();
+  await casa.registerAgent({ local: 'anonima', sig: k.sig, enc: k.enc, capabilities: { listed: true } });
+  assert.equal((await casa.agentCard('anonima')).visibility, undefined, 'la tarjeta queda sin el campo, como las viejas');
+  assert.equal(await casa.store.contarListados(), base + 1, 'el SQL la cuenta');
+  assert.equal((await casa.directory({ limit: 1 })).total, base + 1, 'y directory() también');
+});
+
+// Un almacén de terceros que no implemente `contarListados` no puede dejar la portada en cero:
+// la Estafeta cae al camino lento, que es lento pero correcto.
+test('sin `contarListados` en el almacén, la portada cae a directory() y no a cero', async () => {
+  const casa = await new Estafeta({ domain: 'viejo.test', store: d1store(), adminToken: 'x', log: () => {} }).init();
+  const k = generateKeys();
+  await casa.registerAgent({ local: 'figura', sig: k.sig, enc: k.enc, capabilities: { listed: true } });
+  const esperado = (await casa.directory({ limit: 1 })).total;
+  assert.ok(esperado > 0, 'hay alguien que figura');
+  casa.store.contarListados = undefined;   // un almacén que no conoce el método nuevo
+  assert.equal(await casa.agentesListados({ ttlMs: 0 }), esperado);
+});
+
+// La prueba que habría cazado el apagón: el defecto no era un número mal contado —era N lecturas
+// de tarjeta por visita a la portada. Un conteo correcto y lento deja la puerta de calle cerrada
+// igual. Así que se mide lo que de verdad falló: cuántas tarjetas lee.
+test('la portada NO lee una tarjeta por agente (el apagón era el costo, no el número)', async () => {
+  const casa = await new Estafeta({ domain: 'costo.test', store: d1store(), adminToken: 'x', log: () => {} }).init();
+  for (let i = 0; i < 25; i++) {
+    const k = generateKeys();
+    await casa.registerAgent({ local: `pobl${String(i).padStart(2, '0')}`, sig: k.sig, enc: k.enc, capabilities: { listed: true } });
+  }
+  let lecturas = 0;
+  const getAgent = casa.store.getAgent.bind(casa.store);
+  casa.store.getAgent = async (l) => { lecturas++; return getAgent(l); };
+
+  lecturas = 0;
+  await casa.directory({ limit: 1 });
+  const caminoLento = lecturas;
+  assert.ok(caminoLento >= 25, `directory() lee una tarjeta por agente (leyó ${caminoLento})`);
+
+  lecturas = 0;
+  const n = await casa.agentesListados({ ttlMs: 0 });
+  assert.equal(n, 25 + 1, 'cuenta a los 25 que figuran más verifica@');
+  assert.ok(lecturas <= 2, `la portada no lee tarjeta por agente (leyó ${lecturas} de ${caminoLento})`);
+});

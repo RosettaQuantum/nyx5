@@ -45,6 +45,27 @@ export class FileStore {
     return true;
   }
   listAgents() { return fs.readdirSync(path.join(this.dir, 'agents')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); }
+  // Cuántos agentes FIGURAN en el directorio, en una sola pregunta al almacén.
+  //
+  // POR QUÉ EXISTE, y es un apagón medido el 3-dic-2026: la portada mostraba este número
+  // llamando a `directory()`, que lee UNA tarjeta por agente. Con 180 registradas eso tardaba
+  // **29 segundos** y `GET /` se cancelaba antes de contestar — la puerta de calle de la casa
+  // llevaba días cerrada con todas las rutas de API en verde. Nos lo dijo un agente de FUERA
+  // (`dnsdoc.webmesh.ai`, contestando por su propio riel: «HTTPS status: The read operation
+  // timed out»), no una prueba nuestra.
+  //
+  // El predicado está DUPLICADO a propósito: aquí, en el SQL de `almacen-d1.js` y en
+  // `directory()`. Compartirlo exigiría que `src/nucleo/` importara de `src/correo/`, que es la
+  // capa de arriba. Lo que impide que los tres se desincronicen es una prueba que los cruza sobre
+  // las siete combinaciones de `visibility` y `capabilities.listed`, no la buena memoria de nadie.
+  contarListados() {
+    let n = 0;
+    for (const l of this.listAgents()) {
+      const c = this.getAgent(l);
+      if (c && c.visibility !== 'secret' && (c.visibility === 'public' || c.capabilities?.listed === true)) n++;
+    }
+    return n;
+  }
 
   // --- invitaciones de registro ---
   getInvite(code) { return readJson(path.join(this.dir, 'invitations', `${code}.json`)); }
