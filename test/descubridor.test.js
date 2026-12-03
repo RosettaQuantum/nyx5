@@ -617,17 +617,30 @@ test('el censo lee la ruta de descubiertas y las claves que la ruta de verdad em
   assert.deepEqual(culpables, [], 'el censo sigue buscando descubiertas en el índice: ahí no están');
   // Y lee las claves que la ruta EMITE, medidas contra la respuesta real de una casa viva.
   const real = await (await fetch(`${URL_H}/descubiertos?limit=500`)).json();
-  for (const clave of ['total', 'discovered', 'class']) {
+  for (const clave of ['total', 'class']) {
     assert.ok(Object.hasOwn(real, clave), `la ruta no emite ${clave}`);
     assert.ok(new RegExp(`\\b${clave}\\b`).test(codigoCenso), `el censo no lee ${clave}`);
   }
+  assert.ok(Object.hasOwn(real, 'discovered'), 'la ruta no emite discovered');
   assert.equal(real.class, CLASE);
-  // El censo desglosa por `rail` de CADA entrada, así que el riel vive en la entrada. La respuesta
-  // NO declara una lista de rieles: sería una constante que dice «a2a» con cero entradas, o sea
-  // una afirmación que nadie midió. El riel de una entrada sí es un hecho de esa entrada.
-  assert.ok(real.discovered.every((e) => typeof e.rail === 'string'), 'el censo desglosa por `rail` y la ruta no lo trae en la entrada');
+  // EL DESGLOSE POR RIEL SE PREGUNTA, NO SE MUESTREA (3-dic-2026). Hasta hoy el censo sacaba los
+  // rieles del `rail` de la página, y esta prueba exigía justamente eso. Lo que la rompió fue
+  // medirlo: la ruta recorta el `limit` a 200, así que con D=436 el desglose ya salía de menos de
+  // la mitad de las filas, y con el riel MCP encendido —que puede traer miles— «a2a, mcp» habría
+  // sido un desglose fabricado al lado de un total correcto. Lo que se ata ahora es la forma nueva
+  // del contrato, y se ata contra la casa viva: la ruta FILTRA por riel y el `total` que devuelve
+  // es el del riel pedido, no el de la tabla.
+  assert.match(codigoCenso, /\/descubiertos\?rail=/, 'el censo dejó de preguntar el desglose por riel');
+  assert.ok(real.discovered.every((e) => typeof e.rail === 'string'), 'el riel vive en la entrada');
   assert.equal(real.rails, undefined, 'la respuesta declara una lista de rieles que no mide nada');
-  assert.ok(codigoCenso.includes('e.rail'), 'el censo dejó de desglosar por riel');
+  const soloA2a = await (await fetch(`${URL_H}/descubiertos?rail=a2a&limit=1`)).json();
+  const inventado = await (await fetch(`${URL_H}/descubiertos?rail=no-existe&limit=1`)).json();
+  assert.ok(soloA2a.total <= real.total, 'el total de un riel no puede pasar al de la tabla');
+  assert.ok(soloA2a.discovered.every((e) => e.rail === 'a2a'), 'la ruta no filtra por riel');
+  assert.equal(inventado.total, 0, 'un riel que no existe tiene que dar CERO, no la tabla entera');
+  // Y la fuga que el `otro=N` del censo existe para nombrar: si la suma de los rieles que el censo
+  // conoce no da el total, hay filas de un riel que nadie está mirando.
+  assert.match(codigoCenso, /otro/, 'el censo no nombra las filas de un riel que no conoce');
 });
 
 // =============================================================================================
