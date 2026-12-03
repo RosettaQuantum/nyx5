@@ -26,13 +26,22 @@ import { REGISTROS, UA, endpointsMcpDe, hostDeUrl } from './fuente-de-registros.
 
 export const PAUSA_MS = 1200;
 export const ESTADO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'siembra-mcp.json');
-export const RESULTADOS = ['alcanzado', 'sin-servidor', 'no-salio'];
+// `aplazado` existe porque la primera pasada de 400 contó 42 pares bajo `sin-servidor` cuya razón
+// era `espera_por_dominio`: la espera de una hora POR DOMINIO es NUESTRO freno, no un veredicto
+// sobre el otro. A esos nunca se les preguntó, así que llamarlos «sin servidor» entrega menos
+// rendimiento del que el riel tiene, y encima los dejaba muertos para siempre en el mapa de
+// reanudación. Un aplazado NO se persiste: vuelve a la cola en la próxima pasada.
+// (Las razones `robots_5xx` son del servidor ajeno, no nuestras, y quedan donde estaban: un
+// reintento ahí es una petición nueva a algo que está caído, y eso se decide aparte.)
+export const RESULTADOS = ['alcanzado', 'aplazado', 'sin-servidor', 'no-salio'];
+export const APLAZADAS = ['espera_por_dominio'];
 
 /** Lo que se anota de una respuesta de la casa. Nunca el texto que escribió el otro lado. */
 export function anotar(j, estado) {
   if (estado !== 200) return { estado: 'no-salio', code: estado };
   if (Array.isArray(j?.found) && j.found.length) return { estado: 'alcanzado', herramientas: j.found[0].tools?.length ?? 0 };
-  return { estado: 'sin-servidor', razon: String(j?.skipped?.[0]?.reason || 'sin_razon').slice(0, 120) };
+  const razon = String(j?.skipped?.[0]?.reason || 'sin_razon').slice(0, 120);
+  return { estado: APLAZADAS.includes(razon) ? 'aplazado' : 'sin-servidor', razon };
 }
 
 /** La línea del resumen, armada DESDE `RESULTADOS`: nadie escribe una clave a mano. */
@@ -81,7 +90,16 @@ export async function sembrarUno({ domain, endpoint }, { casa, token, fetchImpl 
   return anotar(j, r.status);
 }
 
-export const leerEstado = (ruta = ESTADO) => { try { return JSON.parse(fs.readFileSync(ruta, 'utf8')); } catch { return { cursor: null, hechos: {} }; } };
+// Al leer el estado se SACAN los aplazados, incluidos los 42 que la primera pasada guardó con la
+// etiqueta vieja (`sin-servidor` + razón `espera_por_dominio`). Así se arregla solo, sin un paso
+// manual que alguien tendría que recordar.
+export const leerEstado = (ruta = ESTADO) => {
+  let e;
+  try { e = JSON.parse(fs.readFileSync(ruta, 'utf8')); } catch { return { cursor: null, hechos: {} }; }
+  const hechos = {};
+  for (const [k, v] of Object.entries(e.hechos || {})) if (v?.estado !== 'aplazado' && !APLAZADAS.includes(v?.razon)) hechos[k] = v;
+  return { ...e, hechos };
+};
 export const escribirEstado = (e, ruta = ESTADO) => fs.writeFileSync(ruta, `${JSON.stringify(e, null, 2)}\n`);
 
 // ---------- la línea de comandos ----------
@@ -125,6 +143,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const x = lote[i];
     let nota;
     try { nota = await sembrarUno(x, { casa, token }); } catch (e) { nota = { estado: 'no-salio', code: null, razon: `excepcion:${e.name || 'error'}` }; }
+    // Se anota todo, aplazados incluidos: el que los saca de la cola es `leerEstado`, y un SEGUNDO
+    // mecanismo aquí no se podría probar (este bloque es la CLI, no se importa) y además sobra —
+    // una mutación que lo borre pasa muda. Un filtro, un lugar.
     estado.hechos[`${x.domain}|${x.endpoint}`] = { ...nota, cuando: new Date().toISOString() };
     resumen[nota.estado] = (resumen[nota.estado] || 0) + 1;
     const marca = nota.estado === 'alcanzado' ? `SI  ${x.domain} -> alcanzado (${nota.herramientas} herramientas)` : `    ${x.domain} -> ${nota.estado}${nota.razon ? ` (${nota.razon})` : ''}${nota.code ? ` [${nota.code}]` : ''}`;
