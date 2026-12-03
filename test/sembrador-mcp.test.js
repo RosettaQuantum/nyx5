@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { anotar, lineaDeResumen, RESULTADOS, APLAZADAS, CON_CREDENCIAL, leerEstado, escribirEstado } from '../scripts/sembrar-mcp.mjs';
+import { anotar, lineaDeResumen, RESULTADOS, APLAZADAS, CON_CREDENCIAL, leerEstado, escribirEstado, medidos } from '../scripts/sembrar-mcp.mjs';
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nyx5-siembra-')), 'e.json');
 const salto = (razon) => ({ skipped: [{ reason: razon }] });
@@ -137,4 +137,69 @@ test('el mapa viejo se re-rotula: razón de credencial deja de decir `sin-servid
   assert.equal(h['b.com|https://b.com/mcp'].estado, 'sin-servidor', 'una negativa del sitio no se toca');
   assert.equal(h['c.com|https://c.com/mcp'].estado, 'alcanzado');
   assert.equal(Object.keys(h).length, 3, 'ninguno vuelve a la cola: a los tres ya se les preguntó');
+});
+
+// ---------- EL GUARD DEL 3-dic: escribir el estado no puede PERDER mediciones ----------
+// Esto no es un caso inventado: `gh pr merge --squash --delete-branch` cambió de rama en medio del
+// trabajo y dejó en el disco la versión de 1.618 pares encima de la de 2.029 recién medida. La
+// pasada siguiente leyó la vieja, probó 412 más y escribió 2.030: los alcanzados fueron de 637 a
+// 512 sin un solo error y con el log de la pasada perfecto. Las pruebas van contra ESE defecto.
+
+const tmpEstado = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'siembra-')), 'e.json');
+
+test('`medidos` no cuenta los aplazados: son nuestro freno, no la respuesta de nadie', () => {
+  const e = { hechos: { a: { estado: 'alcanzado' }, b: { estado: 'con-credencial' }, c: { estado: 'aplazado' } } };
+  assert.equal(medidos(e), 2);
+  assert.equal(medidos({ hechos: {} }), 0);
+  assert.equal(medidos(undefined), 0);
+});
+
+test('EL DEFECTO REAL: escribir un estado con MENOS mediciones se niega y no toca el archivo', () => {
+  const ruta = tmpEstado();
+  // el archivo bueno: 3 mediciones
+  const bueno = { cursor: 'z', hechos: { a: { estado: 'alcanzado' }, b: { estado: 'alcanzado' }, c: { estado: 'sin-servidor' } } };
+  assert.equal(escribirEstado(bueno, ruta).ok, true);
+  // lo que escribiría una pasada que arrancó de una versión vieja: 2 reales + muchos aplazados
+  const regresado = { cursor: 'zz', hechos: { a: { estado: 'alcanzado' }, b: { estado: 'alcanzado' }, d: { estado: 'aplazado' }, e: { estado: 'aplazado' } } };
+  const r = escribirEstado(regresado, ruta);
+  assert.equal(r.ok, false, 'tiene que negarse: 2 mediciones no pueden pisar 3');
+  assert.equal(r.antes, 3);
+  assert.equal(r.ahora, 2);
+  assert.match(r.razon, /borraría 1/);
+  // Y lo que importa de verdad: el archivo quedó INTACTO.
+  assert.deepEqual(JSON.parse(fs.readFileSync(ruta, 'utf8')), bueno);
+});
+
+test('un estado que CRECE se escribe normal, y uno igual también', () => {
+  const ruta = tmpEstado();
+  escribirEstado({ cursor: 'a', hechos: { a: { estado: 'alcanzado' } } }, ruta);
+  assert.equal(escribirEstado({ cursor: 'b', hechos: { a: { estado: 'alcanzado' }, b: { estado: 'sin-servidor' } } }, ruta).ok, true);
+  assert.equal(medidos(JSON.parse(fs.readFileSync(ruta, 'utf8'))), 2);
+  // mismo número: no es un retroceso, y negarlo retendría trabajo bueno (una pasada de 0 nuevos).
+  assert.equal(escribirEstado({ cursor: 'c', hechos: { a: { estado: 'alcanzado' }, b: { estado: 'sin-servidor' } } }, ruta).ok, true);
+  assert.equal(JSON.parse(fs.readFileSync(ruta, 'utf8')).cursor, 'c', 'el cursor sí avanza');
+});
+
+test('sin archivo previo no hay nada que perder: escribe', () => {
+  const r = escribirEstado({ cursor: null, hechos: { a: { estado: 'alcanzado' } } }, tmpEstado());
+  assert.equal(r.ok, true);
+  assert.equal(r.medidos, 1);
+});
+
+test('`forzar` existe para reconciliar a mano, y no es el camino por defecto', () => {
+  const ruta = tmpEstado();
+  escribirEstado({ hechos: { a: { estado: 'alcanzado' }, b: { estado: 'alcanzado' } } }, ruta);
+  assert.equal(escribirEstado({ hechos: { a: { estado: 'alcanzado' } } }, ruta).ok, false);
+  assert.equal(escribirEstado({ hechos: { a: { estado: 'alcanzado' } } }, ruta, { forzar: true }).ok, true);
+  assert.equal(medidos(JSON.parse(fs.readFileSync(ruta, 'utf8'))), 1, 'forzado SÍ pisa: para eso es');
+});
+
+test('la pasada no se anuncia guardada cuando el guard se negó', () => {
+  // La línea que lo dice vive en la CLI; lo que se afirma acá es que exista y que salga con
+  // código distinto de cero, porque un «listo» con el archivo sin escribir es el mismo defecto
+  // del auditor que imprime FALLA y sale con cero.
+  const src = fs.readFileSync(new URL('../scripts/sembrar-mcp.mjs', import.meta.url), 'utf8');
+  assert.match(src, /ESTADO NO GUARDADO/);
+  assert.match(src, /process\.exitCode = 1/);
+  assert.match(src, /const guardado = escribirEstado\(estado\);/, 'la CLI tiene que MIRAR el resultado');
 });

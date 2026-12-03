@@ -1,5 +1,5 @@
 {
-  "cursor": "ai.mojobase/mojobase:1.2.1",
+  "cursor": "ai.rightcard/mcp:0.1.21",
   "hechos": {
     "compare.ac|https://compare.ac/api/mcp": {
       "estado": "sin-servidor",
@@ -5737,71 +5737,6 @@
       "herramientas": 13,
       "cuando": "2026-12-03T16:59:25.804Z"
     },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp/diamond": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:27.692Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp/diamond?pillar=universal-justice": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:29.440Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp?pillar=hispano": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:31.226Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp?pillar=ephemeris": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:32.976Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp?pillar=7-wisdoms": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:34.753Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp/diamond?pillar=cryptography-ast": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:36.602Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp/diamond?pillar=pacioli-veritas": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:38.348Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp?pillar=sacred-keys": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:40.095Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp/diamond?pillar=sacred-equation-crown": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:41.860Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp/diamond?pillar=sovereign-barycenter-mpc": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:43.607Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp?pillar=planetary-archetypes": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:45.407Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp/diamond?pillar=humanoid-symbiosis": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:48.970Z"
-    },
-    "homouniversalis.ai|https://homouniversalis.ai/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T16:59:50.773Z"
-    },
     "app.honestcrm.ai|https://app.honestcrm.ai/api/mcp": {
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_401",
@@ -5826,11 +5761,6 @@
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_401",
       "cuando": "2026-12-03T17:00:10.494Z"
-    },
-    "app.hookbird.ai|https://app.hookbird.ai/api/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:00:12.281Z"
     },
     "mcp.host0.ai|https://mcp.host0.ai/mcp": {
       "estado": "con-credencial",
@@ -5892,20 +5822,10 @@
       "razon": "necesita_credencial:http_401",
       "cuando": "2026-12-03T17:01:12.217Z"
     },
-    "api.hrum.ai|https://api.hrum.ai/api/v1/partners/v1/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:01:14.068Z"
-    },
     "mcp.huddo.ai|https://mcp.huddo.ai/mcp": {
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_403",
       "cuando": "2026-12-03T17:01:17.886Z"
-    },
-    "mcp.huddo.ai|https://mcp.huddo.ai/oauth/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:01:19.640Z"
     },
     "api.huffl.ai|https://api.huffl.ai/mcp": {
       "estado": "con-credencial",
@@ -6062,16 +5982,6 @@
       "herramientas": 14,
       "cuando": "2026-12-03T17:03:15.904Z"
     },
-    "ihatepeople.ai|https://ihatepeople.ai/mcp/connect": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:03:17.676Z"
-    },
-    "ihatepeople.ai|https://ihatepeople.ai/mcp/full": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:03:19.447Z"
-    },
     "ihumane.ai|https://ihumane.ai/mcp": {
       "estado": "alcanzado",
       "herramientas": 12,
@@ -6172,55 +6082,15 @@
       "razon": "initialize_error:?",
       "cuando": "2026-12-03T17:04:34.204Z"
     },
-    "infrapulse.ai|https://infrapulse.ai/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:04:35.960Z"
-    },
     "inite.ai|https://inite.ai/api/mcp/atlas": {
       "estado": "alcanzado",
       "herramientas": 12,
       "cuando": "2026-12-03T17:04:39.267Z"
     },
-    "inite.ai|https://inite.ai/api/mcp/atlas-owners": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:04:41.035Z"
-    },
-    "inite.ai|https://inite.ai/api/mcp/directory": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:04:42.790Z"
-    },
     "floripa.info|https://floripa.info/mcp": {
       "estado": "alcanzado",
       "herramientas": 20,
       "cuando": "2026-12-03T17:04:45.872Z"
-    },
-    "inite.ai|https://inite.ai/api/mcp/portal": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:04:47.620Z"
-    },
-    "inite.ai|https://inite.ai/api/mcp/portal-me": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:04:49.392Z"
-    },
-    "inite.ai|https://inite.ai/api/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:04:51.173Z"
-    },
-    "inite.ai|https://inite.ai/api/mcp/analyzer": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:04:52.924Z"
-    },
-    "inite.ai|https://inite.ai/api/mcp/analyzer-me": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:04:54.673Z"
     },
     "mcp.initialed.ai|https://mcp.initialed.ai/mcp": {
       "estado": "con-credencial",
@@ -6252,11 +6122,6 @@
       "razon": "robots_prohibe",
       "cuando": "2026-12-03T17:05:19.950Z"
     },
-    "instabids.ai|https://instabids.ai/api/agent/public-mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:05:21.709Z"
-    },
     "app.instantclips.ai|https://app.instantclips.ai/mcp": {
       "estado": "alcanzado",
       "herramientas": 15,
@@ -6281,21 +6146,6 @@
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_401",
       "cuando": "2026-12-03T17:05:43.290Z"
-    },
-    "intodns.ai|https://intodns.ai/api/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:05:48.071Z"
-    },
-    "the-stall.intuitek.ai|https://the-stall.intuitek.ai/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:05:57.904Z"
-    },
-    "the-stall.intuitek.ai|https://the-stall.intuitek.ai/sse": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:05:59.685Z"
     },
     "mcp.prod.inventoryhero.ai|https://mcp.prod.inventoryhero.ai/mcp": {
       "estado": "con-credencial",
@@ -6341,11 +6191,6 @@
       "estado": "alcanzado",
       "herramientas": 22,
       "cuando": "2026-12-03T17:06:33.641Z"
-    },
-    "api.izap.ai|https://api.izap.ai/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:06:37.606Z"
     },
     "api.jackhamr.ai|https://api.jackhamr.ai/mcp": {
       "estado": "con-credencial",
@@ -6482,11 +6327,6 @@
       "razon": "necesita_credencial:http_401",
       "cuando": "2026-12-03T17:08:18.336Z"
     },
-    "mcp.justpublish.ai|https://mcp.justpublish.ai/": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:08:22.064Z"
-    },
     "justsayit.ai|https://justsayit.ai/mcp": {
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_401",
@@ -6511,41 +6351,6 @@
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_403",
       "cuando": "2026-12-03T17:08:43.647Z"
-    },
-    "api.kaiv.ai|https://api.kaiv.ai/api/bridge/mcp/can-i-use-5446c68b": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:08:45.470Z"
-    },
-    "api.kaiv.ai|https://api.kaiv.ai/api/bridge/mcp/dependency-trust-f1aaf06d": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:08:47.228Z"
-    },
-    "api.kaiv.ai|https://api.kaiv.ai/api/bridge/mcp/dns-check-e159a722": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:08:48.974Z"
-    },
-    "api.kaiv.ai|https://api.kaiv.ai/api/bridge/mcp/docker-facts-adc41b39": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:08:50.766Z"
-    },
-    "api.kaiv.ai|https://api.kaiv.ai/api/bridge/mcp/email-check-b6ab5250": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:08:52.518Z"
-    },
-    "api.kaiv.ai|https://api.kaiv.ai/api/bridge/mcp/is-it-down-a0a9031c": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:08:54.271Z"
-    },
-    "api.kaiv.ai|https://api.kaiv.ai/api/bridge/mcp/version-truth-ca7b5b8c": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:08:56.026Z"
     },
     "api.kaleto.ai|https://api.kaleto.ai/mcp": {
       "estado": "sin-servidor",
@@ -6596,16 +6401,6 @@
       "estado": "alcanzado",
       "herramientas": 3,
       "cuando": "2026-12-03T17:09:27.147Z"
-    },
-    "api.keenable.ai|https://api.keenable.ai/mcp?keenable_title=mcp-registry": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:09:28.983Z"
-    },
-    "api.keenable.ai|https://api.keenable.ai/mcp-public?keenable_title=mcp-registry": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:09:30.750Z"
     },
     "agentsec.kernora.ai|https://agentsec.kernora.ai/mcp": {
       "estado": "alcanzado",
@@ -6702,11 +6497,6 @@
       "herramientas": 15,
       "cuando": "2026-12-03T17:10:30.930Z"
     },
-    "mcp.klarix.ai|https://mcp.klarix.ai/sse": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:10:32.696Z"
-    },
     "strata.klavis.ai|https://strata.klavis.ai/mcp/": {
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_401",
@@ -6782,21 +6572,6 @@
       "razon": "robots_prohibe",
       "cuando": "2026-12-03T17:11:27.470Z"
     },
-    "www.kognai.ai|https://www.kognai.ai/v1/labor/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:11:29.229Z"
-    },
-    "www.kognai.ai|https://www.kognai.ai/v1/lax/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:11:30.993Z"
-    },
-    "www.kognai.ai|https://www.kognai.ai/v1/voxight/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:11:32.740Z"
-    },
     "kojen.ai|https://kojen.ai/api/mcp": {
       "estado": "sin-servidor",
       "razon": "robots_prohibe",
@@ -6857,16 +6632,6 @@
       "razon": "necesita_credencial:http_401",
       "cuando": "2026-12-03T17:12:49.516Z"
     },
-    "mcp.kosmodrom.ai|https://mcp.kosmodrom.ai": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:00.115Z"
-    },
-    "mcp-pat.kosmodrom.ai|https://mcp-pat.kosmodrom.ai": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:01.877Z"
-    },
     "account.kottos.ai|https://account.kottos.ai/mcp": {
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_401",
@@ -6886,11 +6651,6 @@
       "estado": "sin-servidor",
       "razon": "robots_prohibe",
       "cuando": "2026-12-03T17:13:11.653Z"
-    },
-    "kreatorflow.ai|https://kreatorflow.ai/v1/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:13.412Z"
     },
     "mcp.kreavo.ai|https://mcp.kreavo.ai/mcp": {
       "estado": "con-credencial",
@@ -6921,81 +6681,6 @@
       "estado": "alcanzado",
       "herramientas": 3,
       "cuando": "2026-12-03T17:13:37.505Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/africa-pay": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:39.267Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/africa-scam-check": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:41.036Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/akan-proverbs": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:42.793Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/day-names": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:44.542Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/exam-grades": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:46.295Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/ghana-contacts": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:48.046Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/ghana-gov-guide": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:49.791Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/ghana-numbers": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:51.545Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/ghana-pay-tax": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:53.312Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/ghana-services": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:55.074Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/ghana-translate": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:56.903Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/herbarium": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:13:58.643Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/money-sums": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:14:00.407Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/scam-check": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:14:02.166Z"
-    },
-    "kwekuanansi.ai|https://kwekuanansi.ai/mcp/work-abroad": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:14:03.924Z"
     },
     "app.kyras.ai|https://app.kyras.ai/api/mcp/mcp": {
       "estado": "con-credencial",
@@ -7036,11 +6721,6 @@
       "estado": "sin-servidor",
       "razon": "robots_prohibe",
       "cuando": "2026-12-03T17:14:47.784Z"
-    },
-    "api.last-price.ai|https://api.last-price.ai/api/mcp/rpc?profile=lean": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:14:49.533Z"
     },
     "api.lastmod.ai|https://api.lastmod.ai/mcp": {
       "estado": "sin-servidor",
@@ -7347,55 +7027,20 @@
       "herramientas": 9,
       "cuando": "2026-12-03T17:18:46.144Z"
     },
-    "agentrecord.llpro.ai|https://agentrecord.llpro.ai/mcp?via=mcp-registry": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:18:47.889Z"
-    },
     "countersign.llpro.ai|https://countersign.llpro.ai/mcp": {
       "estado": "alcanzado",
       "herramientas": 7,
       "cuando": "2026-12-03T17:18:51.232Z"
-    },
-    "countersign.llpro.ai|https://countersign.llpro.ai/mcp?via=mcp-registry": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:18:53.000Z"
     },
     "gt.llpro.ai|https://gt.llpro.ai/mcp": {
       "estado": "alcanzado",
       "herramientas": 5,
       "cuando": "2026-12-03T17:18:56.162Z"
     },
-    "gt.llpro.ai|https://gt.llpro.ai/mcp?via=mcp-registry": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:18:57.914Z"
-    },
     "llpro.ai|https://llpro.ai/mcp?via=mcp-registry": {
       "estado": "alcanzado",
       "herramientas": 19,
       "cuando": "2026-12-03T17:19:01.868Z"
-    },
-    "llpro.ai|https://llpro.ai/mcp/finance?via=mcp-registry": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:19:03.621Z"
-    },
-    "llpro.ai|https://llpro.ai/mcp/legal?via=mcp-registry": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:19:05.384Z"
-    },
-    "llpro.ai|https://llpro.ai/mcp/records?via=mcp-registry": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:19:07.153Z"
-    },
-    "llpro.ai|https://llpro.ai/mcp/trust?via=mcp-registry": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:19:08.901Z"
     },
     "mcp.loadoptimizer.ai|https://mcp.loadoptimizer.ai/mcp": {
       "estado": "con-credencial",
@@ -7442,11 +7087,6 @@
       "razon": "necesita_credencial:http_401",
       "cuando": "2026-12-03T17:19:41.602Z"
     },
-    "mcp.logistify.ai|https://mcp.logistify.ai/unleashed/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:19:43.347Z"
-    },
     "mcp.lograck.ai|https://mcp.lograck.ai/mcp": {
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_401",
@@ -7471,21 +7111,6 @@
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_401",
       "cuando": "2026-12-03T17:19:58.641Z"
-    },
-    "mcp.eu.loopthink.ai|https://mcp.eu.loopthink.ai/chatgpt/google-analytics": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:20:00.394Z"
-    },
-    "mcp.eu.loopthink.ai|https://mcp.eu.loopthink.ai/chatgpt/google-search-console": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:20:02.182Z"
-    },
-    "mcp.eu.loopthink.ai|https://mcp.eu.loopthink.ai/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:20:03.951Z"
     },
     "mcp.loopvoice.ai|https://mcp.loopvoice.ai/mcp": {
       "estado": "con-credencial",
@@ -7567,11 +7192,6 @@
       "razon": "robots_prohibe",
       "cuando": "2026-12-03T17:21:00.187Z"
     },
-    "mcp.luw.ai|https://mcp.luw.ai/studio": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:21:01.938Z"
-    },
     "machinerelations.ai|https://machinerelations.ai/mcp": {
       "estado": "alcanzado",
       "herramientas": 7,
@@ -7591,11 +7211,6 @@
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_401",
       "cuando": "2026-12-03T17:21:12.023Z"
-    },
-    "mcp.mailbeast.ai|https://mcp.mailbeast.ai/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:21:18.226Z"
     },
     "mcp.mailjunky.ai|https://mcp.mailjunky.ai/sse": {
       "estado": "con-credencial",
@@ -7657,11 +7272,6 @@
       "estado": "sin-servidor",
       "razon": "robots_prohibe",
       "cuando": "2026-12-03T17:21:51.113Z"
-    },
-    "mcp.makemula.ai|https://mcp.makemula.ai/mcp?preset=core&compact=1": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:21:52.867Z"
     },
     "makerportal.ai|https://makerportal.ai/api/mcp": {
       "estado": "alcanzado",
@@ -7738,20 +7348,10 @@
       "herramientas": 15,
       "cuando": "2026-12-03T17:22:47.330Z"
     },
-    "markethq.ai|https://markethq.ai/api/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:22:51.259Z"
-    },
     "api.marketintell.ai|https://api.marketintell.ai/mcp": {
       "estado": "alcanzado",
       "herramientas": 17,
       "cuando": "2026-12-03T17:22:56.633Z"
-    },
-    "api.marketintell.ai|https://api.marketintell.ai/mcp/sse": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:22:58.377Z"
     },
     "api.markettrace.ai|https://api.markettrace.ai/mcp": {
       "estado": "sin-servidor",
@@ -7818,16 +7418,6 @@
       "razon": "necesita_credencial:http_401",
       "cuando": "2026-12-03T17:23:41.854Z"
     },
-    "api.mcpanalytics.ai|https://api.mcpanalytics.ai/mcp/api-key": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:23:43.598Z"
-    },
-    "api.mcpanalytics.ai|https://api.mcpanalytics.ai/mcp/discover": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:23:45.361Z"
-    },
     "mcp.mcpdesk.ai|https://mcp.mcpdesk.ai/oauth/mcp": {
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_401",
@@ -7883,11 +7473,6 @@
       "herramientas": 6,
       "cuando": "2026-12-03T17:24:22.575Z"
     },
-    "mcp.meetsquad.ai|https://mcp.meetsquad.ai/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:24:27.696Z"
-    },
     "megalens.ai|https://megalens.ai/api/mcp": {
       "estado": "sin-servidor",
       "razon": "robots_prohibe",
@@ -7932,16 +7517,6 @@
       "estado": "con-credencial",
       "razon": "necesita_credencial:http_401",
       "cuando": "2026-12-03T17:25:01.323Z"
-    },
-    "memcell.ai|https://memcell.ai/mcp/public/{memory}": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:25:03.135Z"
-    },
-    "memegician.ai|https://memegician.ai/mcp": {
-      "estado": "aplazado",
-      "razon": "espera_por_dominio",
-      "cuando": "2026-12-03T17:25:08.598Z"
     },
     "mcp.memestack.ai|https://mcp.memestack.ai/mcp": {
       "estado": "alcanzado",
@@ -8092,6 +7667,2491 @@
       "estado": "sin-servidor",
       "razon": "robots_prohibe",
       "cuando": "2026-12-03T17:26:36.592Z"
+    },
+    "mcp.momentic.ai|https://mcp.momentic.ai": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:27:21.805Z"
+    },
+    "moneyheap.ai|https://moneyheap.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:27:24.354Z"
+    },
+    "api.monity.ai|https://api.monity.ai/plugins/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 50,
+      "cuando": "2026-12-03T17:27:27.918Z"
+    },
+    "api.monity.ai|https://api.monity.ai/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:27:29.698Z"
+    },
+    "api.monolithos.ai|https://api.monolithos.ai/api/shadow/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:27:32.583Z"
+    },
+    "monsterdata.ai|https://monsterdata.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 5,
+      "cuando": "2026-12-03T17:27:34.940Z"
+    },
+    "monstermoney.ai|https://monstermoney.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:27:37.635Z"
+    },
+    "moonlings.ai|https://moonlings.ai/api/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 8,
+      "cuando": "2026-12-03T17:27:41.827Z"
+    },
+    "morelike.ai|https://morelike.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:27:44.207Z"
+    },
+    "morphareels.ai|https://morphareels.ai/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:27:48.845Z"
+    },
+    "www.mosaya.ai|https://www.mosaya.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:27:51.419Z"
+    },
+    "api.motiblog.ai|https://api.motiblog.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:27:54.711Z"
+    },
+    "api.motionflare.ai|https://api.motionflare.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:27:57.365Z"
+    },
+    "mountainwave.ai|https://mountainwave.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 6,
+      "cuando": "2026-12-03T17:27:59.645Z"
+    },
+    "mcp.moxt.ai|https://mcp.moxt.ai/openapi/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:28:03.639Z"
+    },
+    "mcp.mozark.ai|https://mcp.mozark.ai": {
+      "estado": "sin-servidor",
+      "razon": "json_invalido",
+      "cuando": "2026-12-03T17:28:07.155Z"
+    },
+    "data.mrcto.ai|https://data.mrcto.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T17:28:10.090Z"
+    },
+    "vc.mrcto.ai|https://vc.mrcto.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 3,
+      "cuando": "2026-12-03T17:28:13.309Z"
+    },
+    "mcp.mrmarket.ai|https://mcp.mrmarket.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_530",
+      "cuando": "2026-12-03T17:28:15.352Z"
+    },
+    "mcp.mroffice.ai|https://mcp.mroffice.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:28:18.455Z"
+    },
+    "mssj.ai|https://mssj.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 9,
+      "cuando": "2026-12-03T17:28:21.828Z"
+    },
+    "mstudio.ai|https://mstudio.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:28:31.952Z"
+    },
+    "msza.ai|https://msza.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 17,
+      "cuando": "2026-12-03T17:28:36.547Z"
+    },
+    "muffed.ai|https://muffed.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:28:38.967Z"
+    },
+    "mcp.mukala.ai|https://mcp.mukala.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:28:41.756Z"
+    },
+    "api.multi-turn.ai|https://api.multi-turn.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "json_invalido",
+      "cuando": "2026-12-03T17:28:43.592Z"
+    },
+    "mcp.multinex.ai|https://mcp.multinex.ai/mcp/v1": {
+      "estado": "sin-servidor",
+      "razon": "initialize_error:?",
+      "cuando": "2026-12-03T17:28:45.490Z"
+    },
+    "mcp.multiservicios.ai|https://mcp.multiservicios.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:28:48.436Z"
+    },
+    "db.multivoice.ai|https://db.multivoice.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:28:52.459Z"
+    },
+    "mcp.munduro.ai|https://mcp.munduro.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 5,
+      "cuando": "2026-12-03T17:28:56.545Z"
+    },
+    "app.muninlabs.ai|https://app.muninlabs.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:28:59.709Z"
+    },
+    "www.mybooking.ai|https://www.mybooking.ai/mcp/directory": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:29:02.027Z"
+    },
+    "www.mycoloringpages.ai|https://www.mycoloringpages.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 3,
+      "cuando": "2026-12-03T17:29:06.683Z"
+    },
+    "www.myhairline.ai|https://www.myhairline.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:29:09.453Z"
+    },
+    "api.mymarky.ai|https://api.mymarky.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:29:11.973Z"
+    },
+    "app.mypenny.ai|https://app.mypenny.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:29:14.300Z"
+    },
+    "myplot.ai|https://myplot.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "json_invalido",
+      "cuando": "2026-12-03T17:29:18.251Z"
+    },
+    "www.myporta.ai|https://www.myporta.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T17:29:20.304Z"
+    },
+    "app.myriade.ai|https://app.myriade.ai/mcp/": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_403",
+      "cuando": "2026-12-03T17:29:22.132Z"
+    },
+    "mcp.mysiren.ai|https://mcp.mysiren.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 50,
+      "cuando": "2026-12-03T17:29:26.526Z"
+    },
+    "mystoryland.ai|https://mystoryland.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 3,
+      "cuando": "2026-12-03T17:29:30.155Z"
+    },
+    "mcp.mythex.ai|https://mcp.mythex.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:29:33.986Z"
+    },
+    "nabit.ai|https://nabit.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:29:36.807Z"
+    },
+    "mcp.naelos.ai|https://mcp.naelos.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 10,
+      "cuando": "2026-12-03T17:29:40.477Z"
+    },
+    "nameai-mcp.h.namekart.com|https://nameai-mcp.h.namekart.com/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 5,
+      "cuando": "2026-12-03T17:29:44.961Z"
+    },
+    "mcp.name.ai|https://mcp.name.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 5,
+      "cuando": "2026-12-03T17:29:47.946Z"
+    },
+    "namewhisper.ai|https://namewhisper.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 44,
+      "cuando": "2026-12-03T17:29:51.488Z"
+    },
+    "nanophoto.ai|https://nanophoto.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:29:56.556Z"
+    },
+    "nanosite.ai|https://nanosite.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:29:59.095Z"
+    },
+    "nashboard.ai|https://nashboard.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_inalcanzable:TimeoutError",
+      "cuando": "2026-12-03T17:30:10.884Z"
+    },
+    "www.natalchart.ai|https://www.natalchart.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 10,
+      "cuando": "2026-12-03T17:30:14.031Z"
+    },
+    "mcp.nativeads.ai|https://mcp.nativeads.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:30:16.839Z"
+    },
+    "api.nativeport.ai|https://api.nativeport.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:30:18.821Z"
+    },
+    "rooms.nativeport.ai|https://rooms.nativeport.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:30:20.761Z"
+    },
+    "api.naturali.ai|https://api.naturali.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "initialize_error:RESOURCE_NOT_FOUND",
+      "cuando": "2026-12-03T17:30:24.529Z"
+    },
+    "mcp.naturali.ai|https://mcp.naturali.ai/": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:30:27.912Z"
+    },
+    "naumu.ai|https://naumu.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:30:30.811Z"
+    },
+    "mcp.navad.ai|https://mcp.navad.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 18,
+      "cuando": "2026-12-03T17:30:34.170Z"
+    },
+    "nayeret.ai|https://nayeret.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 41,
+      "cuando": "2026-12-03T17:30:37.912Z"
+    },
+    "mcp.ndaa.ai|https://mcp.ndaa.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 11,
+      "cuando": "2026-12-03T17:30:42.253Z"
+    },
+    "market.near.ai|https://market.near.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:30:44.974Z"
+    },
+    "needwing.ai|https://needwing.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:30:47.416Z"
+    },
+    "needwing.ai|https://needwing.ai/mcp/trial": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:30:49.172Z"
+    },
+    "mcp.nefesh.ai|https://mcp.nefesh.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:30:53.021Z"
+    },
+    "onlarfokemwasskttroh.supabase.co|https://onlarfokemwasskttroh.supabase.co/functions/v1/neo-mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:30:55.134Z"
+    },
+    "mcp.neopress.ai|https://mcp.neopress.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:30:58.152Z"
+    },
+    "neotask.ai|https://neotask.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:31:00.563Z"
+    },
+    "mcp.nerdit.ai|https://mcp.nerdit.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:31:03.842Z"
+    },
+    "nerdnoir.ai|https://nerdnoir.ai/api/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 28,
+      "cuando": "2026-12-03T17:31:08.417Z"
+    },
+    "api.netconverter.ai|https://api.netconverter.ai/mcp/v1/": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:31:10.896Z"
+    },
+    "mcp.netloop.ai|https://mcp.netloop.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 15,
+      "cuando": "2026-12-03T17:31:15.652Z"
+    },
+    "mcp.netloop.ai|https://mcp.netloop.ai/sse": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:31:17.473Z"
+    },
+    "www.neuralpartners.ai|https://www.neuralpartners.ai/api/sasha/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 3,
+      "cuando": "2026-12-03T17:31:22.309Z"
+    },
+    "api.neuralverge.ai|https://api.neuralverge.ai/functions/v1/mcp-server": {
+      "estado": "sin-servidor",
+      "razon": "cuerpo_mayor_a_262144",
+      "cuando": "2026-12-03T17:31:25.334Z"
+    },
+    "mcp.neuralverge.ai|https://mcp.neuralverge.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "cuerpo_mayor_a_262144",
+      "cuando": "2026-12-03T17:31:27.456Z"
+    },
+    "app.neuroviz.ai|https://app.neuroviz.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:31:31.104Z"
+    },
+    "app.newclients.ai|https://app.newclients.ai/v2/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:31:34.003Z"
+    },
+    "newdesk.ai|https://newdesk.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_521",
+      "cuando": "2026-12-03T17:31:36.346Z"
+    },
+    "api.newzai.ai|https://api.newzai.ai/mcp/": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:31:41.310Z"
+    },
+    "api.newzai.ai|https://api.newzai.ai/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:31:43.064Z"
+    },
+    "mcp.nexana.ai|https://mcp.nexana.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:31:46.833Z"
+    },
+    "nexez.app|https://nexez.app/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 10,
+      "cuando": "2026-12-03T17:31:51.403Z"
+    },
+    "mcp.nexrex.ai|https://mcp.nexrex.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:31:53.891Z"
+    },
+    "app.nexusca.ai|https://app.nexusca.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:31:57.062Z"
+    },
+    "api.nicia.ai|https://api.nicia.ai/mcp/brains": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:32:00.796Z"
+    },
+    "api.nicia.ai|https://api.nicia.ai/mcp/brains/{handle}": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:32:02.587Z"
+    },
+    "api.nicia.ai|https://api.nicia.ai/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:32:04.359Z"
+    },
+    "api.nicia.ai|https://api.nicia.ai/mcp/spaces/{handle}": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:32:06.293Z"
+    },
+    "skills.nimbase.ai|https://skills.nimbase.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:32:09.741Z"
+    },
+    "careers.nimblebrain.ai|https://careers.nimblebrain.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 2,
+      "cuando": "2026-12-03T17:32:13.936Z"
+    },
+    "ninar.ai|https://ninar.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 5,
+      "cuando": "2026-12-03T17:32:17.554Z"
+    },
+    "www.ninjachat.ai|https://www.ninjachat.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:32:20.423Z"
+    },
+    "nitrino.ai|https://nitrino.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:32:23.720Z"
+    },
+    "api.nobi.ai|https://api.nobi.ai/v1/shop/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_403",
+      "cuando": "2026-12-03T17:32:26.344Z"
+    },
+    "api.nobi.ai|https://api.nobi.ai/v1/shop/mcp?source=mcp_registry": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:32:28.092Z"
+    },
+    "nodary.ai|https://nodary.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:32:31.076Z"
+    },
+    "nodecode.ai|https://nodecode.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 12,
+      "cuando": "2026-12-03T17:32:34.313Z"
+    },
+    "verify.noevant.ai|https://verify.noevant.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:32:36.977Z"
+    },
+    "mcp.noinfra.ai|https://mcp.noinfra.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T17:32:40.334Z"
+    },
+    "noiseremover.ai|https://noiseremover.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:32:43.253Z"
+    },
+    "connect.nolavi.ai|https://connect.nolavi.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:32:45.952Z"
+    },
+    "mcp.noombat.ai|https://mcp.noombat.ai": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:32:48.755Z"
+    },
+    "mcp.nordax.ai|https://mcp.nordax.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 13,
+      "cuando": "2026-12-03T17:32:50.944Z"
+    },
+    "content-craft-api.norg.ai|https://content-craft-api.norg.ai/v2/mcp/express": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:32:53.766Z"
+    },
+    "mcp.normhyra.ai|https://mcp.normhyra.ai/": {
+      "estado": "alcanzado",
+      "herramientas": 5,
+      "cuando": "2026-12-03T17:32:59.388Z"
+    },
+    "northlit.ai|https://northlit.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:33:02.167Z"
+    },
+    "api.note1.ai|https://api.note1.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:33:04.960Z"
+    },
+    "nothumansearch.ai|https://nothumansearch.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 14,
+      "cuando": "2026-12-03T17:33:08.627Z"
+    },
+    "aicb.notpeople.ai|https://aicb.notpeople.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:33:11.945Z"
+    },
+    "notpeople.ai|https://notpeople.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 13,
+      "cuando": "2026-12-03T17:33:16.329Z"
+    },
+    "nourva.ai|https://nourva.ai/m/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:33:27.694Z"
+    },
+    "api.novacut.ai|https://api.novacut.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:33:31.931Z"
+    },
+    "api.novence.ai|https://api.novence.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 50,
+      "cuando": "2026-12-03T17:33:35.170Z"
+    },
+    "noveum.ai|https://noveum.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:33:38.035Z"
+    },
+    "mcp.nowen.ai|https://mcp.nowen.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:33:43.259Z"
+    },
+    "mcp.noxi.ai|https://mcp.noxi.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:33:46.428Z"
+    },
+    "nppu.ai|https://nppu.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 9,
+      "cuando": "2026-12-03T17:33:51.125Z"
+    },
+    "mcp.nudg3.ai|https://mcp.nudg3.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:33:54.230Z"
+    },
+    "api.nuira.ai|https://api.nuira.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:33:57.036Z"
+    },
+    "mcp.nullary.ai|https://mcp.nullary.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 35,
+      "cuando": "2026-12-03T17:34:00.306Z"
+    },
+    "www.numonic.ai|https://www.numonic.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:34:03.410Z"
+    },
+    "mcp.nuramem.ai|https://mcp.nuramem.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:34:06.198Z"
+    },
+    "mcp.nwsppr.ai|https://mcp.nwsppr.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:34:08.189Z"
+    },
+    "mcp.nwsppr.ai|https://mcp.nwsppr.ai/signup": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:34:09.983Z"
+    },
+    "mcp.nyayassist.ai|https://mcp.nyayassist.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:34:14.022Z"
+    },
+    "nyna.ai|https://nyna.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 23,
+      "cuando": "2026-12-03T17:34:18.903Z"
+    },
+    "nyrav.ai|https://nyrav.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:34:22.024Z"
+    },
+    "oathbreaker.ai|https://oathbreaker.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:34:24.120Z"
+    },
+    "api.obaron.ai|https://api.obaron.ai/aeo/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_530",
+      "cuando": "2026-12-03T17:34:25.911Z"
+    },
+    "mcp.objekts.ai|https://mcp.objekts.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:34:29.086Z"
+    },
+    "mcp.obris.ai|https://mcp.obris.ai/": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:34:31.463Z"
+    },
+    "api.aisecuritygateway.ai|https://api.aisecuritygateway.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "json_invalido",
+      "cuando": "2026-12-03T17:34:35.855Z"
+    },
+    "mcp.oceantoken.ai|https://mcp.oceantoken.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:34:39.011Z"
+    },
+    "api.ocrrouter.ai|https://api.ocrrouter.ai/v1/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 2,
+      "cuando": "2026-12-03T17:34:42.497Z"
+    },
+    "mcp.octobooks.ai|https://mcp.octobooks.ai/octobooks/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:34:45.709Z"
+    },
+    "mcp.oddsockets.ai|https://mcp.oddsockets.ai/sse": {
+      "estado": "sin-servidor",
+      "razon": "initialize_error:?",
+      "cuando": "2026-12-03T17:34:53.709Z"
+    },
+    "mcp.oddsockets.ai|https://mcp.oddsockets.ai/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:34:55.462Z"
+    },
+    "api.odei.ai|https://api.odei.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:35:00.088Z"
+    },
+    "mcp.offerhopper.ai|https://mcp.offerhopper.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 2,
+      "cuando": "2026-12-03T17:35:04.667Z"
+    },
+    "mcp.ohmybug.ai|https://mcp.ohmybug.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:35:07.113Z"
+    },
+    "mcp.ohmyfin.ai|https://mcp.ohmyfin.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 38,
+      "cuando": "2026-12-03T17:35:18.915Z"
+    },
+    "mcp.ohmyfin.ai|https://mcp.ohmyfin.ai/mcp?from=registry-invoice": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:35:20.744Z"
+    },
+    "mcp.ohmyfin.ai|https://mcp.ohmyfin.ai/mcp?from=registry-sanctions": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:35:22.493Z"
+    },
+    "okara.ai|https://okara.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:35:24.658Z"
+    },
+    "okaymate.ai|https://okaymate.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:35:28.358Z"
+    },
+    "mcp.okforest.ai|https://mcp.okforest.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:35:30.547Z"
+    },
+    "porch.okibi.ai|https://porch.okibi.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:35:32.866Z"
+    },
+    "api.olhary.ai|https://api.olhary.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 8,
+      "cuando": "2026-12-03T17:35:36.340Z"
+    },
+    "mcp.ollive.ai|https://mcp.ollive.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:35:39.138Z"
+    },
+    "mcp.omnisignal.ai|https://mcp.omnisignal.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:35:42.378Z"
+    },
+    "omnitravel.ai|https://omnitravel.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 3,
+      "cuando": "2026-12-03T17:35:47.612Z"
+    },
+    "engram.onedroid.ai|https://engram.onedroid.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:35:51.158Z"
+    },
+    "synapse.onedroid.ai|https://synapse.onedroid.ai/hub/{hub}/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:35:54.405Z"
+    },
+    "synapse.onedroid.ai|https://synapse.onedroid.ai/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:35:56.142Z"
+    },
+    "synapse.onedroid.ai|https://synapse.onedroid.ai/agent/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:35:57.968Z"
+    },
+    "mcp.onelore.ai|https://mcp.onelore.ai": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:36:01.421Z"
+    },
+    "mcp.onepin.ai|https://mcp.onepin.ai": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:36:04.652Z"
+    },
+    "onetransform.ai|https://onetransform.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:36:07.129Z"
+    },
+    "mcp.onfire.ai|https://mcp.onfire.ai/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:36:10.215Z"
+    },
+    "mcp.onlyfonts.ai|https://mcp.onlyfonts.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T17:36:14.009Z"
+    },
+    "mcp.onmusic.ai|https://mcp.onmusic.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:36:17.471Z"
+    },
+    "mcp.onmusic.ai|https://mcp.onmusic.ai/songwriter": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:36:19.220Z"
+    },
+    "api.onsa.ai|https://api.onsa.ai/api/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 16,
+      "cuando": "2026-12-03T17:36:25.395Z"
+    },
+    "mcp.onsomble.ai|https://mcp.onsomble.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:36:30.020Z"
+    },
+    "ontoloop.ai|https://ontoloop.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:36:33.105Z"
+    },
+    "mcp.onvid.ai|https://mcp.onvid.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:36:36.493Z"
+    },
+    "onzero.ai|https://onzero.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:36:39.387Z"
+    },
+    "mcp.sap.oobeprotocol.ai|https://mcp.sap.oobeprotocol.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_521",
+      "cuando": "2026-12-03T17:36:42.006Z"
+    },
+    "kanvas.host|https://kanvas.host/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:36:45.998Z"
+    },
+    "mcp.openarx.ai|https://mcp.openarx.ai/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:36:49.995Z"
+    },
+    "mcp.openarx.ai|https://mcp.openarx.ai/pub/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:36:51.747Z"
+    },
+    "mcp.openarx.ai|https://mcp.openarx.ai/gov/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:36:53.557Z"
+    },
+    "mcp.openarx.ai|https://mcp.openarx.ai/researcher/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:36:55.309Z"
+    },
+    "mcp.openarx.ai|https://mcp.openarx.ai/governance/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:36:57.051Z"
+    },
+    "mcp.openaso.ai|https://mcp.openaso.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:37:00.188Z"
+    },
+    "openbash.ai|https://openbash.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:37:02.731Z"
+    },
+    "mcp.openbnb.ai|https://mcp.openbnb.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:37:04.797Z"
+    },
+    "opencancer.ai|https://opencancer.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:37:07.235Z"
+    },
+    "opencurrent.ai|https://opencurrent.ai/mcp/actions": {
+      "estado": "alcanzado",
+      "herramientas": 2,
+      "cuando": "2026-12-03T17:37:09.565Z"
+    },
+    "opencurrent.ai|https://opencurrent.ai/mcp/cron": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:11.384Z"
+    },
+    "opencurrent.ai|https://opencurrent.ai/mcp/changes": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:13.130Z"
+    },
+    "opencurrent.ai|https://opencurrent.ai/mcp/kr-calendar": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:14.900Z"
+    },
+    "opencurrent.ai|https://opencurrent.ai/mcp/kr-format": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:16.639Z"
+    },
+    "opencurrent.ai|https://opencurrent.ai/mcp/kr-sms": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:18.382Z"
+    },
+    "opencurrent.ai|https://opencurrent.ai/mcp/models": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:20.134Z"
+    },
+    "opencurrent.ai|https://opencurrent.ai/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:21.880Z"
+    },
+    "opencurrent.ai|https://opencurrent.ai/mcp/packages": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:23.635Z"
+    },
+    "opencurrent.ai|https://opencurrent.ai/mcp/robots": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:25.373Z"
+    },
+    "mcp.openhelm.ai|https://mcp.openhelm.ai/research/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:37:29.721Z"
+    },
+    "mcp.openhelm.ai|https://mcp.openhelm.ai/dev/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:31.471Z"
+    },
+    "mcp.openhelm.ai|https://mcp.openhelm.ai/email/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:33.213Z"
+    },
+    "mcp.openhelm.ai|https://mcp.openhelm.ai/watch/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:34.971Z"
+    },
+    "mcp.openhelm.ai|https://mcp.openhelm.ai/main/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:36.710Z"
+    },
+    "mcp.openhelm.ai|https://mcp.openhelm.ai/seo/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:37:38.450Z"
+    },
+    "mcp.openlead.ai|https://mcp.openlead.ai": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:37:41.513Z"
+    },
+    "api.openmandate.ai|https://api.openmandate.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 15,
+      "cuando": "2026-12-03T17:37:45.227Z"
+    },
+    "mcp.openmandate.ai|https://mcp.openmandate.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 15,
+      "cuando": "2026-12-03T17:37:48.957Z"
+    },
+    "openmark.ai|https://openmark.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 10,
+      "cuando": "2026-12-03T17:37:52.601Z"
+    },
+    "mcp.openmayhem.ai|https://mcp.openmayhem.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:37:57.137Z"
+    },
+    "mcp.openprefs.ai|https://mcp.openprefs.ai": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:37:59.607Z"
+    },
+    "opensolid.ai|https://opensolid.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 10,
+      "cuando": "2026-12-03T17:38:03.318Z"
+    },
+    "mcp.opensouk.ai|https://mcp.opensouk.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 26,
+      "cuando": "2026-12-03T17:38:10.930Z"
+    },
+    "openstays.ai|https://openstays.ai/api/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 2,
+      "cuando": "2026-12-03T17:38:14.811Z"
+    },
+    "mcp.openswitchboard.ai|https://mcp.openswitchboard.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:38:17.958Z"
+    },
+    "operatorcommons.ai|https://operatorcommons.ai/api/mcp/messages": {
+      "estado": "alcanzado",
+      "herramientas": 43,
+      "cuando": "2026-12-03T17:38:21.991Z"
+    },
+    "mcp.opinly.ai|https://mcp.opinly.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:38:25.633Z"
+    },
+    "api.opper.ai|https://api.opper.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:38:29.079Z"
+    },
+    "roofing-mcp.opsrev.ai|https://roofing-mcp.opsrev.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:38:31.589Z"
+    },
+    "scout.optimly.ai|https://scout.optimly.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_530",
+      "cuando": "2026-12-03T17:38:33.375Z"
+    },
+    "optionomics.ai|https://optionomics.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:38:35.495Z"
+    },
+    "optionscanner.ai|https://optionscanner.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 13,
+      "cuando": "2026-12-03T17:38:39.453Z"
+    },
+    "mcp.optux.ai|https://mcp.optux.ai": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:38:41.405Z"
+    },
+    "ora.ai|https://ora.ai/api/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 20,
+      "cuando": "2026-12-03T17:38:47.447Z"
+    },
+    "mcp.orbiterdev.ai|https://mcp.orbiterdev.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:38:49.415Z"
+    },
+    "mcp.orbiterdev.ai|https://mcp.orbiterdev.ai/sse": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:38:51.158Z"
+    },
+    "nimrod.orchis.ai|https://nimrod.orchis.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:38:54.027Z"
+    },
+    "organicus.ai|https://organicus.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:38:56.409Z"
+    },
+    "index.organizewith.ai|https://index.organizewith.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:38:58.403Z"
+    },
+    "www.orggen.ai|https://www.orggen.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:39:01.348Z"
+    },
+    "relay.orgsdk.ai|https://relay.orgsdk.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_530",
+      "cuando": "2026-12-03T17:39:03.141Z"
+    },
+    "origozero.ai|https://origozero.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:39:09.927Z"
+    },
+    "www.oriiion.ai|https://www.oriiion.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 50,
+      "cuando": "2026-12-03T17:39:13.602Z"
+    },
+    "orionbi.ai|https://orionbi.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:39:15.955Z"
+    },
+    "api.orisu.ai|https://api.orisu.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:39:18.523Z"
+    },
+    "oruk.ai|https://oruk.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 8,
+      "cuando": "2026-12-03T17:39:21.489Z"
+    },
+    "mcp.otbstudio.ai|https://mcp.otbstudio.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:39:24.722Z"
+    },
+    "mcp.ototo.ai|https://mcp.ototo.ai": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:39:28.102Z"
+    },
+    "mma.ottobet.ai|https://mma.ottobet.ai/api/agent/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:39:31.877Z"
+    },
+    "outfitmaker.ai|https://outfitmaker.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 3,
+      "cuando": "2026-12-03T17:39:36.219Z"
+    },
+    "outfitmaker.ai|https://outfitmaker.ai/mcp/wardrobe": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:39:37.970Z"
+    },
+    "mcp.outlit.ai|https://mcp.outlit.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:39:41.742Z"
+    },
+    "mcp.outlit.ai|https://mcp.outlit.ai/w/{workspaceSlug}/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:39:43.622Z"
+    },
+    "api.outreachgenie.ai|https://api.outreachgenie.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:39:47.319Z"
+    },
+    "api.outset.ai|https://api.outset.ai/mcp/": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:39:50.228Z"
+    },
+    "armor.outtake.ai|https://armor.outtake.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:39:53.423Z"
+    },
+    "overwing.ai|https://overwing.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 34,
+      "cuando": "2026-12-03T17:39:57.072Z"
+    },
+    "mcp.owll.ai|https://mcp.owll.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:40:00.471Z"
+    },
+    "mcp.ownmem.ai|https://mcp.ownmem.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:40:02.842Z"
+    },
+    "agent-trust.ownyourmind.ai|https://agent-trust.ownyourmind.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:40:06.521Z"
+    },
+    "mcp.ozri.ai|https://mcp.ozri.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:40:11.265Z"
+    },
+    "app.packmind.ai|https://app.packmind.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "json_invalido",
+      "cuando": "2026-12-03T17:40:16.309Z"
+    },
+    "pageduo.ai|https://pageduo.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:40:19.060Z"
+    },
+    "mcp.pagesmith.ai|https://mcp.pagesmith.ai": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:40:22.385Z"
+    },
+    "painspotter.ai|https://painspotter.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:40:28.024Z"
+    },
+    "api.paintcoatings.ai|https://api.paintcoatings.ai/paint-mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:40:31.692Z"
+    },
+    "api.paintcoatings.ai|https://api.paintcoatings.ai/marindec/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:40:33.442Z"
+    },
+    "pakki.ai|https://pakki.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:40:35.738Z"
+    },
+    "palmyr.ai|https://palmyr.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 33,
+      "cuando": "2026-12-03T17:40:41.307Z"
+    },
+    "api.pantryfy.ai|https://api.pantryfy.ai/mcp/": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:40:44.017Z"
+    },
+    "mcp.paperlantern.ai|https://mcp.paperlantern.ai/chat/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_403",
+      "cuando": "2026-12-03T17:40:47.087Z"
+    },
+    "paperlist.ai|https://paperlist.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 9,
+      "cuando": "2026-12-03T17:40:49.377Z"
+    },
+    "search-mcp.parallel.ai|https://search-mcp.parallel.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:40:51.185Z"
+    },
+    "task-mcp.parallel.ai|https://task-mcp.parallel.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:40:53.031Z"
+    },
+    "parceled.ai|https://parceled.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "initialize_sin_resultado",
+      "cuando": "2026-12-03T17:40:56.283Z"
+    },
+    "www.parceled.ai|https://www.parceled.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:40:59.169Z"
+    },
+    "pariter.ai|https://pariter.ai/api/connector": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:41:01.404Z"
+    },
+    "www.parsethis.ai|https://www.parsethis.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "tools_error:-32001",
+      "cuando": "2026-12-03T17:41:05.194Z"
+    },
+    "www.partforge.ai|https://www.partforge.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:41:07.563Z"
+    },
+    "mcp.partnertax.ai|https://mcp.partnertax.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:41:10.447Z"
+    },
+    "www.partnerwith.ai|https://www.partnerwith.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T17:41:13.746Z"
+    },
+    "partsgraph.ai|https://partsgraph.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "initialize_error:503",
+      "cuando": "2026-12-03T17:41:16.209Z"
+    },
+    "patchdesign.ai|https://patchdesign.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:41:18.870Z"
+    },
+    "app.patentassist.ai|https://app.patentassist.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:41:21.849Z"
+    },
+    "api.patentdata.ai|https://api.patentdata.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_525",
+      "cuando": "2026-12-03T17:41:25.172Z"
+    },
+    "mcp.patentreply.ai|https://mcp.patentreply.ai/mcp/v2": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:41:27.614Z"
+    },
+    "mcp.pathbound.ai|https://mcp.pathbound.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:41:29.597Z"
+    },
+    "app.pathhub.ai|https://app.pathhub.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:41:34.123Z"
+    },
+    "avaai.pathor.in|https://avaai.pathor.in/api/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:41:38.254Z"
+    },
+    "api.pauhu.ai|https://api.pauhu.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:41:41.932Z"
+    },
+    "paygenthq.ai|https://paygenthq.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:41:45.566Z"
+    },
+    "api.paylyte.ai|https://api.paylyte.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 3,
+      "cuando": "2026-12-03T17:41:48.381Z"
+    },
+    "managed.payments.ai|https://managed.payments.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_530",
+      "cuando": "2026-12-03T17:41:50.292Z"
+    },
+    "mor.payments.ai|https://mor.payments.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:41:53.715Z"
+    },
+    "paywith.payzilla.ai|https://paywith.payzilla.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T17:41:57.619Z"
+    },
+    "pcbgen.ai|https://pcbgen.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:42:00.301Z"
+    },
+    "chat.pdfassistant.ai|https://chat.pdfassistant.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:42:03.277Z"
+    },
+    "api.peakflo.ai|https://api.peakflo.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:42:06.425Z"
+    },
+    "pechincha.ai|https://pechincha.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 14,
+      "cuando": "2026-12-03T17:42:08.974Z"
+    },
+    "holdkit.peerfoundry.ai|https://holdkit.peerfoundry.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 28,
+      "cuando": "2026-12-03T17:42:11.262Z"
+    },
+    "run.peerfoundry.ai|https://run.peerfoundry.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 5,
+      "cuando": "2026-12-03T17:42:13.886Z"
+    },
+    "typedpull.peerfoundry.ai|https://typedpull.peerfoundry.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:42:16.073Z"
+    },
+    "api.penholder.ai|https://api.penholder.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "initialize_error:-32001",
+      "cuando": "2026-12-03T17:42:20.457Z"
+    },
+    "pensero.ai|https://pensero.ai/api/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:42:23.351Z"
+    },
+    "eu.pensero.ai|https://eu.pensero.ai/api/v1/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:42:25.927Z"
+    },
+    "mcp.pensionhunter.ai|https://mcp.pensionhunter.ai": {
+      "estado": "alcanzado",
+      "herramientas": 11,
+      "cuando": "2026-12-03T17:42:31.389Z"
+    },
+    "api.pentestllm.ai|https://api.pentestllm.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 15,
+      "cuando": "2026-12-03T17:42:35.618Z"
+    },
+    "app.plai.team|https://app.plai.team/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:42:38.594Z"
+    },
+    "mcp.peoplescourt.ai|https://mcp.peoplescourt.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:42:41.740Z"
+    },
+    "playground.percia.ai|https://playground.percia.ai/mcp/directory": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:42:44.042Z"
+    },
+    "playground.percia.ai|https://playground.percia.ai/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:42:45.870Z"
+    },
+    "www.peregrini.ai|https://www.peregrini.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 20,
+      "cuando": "2026-12-03T17:42:51.358Z"
+    },
+    "proxy.perfectmemory.ai|https://proxy.perfectmemory.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:42:54.843Z"
+    },
+    "app.perfloop.ai|https://app.perfloop.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:42:58.439Z"
+    },
+    "app.perlucem.ai|https://app.perlucem.ai/api/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:43:01.279Z"
+    },
+    "www.pesky.ai|https://www.pesky.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:43:03.701Z"
+    },
+    "petraport.ai|https://petraport.ai/api/agent-commerce/v1/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:43:06.177Z"
+    },
+    "phano.ai|https://phano.ai/api/v1/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:43:08.595Z"
+    },
+    "api.phantra.ai|https://api.phantra.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:43:11.203Z"
+    },
+    "mcp.phas.is|https://mcp.phas.is/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:43:13.251Z"
+    },
+    "liminality.physea.ai|https://liminality.physea.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "tools_error:-32001",
+      "cuando": "2026-12-03T17:43:16.930Z"
+    },
+    "mcp.physea.ai|https://mcp.physea.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "tools_error:-32001",
+      "cuando": "2026-12-03T17:43:20.842Z"
+    },
+    "pickbench.ai|https://pickbench.ai/mcp/v3": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:43:22.873Z"
+    },
+    "pickbench.ai|https://pickbench.ai/mcp/v4": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:43:24.665Z"
+    },
+    "pickrun.ai|https://pickrun.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:43:26.803Z"
+    },
+    "pickskill.ai|https://pickskill.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T17:43:29.983Z"
+    },
+    "api.picsha.ai|https://api.picsha.ai/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:43:33.037Z"
+    },
+    "mcp.pictomancer.ai|https://mcp.pictomancer.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "json_invalido",
+      "cuando": "2026-12-03T17:43:39.526Z"
+    },
+    "api.pictomancer.ai|https://api.pictomancer.ai/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:43:46.149Z"
+    },
+    "mcp.pigeonrelay.ai|https://mcp.pigeonrelay.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:43:49.633Z"
+    },
+    "pigfox.ai|https://pigfox.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 1,
+      "cuando": "2026-12-03T17:43:53.348Z"
+    },
+    "piishield.ai|https://piishield.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 6,
+      "cuando": "2026-12-03T17:43:56.007Z"
+    },
+    "mcp.pilot5.ai|https://mcp.pilot5.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:43:59.275Z"
+    },
+    "api.pimea.ai|https://api.pimea.ai/mcp/": {
+      "estado": "sin-servidor",
+      "razon": "initialize_sin_resultado",
+      "cuando": "2026-12-03T17:44:03.089Z"
+    },
+    "www.pingaura.ai|https://www.pingaura.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:44:05.813Z"
+    },
+    "mcp.pipe2.ai|https://mcp.pipe2.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 9,
+      "cuando": "2026-12-03T17:44:21.477Z"
+    },
+    "pipefire.ai|https://pipefire.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 31,
+      "cuando": "2026-12-03T17:44:28.416Z"
+    },
+    "mcp.pipeledger.ai|https://mcp.pipeledger.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:44:31.480Z"
+    },
+    "app.pitchboost.ai|https://app.pitchboost.ai/api/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:44:34.722Z"
+    },
+    "pixeldojo.ai|https://pixeldojo.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:44:37.261Z"
+    },
+    "api.pixelengine.ai|https://api.pixelengine.ai/functions/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:44:39.453Z"
+    },
+    "pixeloa.ai|https://pixeloa.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 20,
+      "cuando": "2026-12-03T17:44:43.951Z"
+    },
+    "plainvoice.ai|https://plainvoice.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:44:47.198Z"
+    },
+    "planetrack.ai|https://planetrack.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 10,
+      "cuando": "2026-12-03T17:44:51.411Z"
+    },
+    "mcp.planops.ai|https://mcp.planops.ai/handover/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 2,
+      "cuando": "2026-12-03T17:44:56.037Z"
+    },
+    "mcp.planops.ai|https://mcp.planops.ai/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:44:57.780Z"
+    },
+    "mcp.planops.ai|https://mcp.planops.ai/plant/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:44:59.562Z"
+    },
+    "mcp.planops.ai|https://mcp.planops.ai/rams/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:45:01.305Z"
+    },
+    "mcp.playdrop.ai|https://mcp.playdrop.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:45:03.800Z"
+    },
+    "mcp.plcs.ai|https://mcp.plcs.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:45:06.661Z"
+    },
+    "plero.ai|https://plero.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:45:09.554Z"
+    },
+    "plith.ai|https://plith.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:45:12.800Z"
+    },
+    "plith.ai|https://plith.ai/api/mcp/rigor": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:45:14.546Z"
+    },
+    "api.plori.ai|https://api.plori.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:45:17.628Z"
+    },
+    "mcp.ploti.ai|https://mcp.ploti.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:45:21.572Z"
+    },
+    "plugmcp.ai|https://plugmcp.ai/mcp-server": {
+      "estado": "alcanzado",
+      "herramientas": 9,
+      "cuando": "2026-12-03T17:45:25.243Z"
+    },
+    "plyto.ai|https://plyto.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:45:28.287Z"
+    },
+    "pocketdrives.ai|https://pocketdrives.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 9,
+      "cuando": "2026-12-03T17:45:31.302Z"
+    },
+    "mcp.podshare.ai|https://mcp.podshare.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:45:33.628Z"
+    },
+    "point11.ai|https://point11.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:45:36.096Z"
+    },
+    "point11.ai|https://point11.ai/api/mcp?products={products}": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:45:37.836Z"
+    },
+    "polargate.ai|https://polargate.ai/api/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 8,
+      "cuando": "2026-12-03T17:45:42.545Z"
+    },
+    "polemia.ai|https://polemia.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 3,
+      "cuando": "2026-12-03T17:45:46.277Z"
+    },
+    "polskaszkola.ai|https://polskaszkola.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 5,
+      "cuando": "2026-12-03T17:45:52.748Z"
+    },
+    "docs.poly.ai|https://docs.poly.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 3,
+      "cuando": "2026-12-03T17:45:56.296Z"
+    },
+    "www.polynet.ai|https://www.polynet.ai/runtime/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:45:58.606Z"
+    },
+    "mcp.polyroom.ai|https://mcp.polyroom.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:00.981Z"
+    },
+    "mcp.pomerado.ai|https://mcp.pomerado.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:04.036Z"
+    },
+    "mcp.ponta.ai|https://mcp.ponta.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:05.911Z"
+    },
+    "popdot.ai|https://popdot.ai/api/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:46:09.445Z"
+    },
+    "mcp.portablecontext.ai|https://mcp.portablecontext.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:11.486Z"
+    },
+    "porteur.ai|https://porteur.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:17.557Z"
+    },
+    "app.postbeam.ai|https://app.postbeam.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:20.985Z"
+    },
+    "postd.ai|https://postd.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:25.182Z"
+    },
+    "mcp.posteverywhere.ai|https://mcp.posteverywhere.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:29.942Z"
+    },
+    "srvr.postey.ai|https://srvr.postey.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:46:32.507Z"
+    },
+    "mcp.postey.ai|https://mcp.postey.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:46:35.007Z"
+    },
+    "api.postfleet.ai|https://api.postfleet.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:38.662Z"
+    },
+    "mcp.posthero.ai|https://mcp.posthero.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:41.035Z"
+    },
+    "mcp.postkeep.ai|https://mcp.postkeep.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:46:43.472Z"
+    },
+    "mcp.postnitro.ai|https://mcp.postnitro.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:47.447Z"
+    },
+    "mcp.postpen.ai|https://mcp.postpen.ai": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:51.638Z"
+    },
+    "mcp.postpiper.ai|https://mcp.postpiper.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:46:53.663Z"
+    },
+    "www.postquick.ai|https://www.postquick.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:46:56.083Z"
+    },
+    "mcp.postreach.ai|https://mcp.postreach.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:47:01.299Z"
+    },
+    "mcp.povver.ai|https://mcp.povver.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:47:04.404Z"
+    },
+    "mcp.powerbeat.ai|https://mcp.powerbeat.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:47:09.665Z"
+    },
+    "powerline.ai|https://powerline.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 5,
+      "cuando": "2026-12-03T17:47:12.230Z"
+    },
+    "api.powerline.ai|https://api.powerline.ai/v1/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T17:47:16.073Z"
+    },
+    "api.poyo.ai|https://api.poyo.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 10,
+      "cuando": "2026-12-03T17:47:19.576Z"
+    },
+    "pozeidon.ai|https://pozeidon.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:47:22.807Z"
+    },
+    "mcp.preape.ai|https://mcp.preape.ai": {
+      "estado": "alcanzado",
+      "herramientas": 2,
+      "cuando": "2026-12-03T17:47:25.005Z"
+    },
+    "api.precip.ai|https://api.precip.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:47:27.407Z"
+    },
+    "preclick.ai|https://preclick.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 6,
+      "cuando": "2026-12-03T17:47:32.979Z"
+    },
+    "www.preferly.ai|https://www.preferly.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:47:35.490Z"
+    },
+    "prefrosh.ai|https://prefrosh.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 8,
+      "cuando": "2026-12-03T17:47:37.997Z"
+    },
+    "prepublish.ai|https://prepublish.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 6,
+      "cuando": "2026-12-03T17:47:42.879Z"
+    },
+    "mcp.prepublish.ai|https://mcp.prepublish.ai": {
+      "estado": "alcanzado",
+      "herramientas": 6,
+      "cuando": "2026-12-03T17:47:47.847Z"
+    },
+    "api.presentations.ai|https://api.presentations.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:47:50.299Z"
+    },
+    "mcp.preuve.ai|https://mcp.preuve.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:47:52.227Z"
+    },
+    "api.primateintelligence.ai|https://api.primateintelligence.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:47:55.493Z"
+    },
+    "memory.primaxiom.ai|https://memory.primaxiom.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:47:58.487Z"
+    },
+    "primeta.ai|https://primeta.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:48:01.630Z"
+    },
+    "mcp.printgen.ai|https://mcp.printgen.ai/": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:48:04.477Z"
+    },
+    "priorlight.ai|https://priorlight.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 9,
+      "cuando": "2026-12-03T17:48:08.446Z"
+    },
+    "mcp.probitylabs.ai|https://mcp.probitylabs.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:48:11.553Z"
+    },
+    "mcp.probr.ai|https://mcp.probr.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_530",
+      "cuando": "2026-12-03T17:48:13.364Z"
+    },
+    "connect.productbay.ai|https://connect.productbay.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:48:17.175Z"
+    },
+    "mcp.productindex.ai|https://mcp.productindex.ai/mcp/": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:48:19.941Z"
+    },
+    "api.productnow-prod.com|https://api.productnow-prod.com/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:48:22.959Z"
+    },
+    "profils.ai|https://profils.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:48:25.763Z"
+    },
+    "profusia.ai|https://profusia.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:48:28.438Z"
+    },
+    "mcp.projectdata.ai|https://mcp.projectdata.ai/": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:48:30.748Z"
+    },
+    "projectlaunch.ai|https://projectlaunch.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T17:48:33.456Z"
+    },
+    "prologue.ai|https://prologue.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:48:35.805Z"
+    },
+    "prologue.ai|https://prologue.ai/api/mcp/v1": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:48:37.629Z"
+    },
+    "prome.ai|https://prome.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:48:39.898Z"
+    },
+    "prome.ai|https://prome.ai/api/marketplace-mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:48:41.641Z"
+    },
+    "mcp.promptarch.ai|https://mcp.promptarch.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T17:48:43.640Z"
+    },
+    "api.promptev.ai|https://api.promptev.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:48:46.021Z"
+    },
+    "promptsharp.ai|https://promptsharp.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 3,
+      "cuando": "2026-12-03T17:48:48.326Z"
+    },
+    "mcp.propamp.ai|https://mcp.propamp.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:48:51.395Z"
+    },
+    "mcp.propamp.ai|https://mcp.propamp.ai/mcp/sse": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:48:53.147Z"
+    },
+    "app.propertyinsight.ai|https://app.propertyinsight.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:48:55.881Z"
+    },
+    "proreach.ai|https://proreach.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_526",
+      "cuando": "2026-12-03T17:48:58.738Z"
+    },
+    "api.prosodyai.ai|https://api.prosodyai.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:49:01.958Z"
+    },
+    "protojoint.ai|https://protojoint.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:49:05.223Z"
+    },
+    "api.protonin.ai|https://api.protonin.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:49:08.449Z"
+    },
+    "app.protyus.ai|https://app.protyus.ai/api/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:49:12.650Z"
+    },
+    "proven-decisions.ai|https://proven-decisions.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:49:15.821Z"
+    },
+    "mcp.provenskills.ai|https://mcp.provenskills.ai/labs/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:49:18.525Z"
+    },
+    "api.provian.ai|https://api.provian.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 50,
+      "cuando": "2026-12-03T17:49:22.331Z"
+    },
+    "gateway.proxygate.ai|https://gateway.proxygate.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_530",
+      "cuando": "2026-12-03T17:49:24.178Z"
+    },
+    "psbl.ai|https://psbl.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:49:28.619Z"
+    },
+    "app.ptally.ai|https://app.ptally.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:49:31.467Z"
+    },
+    "mcp.pubfi.ai|https://mcp.pubfi.ai": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:49:38.857Z"
+    },
+    "publisherads.ai|https://publisherads.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:49:41.726Z"
+    },
+    "publishwith.ai|https://publishwith.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:49:44.536Z"
+    },
+    "pubspace.ai|https://pubspace.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 12,
+      "cuando": "2026-12-03T17:49:48.097Z"
+    },
+    "api.pullpush.ai|https://api.pullpush.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:49:52.338Z"
+    },
+    "api.pulseboost.ai|https://api.pulseboost.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:49:55.268Z"
+    },
+    "www.pulsegate.ai|https://www.pulsegate.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:49:57.807Z"
+    },
+    "punchneedle.ai|https://punchneedle.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:49:59.784Z"
+    },
+    "purple8-docintel.fly.dev|https://purple8-docintel.fly.dev/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_inalcanzable:TimeoutError",
+      "cuando": "2026-12-03T17:50:11.615Z"
+    },
+    "purple8-graph-sandbox.fly.dev|https://purple8-graph-sandbox.fly.dev/mcp?profile=starter": {
+      "estado": "sin-servidor",
+      "razon": "initialize_sin_resultado",
+      "cuando": "2026-12-03T17:50:15.287Z"
+    },
+    "purple8-graph-sandbox.fly.dev|https://purple8-graph-sandbox.fly.dev/mcp/sse?profile=starter": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:50:17.068Z"
+    },
+    "app.purrplan.ai|https://app.purrplan.ai/api/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:50:20.886Z"
+    },
+    "pyrimid.ai|https://pyrimid.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "initialize_error:402",
+      "cuando": "2026-12-03T17:50:23.744Z"
+    },
+    "mcp.qaema.ai|https://mcp.qaema.ai": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:50:27.471Z"
+    },
+    "api.qaf.ai|https://api.qaf.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:50:29.967Z"
+    },
+    "mcp.qcdatabase.ai|https://mcp.qcdatabase.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:50:33.637Z"
+    },
+    "ea-mcp-demo.qiyuanlabs.ai|https://ea-mcp-demo.qiyuanlabs.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:50:37.181Z"
+    },
+    "mcp-eu.qlane.ai|https://mcp-eu.qlane.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:50:39.539Z"
+    },
+    "mcp-us.qlane.ai|https://mcp-us.qlane.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:50:41.724Z"
+    },
+    "mcp.qlane.ai|https://mcp.qlane.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:50:43.692Z"
+    },
+    "mcp.qonvert.ai|https://mcp.qonvert.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 50,
+      "cuando": "2026-12-03T17:50:48.845Z"
+    },
+    "api.qovia.ai|https://api.qovia.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T17:50:52.204Z"
+    },
+    "qr-manager.ai|https://qr-manager.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:50:54.670Z"
+    },
+    "api.qualityclouds.ai|https://api.qualityclouds.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 7,
+      "cuando": "2026-12-03T17:50:59.044Z"
+    },
+    "mcp.quantifyme.ai|https://mcp.quantifyme.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 23,
+      "cuando": "2026-12-03T17:51:04.260Z"
+    },
+    "app.quarri.ai|https://app.quarri.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:51:07.447Z"
+    },
+    "quelta.ai|https://quelta.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:51:11.099Z"
+    },
+    "api.quickcasa.ai|https://api.quickcasa.ai/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:51:14.112Z"
+    },
+    "mcp.quillhub.ai|https://mcp.quillhub.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:51:17.036Z"
+    },
+    "quillm.ai|https://quillm.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:51:19.111Z"
+    },
+    "quotefirst.ai|https://quotefirst.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_525",
+      "cuando": "2026-12-03T17:51:21.021Z"
+    },
+    "app.qureview.ai|https://app.qureview.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:51:23.512Z"
+    },
+    "mcp.quso.ai|https://mcp.quso.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:51:26.598Z"
+    },
+    "raccha.ai|https://raccha.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 50,
+      "cuando": "2026-12-03T17:51:30.528Z"
+    },
+    "radiomatic.ai|https://radiomatic.ai/mcp/": {
+      "estado": "alcanzado",
+      "herramientas": 10,
+      "cuando": "2026-12-03T17:51:34.456Z"
+    },
+    "www.radiusos.ai|https://www.radiusos.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:51:37.233Z"
+    },
+    "mcp.radixia.ai|https://mcp.radixia.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "inalcanzable:TimeoutError",
+      "cuando": "2026-12-03T17:51:49.168Z"
+    },
+    "radmail.ai|https://radmail.ai/api/mcp/sandbox": {
+      "estado": "alcanzado",
+      "herramientas": 6,
+      "cuando": "2026-12-03T17:51:52.928Z"
+    },
+    "mcp.ragjur.ai|https://mcp.ragjur.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_inalcanzable:TimeoutError",
+      "cuando": "2026-12-03T17:52:04.680Z"
+    },
+    "ai-sdr-mcp.ragworks.ai|https://ai-sdr-mcp.ragworks.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:52:08.541Z"
+    },
+    "mcp.rainfrog.ai|https://mcp.rainfrog.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:52:10.961Z"
+    },
+    "mcp.raisonn.ai|https://mcp.raisonn.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:52:13.349Z"
+    },
+    "mcp.rakelabs.ai|https://mcp.rakelabs.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 28,
+      "cuando": "2026-12-03T17:52:18.135Z"
+    },
+    "mcp.rallyprop.ai|https://mcp.rallyprop.ai?key={api_key}": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:52:21.333Z"
+    },
+    "mcp.rallyprop.ai|https://mcp.rallyprop.ai": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:52:23.224Z"
+    },
+    "worker.rams.ai|https://worker.rams.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 5,
+      "cuando": "2026-12-03T17:52:26.893Z"
+    },
+    "rankconsole.ai|https://rankconsole.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:52:29.135Z"
+    },
+    "rankcycle.ai|https://rankcycle.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:52:31.685Z"
+    },
+    "rankera.ai|https://rankera.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 6,
+      "cuando": "2026-12-03T17:52:36.859Z"
+    },
+    "mcp.rankspot.ai|https://mcp.rankspot.ai": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:52:39.153Z"
+    },
+    "mcp.ranla.ai|https://mcp.ranla.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:52:42.108Z"
+    },
+    "mcp.rapportscore.ai|https://mcp.rapportscore.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:52:45.450Z"
+    },
+    "rateful.ai|https://rateful.ai/api/public-mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:52:48.216Z"
+    },
+    "mcp.ravenmcp.ai|https://mcp.ravenmcp.ai/api/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 45,
+      "cuando": "2026-12-03T17:52:52.686Z"
+    },
+    "mcp.rawa.ai|https://mcp.rawa.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:52:54.685Z"
+    },
+    "mcp.rayana.ai|https://mcp.rayana.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 24,
+      "cuando": "2026-12-03T17:52:58.891Z"
+    },
+    "reachkit.ai|https://reachkit.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:53:02.025Z"
+    },
+    "mcp.readyink.ai|https://mcp.readyink.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:53:05.173Z"
+    },
+    "rnfonkwthefktfvfwypr.supabase.co|https://rnfonkwthefktfvfwypr.supabase.co/functions/v1/mcp-server": {
+      "estado": "sin-servidor",
+      "razon": "initialize_error:-32001",
+      "cuando": "2026-12-03T17:53:07.440Z"
+    },
+    "realastat.ai|https://realastat.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "initialize_error:402",
+      "cuando": "2026-12-03T17:53:10.428Z"
+    },
+    "mcp.realestate-analytics.ai|https://mcp.realestate-analytics.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:53:12.314Z"
+    },
+    "verifeye-mcp-server.realeyes.ai|https://verifeye-mcp-server.realeyes.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:53:15.940Z"
+    },
+    "mcp.realtimeapi.ai|https://mcp.realtimeapi.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 6,
+      "cuando": "2026-12-03T17:53:18.397Z"
+    },
+    "realtimer.ai|https://realtimer.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:53:20.427Z"
+    },
+    "realton.ai|https://realton.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:53:22.484Z"
+    },
+    "app.realtypad.ai|https://app.realtypad.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:53:25.679Z"
+    },
+    "mcp.reaply.ai|https://mcp.reaply.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:53:27.776Z"
+    },
+    "csv.reclypse.ai|https://csv.reclypse.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_530",
+      "cuando": "2026-12-03T17:53:29.578Z"
+    },
+    "a2a.reclypse.ai|https://a2a.reclypse.ai/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_530",
+      "cuando": "2026-12-03T17:53:31.443Z"
+    },
+    "api.recomma.ai|https://api.recomma.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:53:34.160Z"
+    },
+    "api.recordari.ai|https://api.recordari.ai/api/v1/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:53:36.691Z"
+    },
+    "api.recordari.ai|https://api.recordari.ai/api/v1/mitto/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:53:38.440Z"
+    },
+    "redditgrow.ai|https://redditgrow.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:53:41.114Z"
+    },
+    "mcp.reduck.ai|https://mcp.reduck.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:53:44.496Z"
+    },
+    "www.reel-e.ai|https://www.reel-e.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 50,
+      "cuando": "2026-12-03T17:53:48.167Z"
+    },
+    "reevi.ai|https://reevi.ai/mcp": {
+      "estado": "aplazado",
+      "razon": "espera_por_dominio",
+      "cuando": "2026-12-03T17:53:53.938Z"
+    },
+    "refd.ai|https://refd.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "json_invalido",
+      "cuando": "2026-12-03T17:53:56.030Z"
+    },
+    "api.refd.ai|https://api.refd.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:53:58.199Z"
+    },
+    "mcp.refix.ai|https://mcp.refix.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:54:01.938Z"
+    },
+    "mcp.refora.ai|https://mcp.refora.ai/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 18,
+      "cuando": "2026-12-03T17:54:06.574Z"
+    },
+    "mcp.refref.ai|https://mcp.refref.ai/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T17:54:08.933Z"
+    },
+    "www.reg-bot.ai|https://www.reg-bot.ai/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T17:54:11.549Z"
+    },
+    "regga.ai|https://regga.ai/signin/mcp": {
+      "estado": "con-credencial",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T18:18:55.801Z"
     }
   }
 }
