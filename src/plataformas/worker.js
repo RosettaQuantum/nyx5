@@ -17,6 +17,10 @@
 //   NYX5_MEDIDOR       'on' para el medidor (atiende pedidos de medición sin modelo; exige NYX5_VAULT_KEY)
 //   NYX5_DISCOVER      'on' para el descubridor (POST /admin/descubrir y GET /descubiertos; NX-RED-1)
 //   NYX5_A2A_OUT       'on' para hablarle a un descubierto por su riel (POST /a2a/out; NX-RED-4)
+//   NYX5_A2A_CONMUTAR  'on' para que el reloj le hable a UN descubierto por minuto con la carta
+//                      aprobada (`NYX5_A2A_CONMUTAR_CARTA`, por defecto `alcance`), firmando como
+//                      `NYX5_A2A_CONMUTAR_DESDE`, que es obligatorio. El cupo diario del riel es
+//                      el que manda de verdad; sin esa dirección, la pasada no corre.
 //   NYX5_A2A_RELE      'on' para que la casa releve entre dos agentes de FUERA (NX-RED-9). Exige
 //                      token de entrada Y el riel de salida encendido: nunca releva por la puerta
 //                      abierta, y con la salida apagada tampoco sale.
@@ -199,7 +203,14 @@ function estafetaDesde(env) {
       // Perilla SEPARADA de `in` a propósito: encender la entrada es aceptar correo para los
       // nuestros, y relevar es prestarle el dominio a un desconocido para hablarle a alguien que
       // no nos pidió nada. Son dos decisiones y nunca se toman juntas. Apagada.
-      rele: cfg('A2A_RELE') === 'on' },
+      rele: cfg('A2A_RELE') === 'on',
+      // LA PASADA AUTOMÁTICA: el reloj le habla a UN descubierto por minuto con la carta aprobada.
+      // Hasta el 3-dic-2026 esto lo corría una persona a mano, y el log del script cerraba
+      // diciendo «mañana sigue solo», que era mentira. `conmutar_desde` es obligatorio y no tiene
+      // valor por defecto: una dirección que firma envíos a terceros no se adivina.
+      conmutar: cfg('A2A_CONMUTAR') === 'on',
+      conmutar_carta: cfg('A2A_CONMUTAR_CARTA') || undefined,
+      conmutar_desde: cfg('A2A_CONMUTAR_DESDE') || undefined },
     log: (...a) => console.log(...a),
   });
   return instancia;
