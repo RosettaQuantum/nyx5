@@ -167,6 +167,22 @@ export function lineaDeResumen(resumen) {
   return `por resultado: ${partes.join(' · ')}`;
 }
 
+/**
+ * Las líneas con que cierra una pasada parada. Es una función exportada y no un `console.log`
+ * dentro de la CLI porque la versión anterior decía **«Mañana sigue solo»**, y era mentira que yo
+ * misma escribí: nada programa esta pasada. El `crons` del worker corre cada minuto pero no llama
+ * a este script, no hay crontab local, y el estado se guarda sólo para que la corrida siguiente no
+ * repita destinatarios — no para que ocurra. Un log que afirma que algo va a pasar solo es la
+ * razón por la que un trabajo queda meses parado con todo en verde.
+ */
+export function lineasDeCierre(resumen, { archivo = 'scripts/conmutar-descubiertos.mjs', carta = 'alcance' } = {}) {
+  if (!resumen?.parado) return [];
+  return [
+    `PARADO por ${resumen.parado}: quedaron ${resumen.quedaron} sin hablar.`,
+    `NADIE lo reanuda solo: para seguir hay que volver a correr \`node ${archivo} --carta ${carta}\`.`,
+  ];
+}
+
 export function leerEstado(ruta = ESTADO) {
   try { return JSON.parse(fs.readFileSync(ruta, 'utf8')); } catch { return { dominios: {} }; }
 }
@@ -220,6 +236,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // LA COMPUERTA. Un texto que lee alguien de fuera no sale sin el OK de Nicholas (§5), y eso no
   // se sostiene con un comentario: se sostiene acá, antes de leer la red y antes de cargar la
   // clave. Falla cerrado tambien para un nombre de carta que no existe.
+  const __ARCHIVO__ = fileURLToPath(import.meta.url);
+  const CARTA_NOMBRE = o.carta;
   const CARTA = CARTAS[o.carta];
   if (!CARTA) { console.error(porQueNoSale(o.carta)); process.exit(1); }
 
@@ -264,5 +282,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   });
   escribirEstado(estado);
   console.log(`\n${lineaDeResumen(resumen)}`);
-  if (resumen.parado) console.log(`PARADO por ${resumen.parado}: quedaron ${resumen.quedaron} sin hablar. Mañana sigue solo.`);
+  for (const l of lineasDeCierre(resumen, { archivo: `scripts/${path.basename(__ARCHIVO__)}`, carta: CARTA_NOMBRE })) console.log(l);
 }
