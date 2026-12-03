@@ -46,6 +46,7 @@ import { OG_PNG_B64 } from '../plataformas/og-png.js';
 import { inboundEnvelope, outboundPayload, isEmailAddress, FIANZA_CORREO } from '../puentes/email.js';
 import { hablarA2A, sobreDeRespuesta, FIANZA_A2A, EXT_A2A, ENTRADA_A2A, tarjetaDeLaCasa, leerPedidoA2A, sobreDeEntrada, respuestaDeEntrada, errorDeEntrada, RUTA_ENTRADA, RUTA_TARJETA_CASA, EXT_A2A_IN } from './riel-a2a.js';
 import { dominioDestino, RIEL_A2A } from './descubridor.js';
+import { CARTAS, porQueNoSale } from './cartas.js';
 import * as x402 from '../puentes/x402.js';
 import * as oauth from '../puentes/oauth.js';
 import { atenderMcp } from '../puentes/mcp-remoto.js';
@@ -209,6 +210,17 @@ export class Estafeta {
       // terceros. Apagada por defecto y con perilla propia: encender la ENTRADA no es decidir que
       // además somos el conmutador de nadie.
       rele: a2a.rele === true,
+    };
+    // LA PASADA AUTOMÁTICA. Hasta el 3-dic-2026 la conmutación la corría yo a mano con
+    // `scripts/conmutar-descubiertos.mjs`, y el log de la pasada cerraba diciendo «mañana sigue
+    // solo», que era mentira: nada la programaba. Con D=1.091 y 150 hablados, eso son días de
+    // pasadas manuales, o sea un número que sólo crece si alguien se acuerda.
+    this.conmutador = {
+      enabled: a2a.conmutar === true,
+      carta: typeof a2a.conmutar_carta === 'string' && a2a.conmutar_carta ? a2a.conmutar_carta : 'alcance',
+      // Quién firma el envío. Tiene que ser una dirección que la casa autorice en el riel; si no
+      // se dice, no se inventa una: la pasada queda apagada y lo dice.
+      desde: typeof a2a.conmutar_desde === 'string' && a2a.conmutar_desde ? a2a.conmutar_desde.toLowerCase() : null,
     };
     this.extensions = extensions || [
       'urn:nyx5:ext:mcp', 'urn:nyx5:ext:a2a', 'urn:nyx5:ext:libro',
@@ -1805,6 +1817,15 @@ export class Estafeta {
     // Retención de los adjuntos (NX-413): 30 días, o 7 desde que el último destinatario lo bajó.
     // Es limpieza, como la purga del kv: si falla no puede tumbar la entrega del correo de todos.
     if (programado && this.objetos) { try { await limpiarAdjuntos(this, { nowMs: now() }); } catch (e) { this.log(`adjuntos: ${e.message}`); } }
+    // LA PASADA DE CONMUTACIÓN va al final y SÓLO desde el reloj: le habla a un tercero, así que
+    // nunca la paga el tick de una petición de alguien. Y va envuelta como la purga y los avisos:
+    // que no se le pueda hablar a un descubierto no puede tumbar la entrega del correo de todos.
+    if (programado && this.conmutador.enabled) {
+      try {
+        const r = await this.pasadaDeConmutacion();
+        if (r.domain) this.log(`conmutación: ${r.domain} -> ${r.estado ?? r.reason}`);
+      } catch (e) { this.log(`conmutación: ${e.message}`); }
+    }
     await this.flushPushes();
   }
   async _deliver(job) {
@@ -2862,6 +2883,86 @@ export class Estafeta {
     this._push(local, env);
     await this._evento('a2a_in', `${local}@${this.domain}`, { by: porToken ? 'token' : 'open', claimed: p.de_declarado || null });
     return { ok: true, code: 202, gen: p.gen, id: p.id, to: `${local}@${this.domain}`, envelope: env.id };
+  }
+
+  /**
+   * LA PASADA DE CONMUTACIÓN, UN DOMINIO POR TICK (3-dic-2026). Le habla a UN descubierto al que
+   * esta casa no le habló nunca, con la carta aprobada, y anota el resultado.
+   *
+   * Por qué existe: la pasada la corría yo a mano, y su propio log cerraba con «mañana sigue
+   * solo», que era mentira — nada la programaba. Con 1.091 descubiertos y 150 hablados, el número
+   * sólo crecía si alguien se acordaba de correr un script. Un número que depende de que alguien
+   * se acuerde no es una red creciendo.
+   *
+   * Las tres decisiones de forma, que son las que importan:
+   *
+   * 1. **UN dominio por llamada.** El cron corre cada minuto, así que son 1.440/día de techo y el
+   *    cupo diario del riel (150) es el que manda de verdad. Uno por vez hace que no haya pausa
+   *    que calibrar, que un fallo cueste un dominio y no una pasada, y —lo que más importa— que
+   *    nunca haya dos envíos en vuelo al mismo tercero.
+   * 2. **Se RESERVA antes de hablar, con `kvPutIfAbsent`.** No es un lee-modifica-escribe: la
+   *    reserva es atómica, así que dos ticks que se pisen no pueden hablarle dos veces al mismo.
+   *    El precio es que si el proceso muere entre la reserva y el envío, ese dominio queda
+   *    `reservado` y no se le habla nunca. Es el lado correcto para equivocarse: dejar a uno sin
+   *    hablar es nuestro problema, hablarle dos veces es problema del que recibe.
+   * 3. **La reserva se SUELTA sólo cuando sabemos que no salió nada.** `a2aOut` devuelve `sent`
+   *    únicamente cuando llegó a hablarle al tercero; si la respuesta no trae ese campo, el freno
+   *    cortó antes de la petición y el dominio vuelve a la cola. Si lo trae, la reserva queda
+   *    puesta aunque haya fallado: un timeout no distingue «no llegó» de «llegó y el agente ya
+   *    hizo el trabajo», y en la duda no se le vuelve a escribir.
+   *
+   * El cursor avanza SIEMPRE que se haya decidido algo sobre el dominio mirado, incluso si estaba
+   * ya hablado: si no avanzara, la pasada se quedaría releyendo los 150 primeros para siempre.
+   */
+  async pasadaDeConmutacion({ fetchImpl } = {}) {
+    await this.init();
+    if (!this.conmutador.enabled) return { ok: false, reason: 'the automatic switching pass is off' };
+    if (!this.a2a.enabled) return { ok: false, reason: 'the outbound rail is off' };
+    if (!this.conmutador.desde) return { ok: false, reason: 'the pass has no sending address (conmutar_desde)' };
+    if (!this.store.kvPutIfAbsent || !this.store.descubiertosList) return { ok: false, reason: 'this store cannot hold the pass' };
+    const carta = this.conmutador.carta;
+    const noSale = porQueNoSale(carta, CARTAS);
+    if (noSale) return { ok: false, reason: noSale };
+
+    const NS = 'conmutacion';
+    const llaveCursor = `cursor:${carta}`;
+    const cursor = (await this.store.kvGet(NS, llaveCursor))?.after ?? null;
+    const { discovered, next } = await this.store.descubiertosList({ rail: RIEL_A2A, limit: 10, ...(cursor ? { after: cursor } : {}) });
+    if (!discovered.length) {
+      // Se terminó el padrón. El cursor se BORRA para que la vuelta siguiente empiece de nuevo y
+      // recoja a los que se descubrieron después; los ya hablados los filtra la reserva, no el
+      // cursor, así que volver al principio no le habla dos veces a nadie.
+      if (cursor) await this.store.kvDelete(NS, llaveCursor);
+      return { ok: true, agotado: true, reason: 'no discovered agents left to speak to in this lap' };
+    }
+
+    for (const d of discovered) {
+      const dom = String(d?.domain || '').toLowerCase();
+      // El cursor avanza por este id haya pasado lo que haya pasado con el dominio.
+      const avanzar = () => this.store.kvPut(NS, llaveCursor, { after: d.id, carta, cuando: iso() });
+      if (!dom || dom === this.domain) { await avanzar(); continue; }
+      const reservado = await this.store.kvPutIfAbsent(NS, `${carta}:${dom}`, { estado: 'reservado', cuando: iso() });
+      if (!reservado) { await avanzar(); continue; }     // ya se le habló, o lo tomó otro tick
+
+      const r = await this.a2aOut({
+        fromAgent: this.conmutador.desde, destino: `${RIEL_A2A}:${dom}`,
+        texto: CARTAS[carta].texto, ...(fetchImpl ? { fetchImpl } : {}),
+      });
+      if (!r.ok && !('sent' in r)) {
+        // El freno cortó antes de hablarle a nadie: el dominio vuelve a la cola y el cursor NO
+        // avanza, porque mañana le toca a él y no al siguiente.
+        await this.store.kvDelete(NS, `${carta}:${dom}`);
+        return { ok: false, domain: dom, code: r.code, reason: r.reason, frenado: true };
+      }
+      const nota = r.ok
+        ? { estado: r.class === 'error' ? 'error-del-otro' : 'conmutado', clase: r.class ?? null, cuando: iso() }
+        : { estado: 'no-salio', code: r.code ?? null, razon: String(r.reason || '').slice(0, 160), cuando: iso() };
+      await this.store.kvPut(NS, `${carta}:${dom}`, nota);
+      await avanzar();
+      return { ok: true, domain: dom, carta, ...nota };
+    }
+    // Los diez de la página estaban todos hablados: el cursor ya quedó en el último.
+    return { ok: true, saltados: discovered.length, next };
   }
 
   /**

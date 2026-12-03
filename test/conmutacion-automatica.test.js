@@ -1,0 +1,205 @@
+// node --test test/
+// LA PASADA DE CONMUTACIÓN EN EL RELOJ (3-dic-2026). Hasta hoy la corría una persona a mano, y el
+// log del script cerraba diciendo «mañana sigue solo» — era mentira: nada la programaba. Con 1.091
+// descubiertos y 150 hablados, el número de la misión sólo crecía si alguien se acordaba de correr
+// un script. Un número que depende de que alguien se acuerde no es una red creciendo.
+//
+// Lo que esta suite sostiene, y por qué:
+//   - **apagada por defecto**, y sin la dirección que firma tampoco corre: una dirección que le
+//     escribe a terceros no se adivina;
+//   - **UN dominio por llamada**: el reloj corre cada minuto y el cupo del riel es el que manda;
+//   - **nunca dos veces al mismo**, y la reserva es atómica (`kvPutIfAbsent`), no un
+//     lee-modifica-escribe;
+//   - **la reserva se suelta SÓLO cuando sabemos que no salió nada.** Si llegamos a hablarle al
+//     tercero y falló, la reserva queda: un timeout no distingue «no llegó» de «llegó y el agente
+//     ya hizo el trabajo», y en la duda no se le vuelve a escribir;
+//   - **el cursor avanza igual** sobre los ya hablados, porque si no la pasada releería los
+//     primeros para siempre;
+//   - **la carta es la aprobada** y sale textual.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Estafeta } from '../src/correo/estafeta.js';
+import { CARTAS } from '../src/correo/cartas.js';
+
+const DESDE = 'nicholas';
+const CONTESTA = { jsonrpc: '2.0', id: 1, result: { kind: 'message', role: 'agent', parts: [{ kind: 'text', text: 'ok' }] } };
+const okJson = (j) => ({ ok: true, status: 200, text: async () => JSON.stringify(j) });
+const fetchProhibido = () => { throw new Error('por este camino NO se le habla a un tercero'); };
+
+const descubierto = (dom, i) => ({
+  class: 'descubierto', rail: 'a2a', consent: 'none', id: `a2a:${dom}`, domain: dom,
+  name: dom, description: null, endpoint: `https://${dom}/a2a`,
+  endpoints: [{ url: `https://${dom}/a2a`, binding: 'JSONRPC', protocol_version: '0.3.0' }],
+  protocol_version: '0.3.0', agent_version: '1', skills: [], accepts: [], produces: [], provider: null,
+  source_url: `https://${dom}/.well-known/agent-card.json`, fetched_at: '2026-12-02T22:00:00.000Z',
+  sha256: String(i).padStart(64, '0'), bytes: 100,
+});
+
+let n = 0;
+async function casa({ a2a = {}, doms = ['uno.ai', 'dos.ai', 'tres.ai'] } = {}) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nyx5-conmutar-'));
+  const dom = `c${++n}.test`;
+  const e = new Estafeta({
+    domain: dom, dataDir: path.join(tmp, dom), adminToken: 't',
+    libro: { feePct: 0, welcome: 0 }, eventos: true,
+    a2a: { enabled: true, senders: ['*'], conmutar: true, conmutar_desde: `${DESDE}@${dom}`, ...a2a },
+    log: () => {},
+  });
+  await e.init();
+  for (const [i, d] of doms.entries()) await e.store.descubiertoPut(descubierto(d, i));
+  return { e, dom };
+}
+function espia(respuesta = CONTESTA) {
+  const llamadas = [];
+  return { llamadas, fetchImpl: async (url, opts) => { llamadas.push({ url, body: JSON.parse(opts?.body || '{}') }); return okJson(respuesta); } };
+}
+const notaDe = (e, dom, carta = 'alcance') => e.store.kvGet('conmutacion', `${carta}:${dom}`);
+// EL ORDEN NO ES EL DE INSERCIÓN: `descubiertosList` pagina por `id` ascendente, y el id es
+// `a2a:<dominio>`, así que el padrón se recorre alfabéticamente por dominio. Lo escribo acá porque
+// escribí la primera versión de estas pruebas suponiendo el orden de inserción y fallaron tres:
+// una pasada que dependiera del orden de llegada se habría llevado la misma sorpresa en producción.
+const ORDEN = ['dos.ai', 'tres.ai', 'uno.ai'];
+
+test('APAGADA por defecto: encender el riel no enciende la pasada', async () => {
+  const { e } = await casa({ a2a: { conmutar: false } });
+  const r = await e.pasadaDeConmutacion({ fetchImpl: fetchProhibido });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /automatic switching pass is off/);
+});
+
+test('sin la dirección que firma, la pasada NO corre: no se adivina un remitente', async () => {
+  const { e } = await casa({ a2a: { conmutar_desde: '' } });
+  const r = await e.pasadaDeConmutacion({ fetchImpl: fetchProhibido });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /no sending address/);
+});
+
+test('con el riel de SALIDA apagado la pasada tampoco habla', async () => {
+  const { e } = await casa({ a2a: { enabled: false } });
+  const r = await e.pasadaDeConmutacion({ fetchImpl: fetchProhibido });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /outbound rail is off/);
+});
+
+test('UN dominio por llamada, y la carta sale TEXTUAL', async () => {
+  const { e } = await casa();
+  const { llamadas, fetchImpl } = espia();
+  const r = await e.pasadaDeConmutacion({ fetchImpl });
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.estado, 'conmutado');
+  assert.equal(llamadas.length, 1, 'uno por llamada, no la página entera');
+  const partes = llamadas[0].body?.params?.message?.parts || [];
+  assert.equal(partes.map((x) => x.text).join(''), CARTAS.alcance.texto, 'la carta aprobada, letra por letra');
+});
+
+test('tres llamadas hablan con TRES dominios distintos, en orden y sin repetir', async () => {
+  const { e } = await casa();
+  const { llamadas, fetchImpl } = espia();
+  const vistos = [];
+  for (let i = 0; i < 3; i++) vistos.push((await e.pasadaDeConmutacion({ fetchImpl })).domain);
+  assert.deepEqual(vistos, ORDEN, 'el padrón se recorre por id (= dominio), no por orden de llegada');
+  assert.equal(new Set(llamadas.map((l) => l.url)).size, 3);
+});
+
+test('NUNCA dos veces al mismo: lo ya hablado se salta y el cursor avanza igual', async () => {
+  // Si el cursor no avanzara sobre un dominio ya hablado, la pasada se quedaría releyendo los
+  // primeros para siempre y el número no se movería nunca más.
+  const { e } = await casa();
+  const { fetchImpl } = espia();
+  const primero = await e.pasadaDeConmutacion({ fetchImpl });
+  assert.equal(primero.domain, ORDEN[0]);
+  await e.store.kvPut('conmutacion', 'cursor:alcance', { after: null });   // se pierde el cursor
+  const r = await e.pasadaDeConmutacion({ fetchImpl });
+  assert.equal(r.domain, ORDEN[1], `${ORDEN[0]} ya tiene reserva: se salta aunque el cursor vuelva atrás`);
+});
+
+test('la reserva es ATÓMICA: dos pasadas en paralelo no le hablan dos veces al mismo', async () => {
+  const { e } = await casa({ doms: ['solo.ai'] });
+  const { llamadas, fetchImpl } = espia();
+  const [a, b] = await Promise.all([e.pasadaDeConmutacion({ fetchImpl }), e.pasadaDeConmutacion({ fetchImpl })]);
+  const hablaron = [a, b].filter((x) => x.domain === 'solo.ai');
+  assert.equal(llamadas.length, 1, 'un solo envío a solo.ai, pase lo que pase con el orden');
+  assert.equal(hablaron.length, 1);
+});
+
+test('EL FRENO suelta la reserva: el dominio vuelve a la cola y el cursor NO avanza', async () => {
+  // Con el cupo del día en 1, el segundo choca con el freno ANTES de hablarle a nadie. Si la
+  // reserva no se soltara, ese dominio quedaría sin hablar para siempre por un tope de hoy.
+  const { e } = await casa({ a2a: { day_max: 1 } });
+  const { llamadas, fetchImpl } = espia();
+  const primero = await e.pasadaDeConmutacion({ fetchImpl });
+  assert.equal(primero.domain, ORDEN[0]);
+  const frenado = await e.pasadaDeConmutacion({ fetchImpl });
+  assert.equal(frenado.ok, false);
+  assert.equal(frenado.frenado, true);
+  assert.equal(frenado.domain, ORDEN[1]);
+  assert.equal(llamadas.length, 1, 'el frenado NO salió');
+  assert.equal(await notaDe(e, ORDEN[1]), null, `la reserva se soltó: ${ORDEN[1]} vuelve a la cola`);
+  assert.equal((await e.store.kvGet('conmutacion', 'cursor:alcance'))?.after, `a2a:${ORDEN[0]}`,
+    `el cursor quedó en ${ORDEN[0]}: mañana le toca ${ORDEN[1]} y no ${ORDEN[2]}`);
+});
+
+test('si LLEGAMOS a hablarle y falló, la reserva QUEDA: en la duda no se escribe dos veces', async () => {
+  // Un timeout no distingue «no llegó» de «llegó y el agente ya hizo el trabajo».
+  const { e } = await casa();
+  const r = await e.pasadaDeConmutacion({ fetchImpl: async () => { throw new Error('se cayó la red'); } });
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.estado, 'no-salio');
+  const nota = await notaDe(e, ORDEN[0]);
+  assert.equal(nota?.estado, 'no-salio', 'queda anotado, no soltado');
+  const siguiente = await e.pasadaDeConmutacion({ fetchImpl: async () => { throw new Error('otra vez'); } });
+  assert.equal(siguiente.domain, ORDEN[1], `y no se reintenta ${ORDEN[0]}`);
+});
+
+test('un `error` del otro lado se anota como error, NO como conmutado', async () => {
+  const { e } = await casa();
+  const { fetchImpl } = espia({ jsonrpc: '2.0', id: 1, error: { code: -32601, message: 'no such method' } });
+  const r = await e.pasadaDeConmutacion({ fetchImpl });
+  assert.equal(r.estado, 'error-del-otro');
+  assert.equal((await notaDe(e, ORDEN[0])).estado, 'error-del-otro');
+});
+
+test('agotado el padrón, el cursor se BORRA para recoger a los descubiertos después', async () => {
+  const { e } = await casa({ doms: ['uno.ai'] });
+  const { fetchImpl } = espia();
+  assert.equal((await e.pasadaDeConmutacion({ fetchImpl })).domain, 'uno.ai');
+  const vacio = await e.pasadaDeConmutacion({ fetchImpl });
+  assert.equal(vacio.agotado, true);
+  assert.equal(await e.store.kvGet('conmutacion', 'cursor:alcance'), null, 'el cursor se borró');
+  // Y volver al principio NO le habla dos veces: lo que filtra es la reserva, no el cursor.
+  await e.store.descubiertoPut(descubierto('nuevo.ai', 9));
+  const r = await e.pasadaDeConmutacion({ fetchImpl });
+  assert.equal(r.domain, 'nuevo.ai');
+});
+
+test('la casa no se habla a sí misma ni a un descubierto sin dominio', async () => {
+  const { e, dom } = await casa({ doms: [] });
+  await e.store.descubiertoPut(descubierto(dom, 1));
+  await e.store.descubiertoPut({ ...descubierto('x.ai', 2), domain: '' });
+  const { llamadas, fetchImpl } = espia();
+  const r = await e.pasadaDeConmutacion({ fetchImpl });
+  assert.equal(llamadas.length, 0, 'ninguno de los dos es un destino');
+  assert.equal(r.domain, undefined);
+});
+
+test('una carta SIN aprobar no sale por el reloj tampoco', async () => {
+  // La compuerta de §5 vale en los dos caminos. Si sólo estuviera en la línea de comandos, el
+  // reloj sería la forma de saltearla sin querer.
+  const { e } = await casa({ a2a: { conmutar_carta: 'no-existe' } });
+  const r = await e.pasadaDeConmutacion({ fetchImpl: fetchProhibido });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /no existe la carta/);
+});
+
+test('el reloj la llama, y una petición cualquiera NO', async () => {
+  // Le habla a un tercero: no la paga el tick de la petición de alguien. Y va envuelta, para que
+  // un fallo hablándole a un descubierto no pueda tumbar la entrega del correo de todos.
+  const src = fs.readFileSync(new URL('../src/correo/estafeta.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(programado && this\.conmutador\.enabled\) \{\s*\n\s*try \{/);
+  const worker = fs.readFileSync(new URL('../src/plataformas/worker.js', import.meta.url), 'utf8');
+  assert.match(worker, /conmutar: cfg\('A2A_CONMUTAR'\) === 'on'/, 'la perilla tiene que estar cableada');
+  assert.match(worker, /conmutar_desde: cfg\('A2A_CONMUTAR_DESDE'\)/);
+});
