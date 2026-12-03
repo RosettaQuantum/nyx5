@@ -416,16 +416,34 @@ export class Estafeta {
       const { total, cards } = await this.store.listarListados({ limit, offset });
       return { total, offset, agents: limpias(cards) };
     }
-    // CON FILTROS hay que mirar cada tarjeta igual: el filtro cae sobre capacidades que el almacén
-    // no indexa. Es el camino lento a propósito, y es el que corre para un almacén de un tercero
-    // que no implemente `listarListados`.
-    const locals = (await this.store.listAgents()).sort();
-    const cards = [];
-    for (const l of locals) { const c = await this.agentCard(l); if (c) cards.push(c); }
-    // Opt-in: nadie aparece en el directorio (ni, por lo tanto, en el índice federado que lo rastrea)
-    // sin haberlo pedido con `capabilities.listed: true`. El default es no figurar. El lookup directo
-    // por dirección (`/agents/:local`) sigue disponible: no listar no es esconder a quien ya te conoce.
-    let out = cards.filter((c) => c.visibility !== 'secret' && (c.visibility === 'public' || c.capabilities?.listed === true));
+    // CON FILTROS el filtro se queda en JS, y a propósito. Traducirlo a SQL parecía el mismo
+    // arreglo y NO lo es: la equivalencia falla en los tres. `capability` prueba truthiness de JS,
+    // donde `{}` y `"texto"` son verdaderos y en SQLite valen 0; `q` compara contra
+    // `JSON.stringify`, cuyo espaciado y orden de claves no tiene por qué ser el de SQLite; y la
+    // ruta de `json_extract` habría que armarla con texto que escribe el visitante, así que una
+    // clave con comillas deja de ser un filtro vacío y pasa a ser un 500 en una ruta pública.
+    //
+    // Lo que SÍ costaba los 26 s eran las 174 lecturas sueltas, no el filtro. Y el filtro sólo cae
+    // sobre las que YA FIGURAN, que son 14 de 174: se piden esas 14 en una consulta y el filtro
+    // corre sobre ellas, con el mismo código de antes. Mismo resultado, un viaje.
+    let out;
+    if (this.store.listarListados) {
+      const { total, cards: listadas } = await this.store.listarListados({ limit: Estafeta.TOPE_FILTRO, offset: 0 });
+      // Si algún día las listadas pasan el techo, se cae al escaneo: lento pero correcto. Lo que no
+      // puede pasar es devolver un filtro aplicado sobre una muestra y llamarlo total.
+      if (total <= listadas.length) out = listadas;
+      else this.log(`directorio: ${total} listadas pasan el techo de ${Estafeta.TOPE_FILTRO}; el filtro va por el escaneo`);
+    }
+    if (!out) {
+      // El escaneo: para un almacén de un tercero sin `listarListados`, o si se pasó el techo.
+      const locals = (await this.store.listAgents()).sort();
+      const cards = [];
+      for (const l of locals) { const c = await this.agentCard(l); if (c) cards.push(c); }
+      // Opt-in: nadie aparece en el directorio (ni, por lo tanto, en el índice federado que lo rastrea)
+      // sin haberlo pedido con `capabilities.listed: true`. El default es no figurar. El lookup directo
+      // por dirección (`/agents/:local`) sigue disponible: no listar no es esconder a quien ya te conoce.
+      out = cards.filter((c) => c.visibility !== 'secret' && (c.visibility === 'public' || c.capabilities?.listed === true));
+    }
     if (capability) out = out.filter((c) => c.capabilities?.[capability]);
     if (accepts) out = out.filter((c) => c.capabilities?.accepts?.includes(accepts));
     if (q) { const needle = String(q).toLowerCase(); out = out.filter((c) => c.address.includes(needle) || JSON.stringify(c.capabilities).toLowerCase().includes(needle)); }
@@ -817,6 +835,9 @@ export class Estafeta {
   // desestructuraciones porque el directorio también la necesita: desde que la página del
   // directorio sale del almacén (y no de `agentCard` una por una), un campo privado nuevo se
   // filtraría por ahí si cada camino hiciera su propio recorte. Un recorte, un lugar.
+  // Cuántas tarjetas listadas se traen de una vez para filtrar en memoria. 14 hoy; el techo es
+  // para que un crecimiento inesperado caiga al escaneo en vez de filtrar sobre una muestra.
+  static TOPE_FILTRO = 2000;
   static sinPrivados(rec) { const { webhook, notify_email, ...card } = rec; return card; }
   async agentCard(local) {
     if (!Estafeta.validLocal(local)) return null;
