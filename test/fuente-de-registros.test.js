@@ -144,8 +144,10 @@ test('los pares salen del `remotes[]` del dueño, sin repetir y sin hosts privad
 test('`anotar` no llama alcanzado a una respuesta sin hallazgo', () => {
   assert.equal(anotar({ found: [{ tools: [1, 2] }] }, 200).estado, 'alcanzado');
   assert.equal(anotar({ found: [{ tools: [1, 2] }] }, 200).herramientas, 2);
-  assert.equal(anotar({ found: [], skipped: [{ reason: 'necesita_credencial:http_401' }] }, 200).estado, 'sin-servidor');
+  // Un 401 ya NO es `sin-servidor`: ahí hay un servidor y pide cuenta. Ver `test/sembrador-mcp.test.js`.
+  assert.equal(anotar({ found: [], skipped: [{ reason: 'necesita_credencial:http_401' }] }, 200).estado, 'con-credencial');
   assert.equal(anotar({ found: [], skipped: [{ reason: 'necesita_credencial:http_401' }] }, 200).razon, 'necesita_credencial:http_401');
+  assert.equal(anotar({ found: [], skipped: [{ reason: 'robots_prohibe' }] }, 200).estado, 'sin-servidor');
   assert.equal(anotar(null, 401).estado, 'no-salio');
   assert.equal(anotar({ found: [] }, 200).razon, 'sin_razon', 'una respuesta sin razón se nombra, no se omite');
 });

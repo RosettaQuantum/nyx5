@@ -33,15 +33,33 @@ export const ESTADO = path.join(path.dirname(fileURLToPath(import.meta.url)), 's
 // reanudación. Un aplazado NO se persiste: vuelve a la cola en la próxima pasada.
 // (Las razones `robots_5xx` son del servidor ajeno, no nuestras, y quedan donde estaban: un
 // reintento ahí es una petición nueva a algo que está caído, y eso se decide aparte.)
-export const RESULTADOS = ['alcanzado', 'aplazado', 'sin-servidor', 'no-salio'];
+// `con-credencial` por la MISMA razón que `aplazado`, y es la medición más grande que estaba mal
+// rotulada: un 401 o un 403 del endpoint PRUEBA que ahí hay un servidor MCP. Lo único que dice es
+// que pide cuenta antes de hablar. Medido el 3-dic sobre 738 pares: 298 son esto, el **40,4%** de
+// todo lo probado. Meterlos en `sin-servidor` afirma «ahí no hay nada» de la mayor población
+// medida, y borra el único número que importa para la estrategia: el tamaño del mercado que se
+// cierra con una cuenta. No son descubiertas —no hay tarjeta que leer, y el riel exige nombre
+// legible y al menos una herramienta— pero tampoco son ausencia.
+export const RESULTADOS = ['alcanzado', 'con-credencial', 'aplazado', 'sin-servidor', 'no-salio'];
 export const APLAZADAS = ['espera_por_dominio'];
+// La lista EXACTA de las dos razones que emite la casa (`riel-mcp.js`), no un patrón. El `code` de
+// un error JSON-RPC ajeno entra en la razón (`initialize_error:${code}`) y la spec dice que es un
+// número, pero un servidor hostil manda lo que quiera: con un patrón flojo, ese servidor se cuenta
+// a sí mismo dentro del «mercado que pide cuenta», o sea un número de estrategia escrito por el
+// medido. Y falla al lado seguro: si la casa agrega un código nuevo y nadie actualiza esta lista,
+// cae en `sin-servidor` y la población se SUBESTIMA, que es el error que no engaña a nadie.
+export const CON_CREDENCIAL = ['necesita_credencial:http_401', 'necesita_credencial:http_403'];
 
 /** Lo que se anota de una respuesta de la casa. Nunca el texto que escribió el otro lado. */
 export function anotar(j, estado) {
   if (estado !== 200) return { estado: 'no-salio', code: estado };
   if (Array.isArray(j?.found) && j.found.length) return { estado: 'alcanzado', herramientas: j.found[0].tools?.length ?? 0 };
   const razon = String(j?.skipped?.[0]?.reason || 'sin_razon').slice(0, 120);
-  return { estado: APLAZADAS.includes(razon) ? 'aplazado' : 'sin-servidor', razon };
+  if (APLAZADAS.includes(razon)) return { estado: 'aplazado', razon };
+  // Se queda anotado, al contrario del aplazado: reintentar no va a conseguir la credencial, y
+  // volver a golpear a diario el servidor de alguien que ya dijo 401 no es cortesía.
+  if (CON_CREDENCIAL.includes(razon)) return { estado: 'con-credencial', razon };
+  return { estado: 'sin-servidor', razon };
 }
 
 /** La línea del resumen, armada DESDE `RESULTADOS`: nadie escribe una clave a mano. */
@@ -97,7 +115,13 @@ export const leerEstado = (ruta = ESTADO) => {
   let e;
   try { e = JSON.parse(fs.readFileSync(ruta, 'utf8')); } catch { return { cursor: null, hechos: {} }; }
   const hechos = {};
-  for (const [k, v] of Object.entries(e.hechos || {})) if (v?.estado !== 'aplazado' && !APLAZADAS.includes(v?.razon)) hechos[k] = v;
+  for (const [k, v] of Object.entries(e.hechos || {})) {
+    if (v?.estado === 'aplazado' || APLAZADAS.includes(v?.razon)) continue;   // vuelven a la cola
+    // Y se re-rotulan los 298 que la primera pasada guardó como `sin-servidor` teniendo razón de
+    // credencial. No cambia a quién se le pregunta —a éstos no se les vuelve a preguntar— pero el
+    // archivo deja de afirmar «ahí no hay nada» de un servidor que contestó 401.
+    hechos[k] = CON_CREDENCIAL.includes(v?.razon) ? { ...v, estado: 'con-credencial' } : v;
+  }
   return { ...e, hechos };
 };
 export const escribirEstado = (e, ruta = ESTADO) => fs.writeFileSync(ruta, `${JSON.stringify(e, null, 2)}\n`);
