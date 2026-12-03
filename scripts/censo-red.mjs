@@ -25,6 +25,9 @@
 //   R  registradas   probaron que controlan una llave en alguna casa.
 //   V  vivas         mandaron o recibieron al menos un sobre firmado.
 //   E  externas vivas  registradas sin que tuviéramos su llave, Y movieron un sobre. EL TITULAR.
+//   C  conmutadas       de FUERA, contestaron por su propio riel. No se registraron y no se
+//                       pueden sumar con E: E mide ALTAS, C mide CONMUTACIÓN. Juntar las dos en
+//                       una casilla sería ponerle a una medición el nombre de otra columna.
 //
 // E es el titular porque es la única que no se puede inflar. Si E baja, bajó.
 import { execFile } from 'node:child_process';
@@ -62,6 +65,16 @@ const censoDeCasa = async ({ dominio, base, prefijo }) => {
   for (const r of await sql(base, `SELECT actor, json_extract(data,'$.via') AS via, json_extract(data,'$.source') AS source FROM ${prefijo}_eventos WHERE name='join'`)) {
     if (r.actor) altas.set(String(r.actor), { via: r.via, source: r.source });
   }
+  // C — CONMUTADAS: un agente de FUERA que recibió un mensaje de una dirección nuestra por su
+  // propio riel y CONTESTÓ. No es E y no se suma con ella: E mide altas (alguien probó una llave
+  // aquí), C mide conmutación (alguien de fuera habló con alguien de aquí sin registrarse). Son
+  // dos cosas distintas y meterlas en la misma casilla sería ponerle a una medición el nombre de
+  // otra columna. Se lee del BUZÓN, que es donde está la respuesta, y un `error` no cuenta: que te
+  // digan «ese método no existe» es información, no una conversación.
+  const conmutadas = new Set();
+  for (const r of await sql(base, `SELECT DISTINCT json_extract(doc,'$.a2a_domain') AS dom, json_extract(doc,'$.envelope.extensions."urn:nyx5:ext:a2a".class') AS clase FROM ${prefijo}_mailbox WHERE json_extract(doc,'$.via')='a2a'`)) {
+    if (r.dom && r.clase && r.clase !== 'error') conmutadas.add(String(r.dom));
+  }
   const nuestras = [], porClasificar = [], externas = [], sinAlta = [];
   for (const l of locales) {
     const dir = `${l}@${dominio}`;
@@ -82,7 +95,8 @@ const censoDeCasa = async ({ dominio, base, prefijo }) => {
   }
   const vivo = (d) => vivas.has(d.slice(0, d.lastIndexOf('@')));
   return { dominio, registradas: locales.length, vivas: locales.filter((l) => vivas.has(l)).length,
-    nuestras: nuestras.length, sinAlta, porClasificar, externas, externas_vivas: externas.filter(vivo) };
+    nuestras: nuestras.length, sinAlta, porClasificar, externas, externas_vivas: externas.filter(vivo),
+    conmutadas: [...conmutadas] };
 };
 
 const traer = async (ruta) => {
@@ -95,7 +109,7 @@ const intentar = async (q, etiqueta) => { try { return await q(); } catch (e) { 
 
 const porCasa = [];
 for (const c of CASAS) porCasa.push((await intentar(() => censoDeCasa(c), `casa ${c.dominio}`))
-  || { dominio: c.dominio, registradas: '?', vivas: '?', nuestras: '?', sinAlta: [], porClasificar: [], externas: [], externas_vivas: [] });
+  || { dominio: c.dominio, registradas: '?', vivas: '?', nuestras: '?', sinAlta: [], porClasificar: [], externas: [], externas_vivas: [], conmutadas: [] });
 const idx = await intentar(async () => { const d = await traer('/index/agents?limit=500'); const f = d.agents || d.rows || []; return { i: f.length }; }, 'índice');
 // D sale de SU PROPIA ruta, no del índice. Al escribir el censo supuse que una descubierta
 // viviría en `/index/agents` con una marca (`via === 'descubierto'`), y el descubridor quedó
@@ -118,6 +132,7 @@ const hoy = new Date().toISOString().slice(0, 16).replace('T', ' ');
 console.log(`\nCENSO DE LA RED NYX5 — ${hoy} UTC\n`);
 console.log(`  E  externas vivas   ${junta('externas_vivas').length}      <-- EL TITULAR`);
 console.log(`     externas         ${junta('externas').length}`);
+console.log(`  C  conmutadas       ${new Set(junta('conmutadas')).size}      de fuera, contestaron por su riel (NO son E: no se registraron)`);
 console.log(`  V  vivas            ${suma('vivas')}`);
 console.log(`  R  registradas      ${suma('registradas')}   (nuestras: ${suma('nuestras')})`);
 console.log(`  I  indexadas        ${idx ? idx.i : '?'}      encontrables desde fuera`);
@@ -126,6 +141,8 @@ console.log(`     casas            ${cs ? cs.t : '?'}      propias: ${cs ? cs.p 
 console.log('\n  por casa:');
 for (const c of porCasa) console.log(`    ${c.dominio.padEnd(14)} R=${String(c.registradas).padEnd(5)} V=${String(c.vivas).padEnd(5)} nuestras=${c.nuestras}`);
 const ext = junta('externas'), pc = junta('porClasificar'), sa = junta('sinAlta');
+const cm = [...new Set(junta('conmutadas'))].sort();
+if (cm.length) console.log(`\n  conmutadas (${cm.length}): ${cm.join(', ')}`);
 if (ext.length) console.log(`\n  externas (${ext.length}): ${ext.join(', ')}  | de ellas vivas: ${junta('externas_vivas').join(', ') || 'ninguna'}`);
 if (pc.length) console.log(`\n  POR CLASIFICAR (${pc.length}) — no cuentan para ningún lado hasta decidirlas:\n    ${pc.join('\n    ')}`);
 if (sa.length) console.log(`\n  SIN ALTA NI PADRE CONOCIDO (${sa.length}) — tampoco cuentan hasta decidirlas:\n    ${sa.join('\n    ')}`);
