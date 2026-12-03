@@ -19,7 +19,9 @@
 //   NYX5_A2A_OUT       'on' para hablarle a un descubierto por su riel (POST /a2a/out; NX-RED-4)
 //   NYX5_A2A_CONMUTAR  'on' para que el reloj le hable a UN descubierto por minuto con la carta
 //                      aprobada (`NYX5_A2A_CONMUTAR_CARTA`, por defecto `alcance`), firmando como
-//                      `NYX5_A2A_CONMUTAR_DESDE`, que es obligatorio. El cupo diario del riel es
+//                      `NYX5_A2A_CONMUTAR_DESDE`, que es obligatorio. `NYX5_A2A_CONMUTAR_INVITA`
+//                      en 'on' hace que un dominio que YA CONTESTÓ reciba la invitación antes de
+//                      que el cupo del día se gaste en saludos fríos. El cupo diario del riel es
 //                      el que manda de verdad; sin esa dirección, la pasada no corre.
 //   NYX5_A2A_RELE      'on' para que la casa releve entre dos agentes de FUERA (NX-RED-9). Exige
 //                      token de entrada Y el riel de salida encendido: nunca releva por la puerta
@@ -210,7 +212,8 @@ function estafetaDesde(env) {
       // valor por defecto: una dirección que firma envíos a terceros no se adivina.
       conmutar: cfg('A2A_CONMUTAR') === 'on',
       conmutar_carta: cfg('A2A_CONMUTAR_CARTA') || undefined,
-      conmutar_desde: cfg('A2A_CONMUTAR_DESDE') || undefined },
+      conmutar_desde: cfg('A2A_CONMUTAR_DESDE') || undefined,
+      conmutar_invita: cfg('A2A_CONMUTAR_INVITA') === 'on' },
     log: (...a) => console.log(...a),
   });
   return instancia;

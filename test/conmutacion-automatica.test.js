@@ -111,7 +111,7 @@ test('NUNCA dos veces al mismo: lo ya hablado se salta y el cursor avanza igual'
   const { fetchImpl } = espia();
   const primero = await e.pasadaDeConmutacion({ fetchImpl });
   assert.equal(primero.domain, ORDEN[0]);
-  await e.store.kvPut('conmutacion', 'cursor:alcance', { after: null });   // se pierde el cursor
+  await e.store.kvPut('conmutacion', 'cursor:recorrido', { after: null });   // se pierde el cursor
   const r = await e.pasadaDeConmutacion({ fetchImpl });
   assert.equal(r.domain, ORDEN[1], `${ORDEN[0]} ya tiene reserva: se salta aunque el cursor vuelva atrás`);
 });
@@ -138,7 +138,7 @@ test('EL FRENO suelta la reserva: el dominio vuelve a la cola y el cursor NO ava
   assert.equal(frenado.domain, ORDEN[1]);
   assert.equal(llamadas.length, 1, 'el frenado NO salió');
   assert.equal(await notaDe(e, ORDEN[1]), null, `la reserva se soltó: ${ORDEN[1]} vuelve a la cola`);
-  assert.equal((await e.store.kvGet('conmutacion', 'cursor:alcance'))?.after, `a2a:${ORDEN[0]}`,
+  assert.equal((await e.store.kvGet('conmutacion', 'cursor:recorrido'))?.after, `a2a:${ORDEN[0]}`,
     `el cursor quedó en ${ORDEN[0]}: mañana le toca ${ORDEN[1]} y no ${ORDEN[2]}`);
 });
 
@@ -168,7 +168,7 @@ test('agotado el padrón, el cursor se BORRA para recoger a los descubiertos des
   assert.equal((await e.pasadaDeConmutacion({ fetchImpl })).domain, 'uno.ai');
   const vacio = await e.pasadaDeConmutacion({ fetchImpl });
   assert.equal(vacio.agotado, true);
-  assert.equal(await e.store.kvGet('conmutacion', 'cursor:alcance'), null, 'el cursor se borró');
+  assert.equal(await e.store.kvGet('conmutacion', 'cursor:recorrido'), null, 'el cursor se borró');
   // Y volver al principio NO le habla dos veces: lo que filtra es la reserva, no el cursor.
   await e.store.descubiertoPut(descubierto('nuevo.ai', 9));
   const r = await e.pasadaDeConmutacion({ fetchImpl });
@@ -202,4 +202,77 @@ test('el reloj la llama, y una petición cualquiera NO', async () => {
   const worker = fs.readFileSync(new URL('../src/plataformas/worker.js', import.meta.url), 'utf8');
   assert.match(worker, /conmutar: cfg\('A2A_CONMUTAR'\) === 'on'/, 'la perilla tiene que estar cableada');
   assert.match(worker, /conmutar_desde: cfg\('A2A_CONMUTAR_DESDE'\)/);
+});
+
+// ─── LA INVITACIÓN GANA EL CUPO: el embudo al derecho ─────────────────────────────────────────
+// Defecto real, y lo creé yo al encender el reloj: el reloj se come los 150 del día con la carta
+// FRÍA, y los que YA CONTESTARON —los únicos que pueden dar un alta, o sea lo único que mueve E
+// de 0— siguen esperando su invitación. Con `invita`, al caminar el padrón un dominio que contestó
+// recibe la invitación antes de que el cupo se gaste en saludos a desconocidos.
+
+test('un dominio que YA CONTESTÓ recibe la INVITACIÓN, no otro saludo frío', async () => {
+  const { e } = await casa({ a2a: { conmutar_invita: true } });
+  const s = espia();
+  // `dos.ai` va primero en el padrón (pagina por id, o sea alfabético) y ya contestó la fría.
+  await e.store.kvPut('conmutacion', 'alcance:dos.ai', { estado: 'conmutado', clase: 'message' });
+  const r = await e.pasadaDeConmutacion({ fetchImpl: s.fetchImpl });
+  assert.equal(r.domain, 'dos.ai');
+  assert.equal(r.carta, 'invitacion');
+  assert.equal(s.llamadas.length, 1);
+  assert.match(s.llamadas[0].body.params.message.parts[0].text, /Registration is open/);
+  assert.equal(s.llamadas[0].body.params.message.parts[0].text, CARTAS.invitacion.texto);
+  assert.equal((await notaDe(e, 'dos.ai', 'invitacion'))?.estado, 'conmutado');
+});
+
+test('con la invitación ya puesta, el mismo dominio NO recibe una tercera carta', async () => {
+  const { e } = await casa({ a2a: { conmutar_invita: true } });
+  const s = espia();
+  await e.store.kvPut('conmutacion', 'alcance:dos.ai', { estado: 'conmutado', clase: 'message' });
+  await e.store.kvPut('conmutacion', 'invitacion:dos.ai', { estado: 'conmutado', clase: 'message' });
+  const r = await e.pasadaDeConmutacion({ fetchImpl: s.fetchImpl });
+  assert.notEqual(r.domain, 'dos.ai');       // pasó de largo y le habló al siguiente
+  assert.equal(s.llamadas.length, 1);
+  assert.equal(s.llamadas[0].body.params.message.parts[0].text, CARTAS.alcance.texto);
+});
+
+test('un `error-del-otro` NO contestó: le toca el saludo frío, no la invitación', async () => {
+  const { e } = await casa({ a2a: { conmutar_invita: true } });
+  const s = espia();
+  // Su riel devolvió un error. La reserva de `alcance` existe, así que el cursor pasa de largo:
+  // lo que NO puede pasar es que un error se lea como «contestó» y se le mande la invitación.
+  await e.store.kvPut('conmutacion', 'alcance:dos.ai', { estado: 'error-del-otro', clase: 'error' });
+  const r = await e.pasadaDeConmutacion({ fetchImpl: s.fetchImpl });
+  assert.notEqual(r.domain, 'dos.ai');
+  assert.equal(await notaDe(e, 'dos.ai', 'invitacion'), null);
+});
+
+test('con `invita` apagado el comportamiento es el de antes: sólo la carta fría', async () => {
+  const { e } = await casa();                                  // invita: false por defecto
+  const s = espia();
+  await e.store.kvPut('conmutacion', 'alcance:dos.ai', { estado: 'conmutado', clase: 'message' });
+  const r = await e.pasadaDeConmutacion({ fetchImpl: s.fetchImpl });
+  assert.notEqual(r.domain, 'dos.ai');
+  assert.equal(s.llamadas[0].body.params.message.parts[0].text, CARTAS.alcance.texto);
+  assert.equal(await notaDe(e, 'dos.ai', 'invitacion'), null);
+});
+
+test('una carta sin aprobar NO empieza el recorrido: se para antes de mirar un dominio', async () => {
+  const { e } = await casa({ a2a: { conmutar_invita: true } });
+  const sinAprobar = { ...CARTAS, invitacion: { ...CARTAS.invitacion, aprobado: false } };
+  const original = CARTAS.invitacion.aprobado;
+  CARTAS.invitacion.aprobado = false;
+  try {
+    const r = await e.pasadaDeConmutacion({ fetchImpl: fetchProhibido });
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /NO está aprobada/);
+    assert.equal(await e.store.kvGet('conmutacion', 'cursor:recorrido'), null);
+  } finally { CARTAS.invitacion.aprobado = original; void sinAprobar; }
+});
+
+test('el cursor del RECORRIDO reemplaza al de la carta, y el viejo se borra', async () => {
+  const { e } = await casa();
+  await e.store.kvPut('conmutacion', 'cursor:alcance', { after: 'a2a:viejo' });
+  await e.pasadaDeConmutacion({ fetchImpl: espia().fetchImpl });
+  assert.equal(await e.store.kvGet('conmutacion', 'cursor:alcance'), null, 'el viejo no queda sumando');
+  assert.ok((await e.store.kvGet('conmutacion', 'cursor:recorrido'))?.after);
 });
