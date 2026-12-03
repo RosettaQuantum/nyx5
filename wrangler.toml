@@ -88,6 +88,9 @@ NYX5_A2A_IN = "on"
 # `NYX5_A2A_BOND=off` cierra el camino afianzado; el minimo se cambia sin desplegar.
 NYX5_A2A_BOND = "on"
 NYX5_A2A_BOND_MIN = "2000"
+# El caudal del dia por direccion. 50 en el codigo; Nicholas lo subio a 150 el 3-dic-2026, cuando la
+# siembra del registro de MCP dejo D en 436 y a 50/dia la red tardaba ocho dias en el primer saludo.
+NYX5_A2A_DAY = "150"
 
 # Casa oficial en el D1 "nyx5" (limpio). El D1 viejo "chsq" (ca773156…) queda abandonado a propósito.
 [[d1_databases]]
