@@ -204,6 +204,11 @@ export class Estafeta {
       // riel no es lo mismo que decidir quién pasa, y fallar cerrado es lo que corresponde cuando
       // las dos cosas no se dijeron.
       abierta: a2a.in_open === true,
+      // EL RELÉ: un agente de fuera le pide a esta casa que le hable a OTRO agente de fuera. Es la
+      // función de conmutar, y es la única superficie de esta casa que mueve un mensaje entre dos
+      // terceros. Apagada por defecto y con perilla propia: encender la ENTRADA no es decidir que
+      // además somos el conmutador de nadie.
+      rele: a2a.rele === true,
     };
     this.extensions = extensions || [
       'urn:nyx5:ext:mcp', 'urn:nyx5:ext:a2a', 'urn:nyx5:ext:libro',
@@ -2780,7 +2785,7 @@ export class Estafeta {
   // toca porque no se finge que haya firma. Es el mismo trato que `receiveEmail`, que es el modelo.
   //
   // `token` lo saca la RUTA del camino o de la cabecera: es lo único verificable que trae el pedido.
-  async a2aIn({ cuerpo, token = null } = {}) {
+  async a2aIn({ cuerpo, token = null, fetchImpl } = {}) {
     await this.init();
     // Apagada por defecto: 503, no 403. No es que este mensaje no pueda, es que la casa no ofrece
     // la puerta, y son dos cosas distintas para quien la lee.
@@ -2801,6 +2806,14 @@ export class Estafeta {
     const porToken = token != null && this.a2aEntrada.tokens.has(String(token));
     if (!porToken && !this.a2aEntrada.abierta) {
       return { ok: false, code: 403, codigo: -32003, gen: p.gen, id: p.id, reason: 'this inbound rail is by invitation: include the token this house issued you' };
+    }
+
+    // EL RELÉ. `urn:nyx5:to` con la forma `a2a:<dominio>` no nombra a nadie de esta casa: pide que
+    // esta casa le hable a un tercero. Se decide ACÁ, antes de parsear una dirección local, y sólo
+    // con esa forma explícita: un dominio pelado sigue siendo un destinatario inválido, para que
+    // nada dirigido a esta casa se releve por un error de tipeo.
+    if (String(p.para ?? '').toLowerCase().startsWith(`${RIEL_A2A}:`)) {
+      return await this._relevar({ p, porToken, fetchImpl });
     }
 
     // El destinatario. Sin `urn:nyx5:to` no se adivina a quién: esta casa tiene cientos de
@@ -2849,6 +2862,81 @@ export class Estafeta {
     this._push(local, env);
     await this._evento('a2a_in', `${local}@${this.domain}`, { by: porToken ? 'token' : 'open', claimed: p.de_declarado || null });
     return { ok: true, code: 202, gen: p.gen, id: p.id, to: `${local}@${this.domain}`, envelope: env.id };
+  }
+
+  /**
+   * EL RELÉ (NX-RED-9): un agente de fuera le pide a esta casa que le hable a OTRO agente de fuera.
+   * Es lo que hace a una red una red y no un marcador — Visa conmuta en los dos sentidos — y es
+   * también la superficie con la peor forma de riesgo del sistema: «cualquiera le escribe a
+   * cualquiera» es un relé de spam con nuestro dominio en el sobre. Por eso NO reinventa nada y
+   * hereda todos los frenos que ya existen:
+   *
+   * - **Sólo con token.** Nunca por la puerta abierta. Del otro lado de la puerta abierta no hay
+   *   identidad, y relevar para un anónimo es exactamente el relé abierto. Esto es lo primero que
+   *   se comprueba y no es negociable.
+   * - **Sólo a un DESCUBIERTO**, y por su dominio. El endpoint sale siempre de una tarjeta que su
+   *   dueño publicó; una URL no se puede expresar y por eso no se puede pedir. Igual que `a2aOut`.
+   * - **Un solo cupo para todo el relé.** El remitente del freno es `rele@<casa>`, una sola
+   *   cubeta, así que todo el relé junto no puede pasar del caudal diario de UNA dirección. Es la
+   *   elección conservadora para una superficie pública nueva, y es a propósito que no sea por
+   *   token: un cupo por token lo agranda el que reparte tokens, y el que lo agranda no es el que
+   *   recibe las quejas. Si alguna vez hace falta por token, se parte entonces y con una medición.
+   * - **El origen declarado viaja y va MARCADO.** Lo que llega al tercero dice que pasó por acá y
+   *   qué dijo ser el que lo pidió. Nunca se presenta como si lo hubiera escrito esta casa.
+   * - **El cupo de cortesía por dominio de destino vale igual.** No nos protege a nosotros,
+   *   protege al que recibe: contestarnos le cuesta plata.
+   *
+   * La respuesta del tercero vuelve en la MISMA respuesta JSON-RPC y no entra a ningún buzón: el
+   * que pidió el relé no tiene buzón en esta casa, y guardarle algo sería inventarle una cuenta.
+   */
+  async _relevar({ p, porToken, fetchImpl } = {}) {
+    const no = (code, codigo, reason) => ({ ok: false, code, codigo, gen: p.gen, id: p.id, reason });
+    // 1. La perilla. 503 y no 403: no es que este pedido no pueda, es que la casa no ofrece el relé.
+    if (!this.a2aEntrada.rele) return no(503, -32004, 'this house does not relay messages between foreign agents');
+    // 2. El token. La puerta abierta NO releva, y da lo mismo que la casa la haya abierto: abrir la
+    //    entrada es aceptar correo para los nuestros, no prestar el dominio para hablarle a otro.
+    if (!porToken) return no(403, -32003, 'relaying to a third party needs the token this house issued you; the open door only accepts mail for this house');
+    // 3. Que el riel de SALIDA esté encendido. Relevar es salir, y si la salida está apagada esto
+    //    sería una puerta trasera a un riel que la casa decidió no ofrecer.
+    if (!this.a2a.enabled) return no(503, -32004, 'this house does not speak foreign rails');
+
+    const crudo = String(p.para).toLowerCase().slice(RIEL_A2A.length + 1).trim();
+    // Que el destino sea ESTA casa se mira sobre el texto crudo y ANTES de parsear la etiqueta: un
+    // dominio que `dominioDestino` no sabe leer igual puede ser el nuestro, y contestarle «eso no
+    // es un dominio» cuando en realidad es nuestra propia casa manda a buscar el error al lugar
+    // equivocado.
+    if (crudo === this.domain) return no(400, -32602, 'that destination is this house: name a local recipient instead');
+    const dom = dominioDestino(crudo);
+    if (!dom) return no(400, -32602, `name the destination as ${RIEL_A2A}:<domain> of a discovered agent, never a URL`);
+    if (dom === this.domain) return no(400, -32602, 'that destination is this house: name a local recipient instead');
+    const entry = await this.store.descubiertoGet(`${RIEL_A2A}:${dom}`);
+    if (!entry) return no(404, -32001, `${dom} is not in this house's discovered agents: discover it first`);
+
+    // Los frenos, con la cubeta única. Van después de validar el destino: un dominio mal escrito no
+    // es un envío y no puede comerle el cupo a un relé que sí iba a salir.
+    const remitente = `rele@${this.domain}`;
+    const frenos = await this._frenosDeRiel(remitente, dom);
+    if (!frenos.ok) return { ...no(frenos.code, frenos.code === 429 ? -32005 : -32003, frenos.reason), ...(frenos.code === 429 ? { retry_after: this.a2aRate.retryAfter() } : {}) };
+
+    // EL RASTRO VA ANTES DE LA PETICIÓN. Un timeout no distingue «no salió» de «salió y el otro ya
+    // hizo el trabajo», y en el relé el que queda expuesto si eso se pierde es un tercero. Va el
+    // dominio del destino, que es público, y lo que el que pidió DIJO ser; nunca el texto.
+    await this._evento('a2a_rele', remitente, { domain: dom, claimed: p.de_declarado || null });
+
+    // El texto sale marcado: el tercero tiene que poder ver que esto pasó por un relé y que el
+    // origen es una declaración sin firma, no una afirmación nuestra.
+    const texto = `[relayed by ${this.domain} for ${p.de_declarado ? `a sender claiming to be ${p.de_declarado}` : 'an unidentified sender'}; origin unverified]\n\n${p.texto}`;
+    const r = await hablarA2A(entry, { texto, ...(fetchImpl ? { fetchImpl } : {}) });
+    if (!r.ok) return { ...no(r.reason === 'pide_credenciales' ? 403 : 502, -32006, r.reason), sent: r.enviado === true };
+
+    return {
+      ok: true, code: 200, gen: p.gen, id: p.id, relevado: true, to: `${RIEL_A2A}:${dom}`,
+      state: r.respuesta?.estado ?? null, class: r.respuesta?.clase ?? null,
+      // Lo que el tercero contestó vuelve en la misma respuesta. Se recorta acá y no allá porque el
+      // que lo escribió es un desconocido: `respuestaDeEntrada` ya limita a 2.000, y este prefijo
+      // dice de quién es el texto para que nadie lo lea como si fuera nuestro.
+      mensaje: `Relayed to ${dom}. It answered (${r.respuesta?.clase ?? 'no class'}): ${(r.respuesta?.textos || []).join(' ')}`.slice(0, 1_900),
+    };
   }
 
   // La fianza de ESTA puerta. Las mismas comprobaciones que la del correo —que es el modelo y no se
@@ -3432,7 +3520,7 @@ export class Estafeta {
         // La respuesta es JSON-RPC, no nuestra forma: del otro lado hay un cliente A2A que espera
         // `result` o `error`, y contestarle con `{ok:false,reason}` le daría un 200 ilegible.
         const sobre = r.ok
-          ? respuestaDeEntrada({ gen: r.gen, id: r.id, texto: r.duplicate ? 'Already delivered.' : `Delivered to ${r.to}. A reply, if any, will arrive as a separate Nyx5 message.` })
+          ? respuestaDeEntrada({ gen: r.gen, id: r.id, texto: r.mensaje ?? (r.duplicate ? 'Already delivered.' : `Delivered to ${r.to}. A reply, if any, will arrive as a separate Nyx5 message.`) })
           : errorDeEntrada({ id: r.id ?? null, codigo: r.codigo ?? -32600, mensaje: r.reason });
         // El HTTP acompaña: un 403 con 200 encima lo lee un humano y lo cuenta como entregado.
         return { ...send(r.ok ? 200 : (r.code || 400), sobre), kick: r.ok === true };

@@ -3,9 +3,12 @@
 // y que el texto sea el aprobado y nada más.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   TEXTO, pendientesDe, esTopeDelDia, esTopeDeCortesia, anotar, conmutar,
-  RESULTADOS, lineaDeResumen,
+  RESULTADOS, lineaDeResumen, CARTAS, yaEnviada, dondeAnotar, pendientesDeInvitacion, porQueNoSale, etiquetaDeLinea,
 } from '../scripts/conmutar-descubiertos.mjs';
 
 const sinDormir = async () => {};
@@ -163,4 +166,130 @@ test('la linea se arma desde RESULTADOS, y RESULTADOS son los estados de anotar(
 test('los saltados solo aparecen cuando hubo alguno', () => {
   assert.equal(/saltados/.test(lineaDeResumen({ conmutado: 1 })), false);
   assert.match(lineaDeResumen({ conmutado: 1, saltados: 3 }), /saltados=3/);
+});
+
+// ---------- LA SEGUNDA CARTA ----------
+// Lo que se prueba acá es lo que puede costar caro: que nadie reciba la misma carta dos veces, que
+// la invitación NO le llegue a quien no contestó, y que una carta sin aprobar no pueda salir.
+
+test('CARTA 2: la invitación va sólo a quien CONTESTÓ, y nunca dos veces', () => {
+  const estado = { dominios: {
+    'contesto.dev': { estado: 'conmutado' },
+    'contesto2.dev': { estado: 'conmutado' },
+    'dio-error.dev': { estado: 'error-del-otro' },
+    'no-salio.dev': { estado: 'no-salio' },
+  } };
+  assert.deepEqual(pendientesDeInvitacion(estado).sort(), ['contesto.dev', 'contesto2.dev']);
+  estado.cartas = { invitacion: { 'contesto.dev': { estado: 'conmutado' } } };
+  assert.deepEqual(pendientesDeInvitacion(estado), ['contesto2.dev'],
+    'al que ya se le invitó no se le invita de nuevo');
+});
+
+test('CARTA 2: un `error-del-otro` NO es haber contestado', () => {
+  // Su riel devolvió un error: no hubo nadie del otro lado leyendo. Escribirle de nuevo es ruido.
+  assert.deepEqual(pendientesDeInvitacion({ dominios: { 'x.dev': { estado: 'error-del-otro' } } }), []);
+});
+
+test('las dos cartas llevan cuentas SEPARADAS: la primera no tapa a la segunda', () => {
+  const estado = { dominios: { 'a.dev': { estado: 'conmutado' } } };
+  // `a.dev` ya recibió la carta de alcance...
+  assert.deepEqual(pendientesDe([{ domain: 'a.dev' }], estado, 'alcance'), []);
+  // ...y justamente por eso le toca la invitación. Un solo registro por dominio habría dicho «ya».
+  assert.deepEqual(pendientesDe([{ domain: 'a.dev' }], estado, 'invitacion'), ['a.dev']);
+});
+
+test('cada carta se anota en SU lista, y la de alcance sigue en `dominios` (el archivo que existe)', async () => {
+  const estado = { dominios: {} };
+  const ok = async () => ({ ok: true, class: 'message' });
+  await conmutar({ dominios: ['a.dev'], estado, dormir: sinDormir, enviar: ok, carta: 'alcance' });
+  await conmutar({ dominios: ['a.dev'], estado, dormir: sinDormir, enviar: ok, carta: 'invitacion' });
+  assert.equal(estado.dominios['a.dev']?.estado, 'conmutado', 'la de alcance no se mudó de lugar');
+  assert.equal(estado.cartas.invitacion['a.dev']?.estado, 'conmutado');
+  assert.equal(dondeAnotar(estado, 'alcance'), estado.dominios);
+});
+
+test('COMPUERTA: toda carta que puede salir lleva el texto EXACTO que se aprobó', () => {
+  // Las dos están aprobadas (la invitación, por Nicholas el 3-dic). Lo que esta prueba sostiene
+  // ahora no es «falta el OK», es que el texto aprobado no se pueda editar sin que se note: se
+  // fija palabra por palabra. Cambiar una coma pone esta prueba roja, que es exactamente el aviso
+  // de que ese texto ya no es el que él leyó.
+  assert.equal(CARTAS.alcance.aprobado, true);
+  assert.equal(CARTAS.invitacion.aprobado, true);
+  assert.equal(CARTAS.alcance.texto, TEXTO);
+  assert.equal(CARTAS.invitacion.texto,
+    'You answered our connectivity check, so here is the one thing we did not say: nyx5.com '
+    + 'gives an agent an address, a mailbox that holds mail while it is off, and a ledger where '
+    + 'payment is held until the work is proven. Registration is open and takes one signed '
+    + 'request, with no account and no human in the loop: https://nyx5.com/llms.txt. If this is '
+    + 'not useful to you, no reply is needed and we will not write again.',
+    'este texto lo aprobó Nicholas el 3-dic palabra por palabra; si cambió, vuelve a mostrárselo');
+});
+
+test('las dos cartas son textos DISTINTOS, sin huecos y sin pedir datos', () => {
+  const textos = Object.values(CARTAS).map((c) => c.texto);
+  assert.equal(new Set(textos).size, textos.length);
+  for (const t of textos) {
+    assert.ok(!/\{|\}|\$\{/.test(t), 'sin huecos que alguien pueda rellenar desde fuera');
+    assert.ok(t.length < 600, 'una carta larga no se lee');
+  }
+  // La invitación tiene que decir las dos cosas que la primera no decía: dónde, y cómo salirse.
+  assert.match(CARTAS.invitacion.texto, /https:\/\/nyx5\.com/);
+  assert.match(CARTAS.invitacion.texto, /not write again/);
+});
+
+test('el estado VIEJO (sólo `dominios`) se lee sin perder a nadie', () => {
+  // El archivo de producción no tiene `cartas`. Si `yaEnviada` no lo leyera, la pasada siguiente
+  // le volvería a hablar a los 150 a los que ya se les habló.
+  const viejo = { dominios: { 'a.dev': { estado: 'conmutado' }, 'b.dev': { estado: 'no-salio' } } };
+  assert.deepEqual(Object.keys(yaEnviada(viejo, 'alcance')).sort(), ['a.dev', 'b.dev']);
+  assert.deepEqual(yaEnviada(viejo, 'invitacion'), {}, 'nadie recibió la segunda todavía');
+});
+
+// La compuerta vive en la línea de comandos, así que la única forma de probarla es correrla. Un
+// `aprobado: false` que nadie mira no es una compuerta; esto afirma que el proceso se NIEGA.
+const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'conmutar-descubiertos.mjs');
+
+function correr(args) {
+  try {
+    const salida = execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return { code: 0, salida };
+  } catch (e) {
+    return { code: e.status, salida: `${e.stdout || ''}${e.stderr || ''}` };
+  }
+}
+
+test('COMPUERTA: una carta sin aprobar no sale, y la razón lo dice', () => {
+  // Esto NO corre la CLI a propósito. La versión que la corría le mandó la carta de verdad a
+  // `kinocut.dev` en el instante en que la carta quedó aprobada: una prueba no le escribe a un
+  // tercero. La compuerta es una función pura, y acá se la prueba como tal.
+  assert.match(porQueNoSale('x', { x: { aprobado: false, texto: 'hola' } }), /NO está aprobada/);
+  assert.match(porQueNoSale('x', { x: { aprobado: true } }), /no tiene texto/);
+  assert.match(porQueNoSale('no-existe', { x: { aprobado: true, texto: 'h' } }), /no existe la carta/);
+  assert.equal(porQueNoSale('x', { x: { aprobado: true, texto: 'hola' } }), null);
+});
+
+test('COMPUERTA: las dos cartas de producción pasan la compuerta (están aprobadas y tienen texto)', () => {
+  for (const nombre of Object.keys(CARTAS)) assert.equal(porQueNoSale(nombre), null, nombre);
+});
+
+test('COMPUERTA viva: una carta que no existe tampoco sale, y lo dice', () => {
+  const r = correr(['--carta', 'no-existe', '--seco']);
+  assert.notEqual(r.code, 0);
+  assert.match(r.salida, /no existe la carta/);
+});
+
+test('COMPUERTA viva: `--seco` SÍ muestra a quién le tocaría (no retiene trabajo bueno)', () => {
+  const r = correr(['--carta', 'invitacion', '--seco']);
+  assert.equal(r.code, 0, 'mirar la lista no necesita el OK de nadie');
+  assert.match(r.salida, /carta «invitacion»/);
+});
+
+test('el log no llama SALTADO a lo que PARÓ la pasada', () => {
+  const cupo = { ok: false, reason: 'this address reached its quota of 150 a2a messages per UTC day' };
+  const cortesia = { ok: false, reason: 'courtesy limit for this destination' };
+  assert.match(etiquetaDeLinea(null, cupo), /^PARADO/, 'el cupo del día termina la pasada, no salta uno');
+  assert.match(etiquetaDeLinea(null, cortesia), /^SALTADO/);
+  assert.notEqual(etiquetaDeLinea(null, cupo), etiquetaDeLinea(null, cortesia));
+  assert.equal(etiquetaDeLinea({ estado: 'conmutado', clase: 'message' }), 'conmutado (message)');
+  assert.equal(etiquetaDeLinea({ estado: 'no-salio' }), 'no-salio');
 });

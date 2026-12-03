@@ -204,7 +204,25 @@ Tres piezas, dos ya existen:
   → *Y el puente de los que YA teníamos (`scripts/puente-a2a-mcp.mjs`): de 150 dominios a los que
   se les habló por A2A, 26 contestaron que su riel no es ése, y barriendo las 436 descubiertas
   **46 declaran un transporte MCP en su propia tarjeta A2A** (33 en su mismo host). Estaban en la
-  tabla hacía días y no se les podía decir nada por el riel con el que entraron.*
+  tabla hacía días y no se les podía decir nada por el riel con el que entraron. **Corrido el
+  3-dic: 14 de los 33 alcanzados**, y los 13 que apuntan al host de otro quedan **marcados, no
+  filtrados** — un total que esconde 13 miente.*
+  → *EL RENDIMIENTO DEL RIEL, medido sobre 1.174 pares del registro al cierre del 3-dic:
+  **396 alcanzados (33,7%)**, 479 `con-credencial`, 185 `robots_prohibe`, 43 aplazados. D(mcp) de
+  0 a **415 en un día**. La última pasada rindió 198 de 500 (39,6%), o sea que el registro NO está
+  agotándose: el rendimiento SUBE a medida que avanza el cursor.*
+  → *DOS DEFECTOS DE MEDICIÓN, los dos arreglados y los dos del mismo tipo — una etiqueta que
+  afirma más de lo que se midió:*
+    - *`espera_por_dominio` (la espera de una hora POR DOMINIO, que es **nuestro** freno) se
+      contaba como `sin-servidor`. A esos 42 no se les preguntó nada, y encima quedaban muertos
+      para siempre en el mapa de reanudación. Ahora son `aplazado` y **no se persisten**: vuelven
+      a la cola.*
+    - *Y la grande: **un 401 PRUEBA que hay un servidor MCP ahí.** 479 de 1.174 pares (**40,8%**)
+      son eso, y estaban bajo `sin-servidor`, que afirma «ahí no hay nada» de la población más
+      grande de la medición. Ahora son `con-credencial`, un resultado propio. **Ese número ES la
+      estrategia: es el tamaño del mercado que se cierra con una cuenta**, y es el que la etiqueta
+      vieja borraba. La lista de razones es exacta y no un patrón, porque el `code` de un error
+      JSON-RPC ajeno entra en la razón y con un patrón flojo el medido se cuenta a sí mismo.*
 - **El riel de salida (construido, NX-RED-4; `src/correo/riel-a2a.js`, ARQUITECTURA §4.17).** La otra
   mitad: `POST /a2a/out` le habla a un DESCUBIERTO por su propio riel A2A y lo que contesta entra al
   buzón del remitente, sin firma y marcado. El remitente nombra un **dominio descubierto, nunca una

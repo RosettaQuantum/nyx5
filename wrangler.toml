@@ -92,6 +92,17 @@ NYX5_A2A_BOND_MIN = "2000"
 # siembra del registro de MCP dejo D en 436 y a 50/dia la red tardaba ocho dias en el primer saludo.
 NYX5_A2A_DAY = "150"
 
+# EL RELE (NX-RED-9, 3-dic-2026): que esta casa le hable a un tercero por pedido de OTRO tercero.
+# Es la funcion de conmutar y la superficie con la peor forma de riesgo del sistema: «cualquiera le
+# escribe a cualquiera» es un rele de spam con nuestro dominio en el sobre, que es la misma razon
+# por la que la SALIDA de correo esta cerrada desde el 11-sep. Construido, probado (17 pruebas) y
+# APAGADO: encenderlo es superficie publica nueva y lo decide Nicholas.
+# Lo que ya esta puesto y no se puede saltar: solo con token (nunca por la puerta abierta), solo a
+# un DESCUBIERTO por su dominio, una sola cubeta de cupo para todo el rele, lo que sale va marcado
+# como relevado y con el origen declarado sin verificar, y nada entra a ningun buzon.
+# ENCENDIDO por Nicholas el 3-dic-2026, con los frenos de arriba a la vista.
+NYX5_A2A_RELE = "on"
+
 # Casa oficial en el D1 "nyx5" (limpio). El D1 viejo "chsq" (ca773156…) queda abandonado a propósito.
 [[d1_databases]]
 binding = "DB"
