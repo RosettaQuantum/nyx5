@@ -62,13 +62,21 @@ export class FileStore {
   // almacén es asíncrono y hay pruebas que sustituyen `listAgents` por una versión que falla en
   // una promesa. Iterar esa promesa sin esperarla la deja colgando sin dueño: la portada se servía
   // igual, pero el proceso se llevaba un `unhandledRejection`. Lo cazó la prueba de la portada.
-  async contarListados() {
-    let n = 0;
-    for (const l of await this.listAgents()) {
+  async contarListados() { return (await this._listados()).length; }
+  // La página del directorio. Acá el escaneo completo se queda: el almacén de archivos es local y
+  // una tarjeta cuesta microsegundos, no los ~165 ms de un viaje a D1. Lo que importa es que el
+  // CONTRATO sea el mismo en los dos almacenes, para que `directory()` no tenga dos caminos.
+  async listarListados({ limit = 50, offset = 0 } = {}) {
+    const cards = await this._listados();
+    return { total: cards.length, cards: cards.slice(offset, offset + limit) };
+  }
+  async _listados() {
+    const out = [];
+    for (const l of (await this.listAgents()).sort()) {
       const c = await this.getAgent(l);
-      if (c && c.visibility !== 'secret' && (c.visibility === 'public' || c.capabilities?.listed === true)) n++;
+      if (c && c.visibility !== 'secret' && (c.visibility === 'public' || c.capabilities?.listed === true)) out.push(c);
     }
-    return n;
+    return out;
   }
 
   // --- invitaciones de registro ---
