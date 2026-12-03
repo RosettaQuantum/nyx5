@@ -1,0 +1,65 @@
+{
+  "cursor": "ai.1clickwebsite/mcp:1.0.0",
+  "hechos": {
+    "compare.ac|https://compare.ac/api/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T15:13:22.688Z"
+    },
+    "sh.inference.ac|https://sh.inference.ac": {
+      "estado": "sin-servidor",
+      "razon": "json_invalido",
+      "cuando": "2026-12-03T15:13:24.796Z"
+    },
+    "api.inference.sh|https://api.inference.sh/mcp": {
+      "estado": "sin-servidor",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T15:13:28.846Z"
+    },
+    "mizan.ac|https://mizan.ac/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 6,
+      "cuando": "2026-12-03T15:13:31.736Z"
+    },
+    "mcp.snag.ac|https://mcp.snag.ac/mcp": {
+      "estado": "sin-servidor",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T15:13:34.995Z"
+    },
+    "tandem.ac|https://tandem.ac/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 13,
+      "cuando": "2026-12-03T15:13:40.480Z"
+    },
+    "apexai.academy|https://apexai.academy/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 30,
+      "cuando": "2026-12-03T15:13:44.573Z"
+    },
+    "ase.academy|https://ase.academy/mcp": {
+      "estado": "alcanzado",
+      "herramientas": 4,
+      "cuando": "2026-12-03T15:13:48.795Z"
+    },
+    "jasonlau.academy|https://jasonlau.academy/mcp": {
+      "estado": "sin-servidor",
+      "razon": "robots_prohibe",
+      "cuando": "2026-12-03T15:13:50.822Z"
+    },
+    "googleads-mcp.mycontent.academy|https://googleads-mcp.mycontent.academy/mcp": {
+      "estado": "sin-servidor",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T15:13:52.921Z"
+    },
+    "api.serviceengineer.academy|https://api.serviceengineer.academy/mcp": {
+      "estado": "sin-servidor",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T15:13:57.165Z"
+    },
+    "app.apogee.ad|https://app.apogee.ad/mcp": {
+      "estado": "sin-servidor",
+      "razon": "necesita_credencial:http_401",
+      "cuando": "2026-12-03T15:14:00.340Z"
+    }
+  }
+}

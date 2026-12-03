@@ -16,7 +16,8 @@
 //   node scripts/sembrar-mcp.mjs --paginas 5 --seco      # lista lo que haría y no manda nada
 //   node scripts/sembrar-mcp.mjs --paginas 20 --tope 300
 //
-// `NYX5_ADMIN_TOKEN` en el entorno (vive en el `.env` gitignored, nunca en el chat).
+// `NYX5_ADMIN_TOKEN` o `CHASQUI_ADMIN_TOKEN` en el entorno (los dos, igual que el sembrador del
+// riel A2A: el `.env` de esta casa lleva el segundo). Vive en el `.env` gitignored, nunca en el chat.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -91,7 +92,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const paginas = num('--paginas', 20);
   const tope = num('--tope', 300);
   const seco = a.includes('--seco');
-  const token = process.env.NYX5_ADMIN_TOKEN || '';
+  const token = process.env.NYX5_ADMIN_TOKEN || process.env.CHASQUI_ADMIN_TOKEN || '';
   if (!seco && !token) { console.error('falta NYX5_ADMIN_TOKEN en el entorno'); process.exit(1); }
 
   const reg = REGISTROS.find((r) => r.id === 'mcp-oficial');
