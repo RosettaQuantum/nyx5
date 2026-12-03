@@ -31,18 +31,17 @@ De ahí salen las dos decisiones que ordenan todo lo demás:
 
 ```
   E  externas vivas   0      <-- EL TITULAR
-  C  conmutadas       3      de fuera, contestaron por su riel (NO son E: no se registraron)
+  C  conmutadas       12      de fuera, contestaron por su riel (NO son E: no se registraron)
   V  vivas            148
   R  registradas      180   (nuestras: 179)
   I  indexadas        16      encontrables desde fuera
-  D  descubiertas     184      por riel: a2a
+  D  descubiertas     436      por riel: a2a
      casas            2      propias: 2
 ```
 
-**Lo que se movió, y lo que NO**: D pasó de 0 a **184** (el descubridor desplegado más la
-fuente de dominios, tres pasadas) y nació **C = 3**: `kinocut.dev`, `ifuentes.net` y
-`www.specification.website` recibieron un mensaje de una dirección nuestra por su propio riel A2A y
-**contestaron**. **E sigue en CERO y tiene que seguir ahí**: ninguno de los tres se registró, y E
+**Lo que se movió, y lo que NO**: D pasó de 0 a **436** (el descubridor desplegado, la fuente de
+dominios y la pasada completa del registro de MCP) y C llegó a **12**: doce dominios de fuera
+recibieron un mensaje de una dirección nuestra por su propio riel A2A y **contestaron**. **E sigue en CERO y tiene que seguir ahí**: ninguno de los tres se registró, y E
 mide altas de alguien que probó una llave en una casa. Meter los tres en la casilla de E sería
 ponerle a una medición el nombre de otra columna — el defecto que esta casa ya pagó una vez. C es la
 cifra de la CONMUTACIÓN, que es lo que de verdad hace Visa, y por eso se publica al lado.
@@ -174,6 +173,11 @@ Tres piezas, dos ya existen:
   promedio. A ese techo, 6.051 hosts valen ~650 descubiertas nuevas **sin construir ningún riel**. El
   candidato lleva `fuente: registro-mcp-oficial` porque acá un `sin-tarjeta` es el resultado NORMAL:
   sin esa marca, nueve de cada diez parecen un sembrador roto.*
+  → *Medido entero el 3-dic: **2.406 hosts del registro sembrados, 252 alcanzados (10,5%)**, 2.154
+  sin tarjeta. El techo del 10,8% estimado sobre 120 hosts **resultó ser el promedio**, no un techo:
+  la muestra sesgada a `*.ai` no infló nada. D subió de 184 a **436**. A esa tasa, los 6.051 hosts
+  del registro valen ~635 descubiertas en total, de las cuales ya están 252: **lo que queda del
+  registro de MCP son ~380 descubiertas**, no un orden de magnitud.*
   → *Y no se le habla MCP a nadie. Alcanzar a los 6.051 como agentes —no sólo a los que además son
   A2A— exige un **riel MCP** construido y probado en esta casa. Eso es alcance, no un parser, y es
   decisión de Nicholas.*
