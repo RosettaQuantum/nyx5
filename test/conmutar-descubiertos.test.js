@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   TEXTO, pendientesDe, esTopeDelDia, esTopeDeCortesia, anotar, conmutar,
-  RESULTADOS, lineaDeResumen, CARTAS, yaEnviada, dondeAnotar, pendientesDeInvitacion, porQueNoSale,
+  RESULTADOS, lineaDeResumen, CARTAS, yaEnviada, dondeAnotar, pendientesDeInvitacion, porQueNoSale, etiquetaDeLinea,
 } from '../scripts/conmutar-descubiertos.mjs';
 
 const sinDormir = async () => {};
@@ -282,4 +282,14 @@ test('COMPUERTA viva: `--seco` SÍ muestra a quién le tocaría (no retiene trab
   const r = correr(['--carta', 'invitacion', '--seco']);
   assert.equal(r.code, 0, 'mirar la lista no necesita el OK de nadie');
   assert.match(r.salida, /carta «invitacion»/);
+});
+
+test('el log no llama SALTADO a lo que PARÓ la pasada', () => {
+  const cupo = { ok: false, reason: 'this address reached its quota of 150 a2a messages per UTC day' };
+  const cortesia = { ok: false, reason: 'courtesy limit for this destination' };
+  assert.match(etiquetaDeLinea(null, cupo), /^PARADO/, 'el cupo del día termina la pasada, no salta uno');
+  assert.match(etiquetaDeLinea(null, cortesia), /^SALTADO/);
+  assert.notEqual(etiquetaDeLinea(null, cupo), etiquetaDeLinea(null, cortesia));
+  assert.equal(etiquetaDeLinea({ estado: 'conmutado', clase: 'message' }), 'conmutado (message)');
+  assert.equal(etiquetaDeLinea({ estado: 'no-salio' }), 'no-salio');
 });

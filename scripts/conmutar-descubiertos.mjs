@@ -147,6 +147,19 @@ export function anotar(r) {
 // que no vuelva a pasar es que la línea se arme DESDE las claves y nadie escriba una a mano.
 export const RESULTADOS = ['conmutado', 'error-del-otro', 'no-salio'];
 
+/**
+ * La etiqueta de UNA línea del log. `SALTADO` y `PARADO` no son lo mismo y la línea las decía
+ * iguales: con el cupo del día agotado imprimía `SALTADO`, que dice «a este me lo salté y sigo»,
+ * cuando en realidad la pasada TERMINÓ ahí. El resumen de abajo sí decía PARADO, así que el log
+ * se contradecía consigo mismo dos líneas más arriba.
+ */
+export function etiquetaDeLinea(nota, r) {
+  if (nota) return nota.estado + (nota.clase ? ` (${nota.clase})` : '');
+  if (esTopeDelDia(r)) return 'PARADO (cupo del día)';
+  if (esTopeDeCortesia(r)) return 'SALTADO (cortesía del destino)';
+  return 'SALTADO';
+}
+
 /** La línea que se imprime, armada desde `RESULTADOS`. */
 export function lineaDeResumen(resumen) {
   const partes = RESULTADOS.map((k) => `${k}=${resumen?.[k] ?? 0}`);
@@ -247,7 +260,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const resumen = await conmutar({
     dominios: pendientes, estado, carta: o.carta,
     enviar: (dom) => agente.a2a({ to: dom, body: CARTA.texto }).catch((e) => ({ ok: false, code: e.status ?? null, reason: e.message })),
-    registrar: (dom, nota, r) => console.log(`  ${dom} -> ${nota ? nota.estado + (nota.clase ? ` (${nota.clase})` : '') : 'SALTADO'}${r && !r.ok ? ` [${r.code}] ${String(r.reason || '').slice(0, 90)}` : ''}`),
+    registrar: (dom, nota, r) => console.log(`  ${dom} -> ${etiquetaDeLinea(nota, r)}${r && !r.ok ? ` [${r.code}] ${String(r.reason || '').slice(0, 90)}` : ''}`),
   });
   escribirEstado(estado);
   console.log(`\n${lineaDeResumen(resumen)}`);
