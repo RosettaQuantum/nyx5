@@ -60,6 +60,7 @@ import { subirAdjunto, bajarAdjunto, borrarAdjunto, limpiarAdjuntos, capacidadAd
 import { atenderEjecutores, despachar as despacharCi, despachable, validarConfig as validarCi, urlDe as urlCi, PROVEEDORES as CI_PROVEEDORES, INTENTOS as CI_INTENTOS, CUPO_DESPACHOS_DIA } from './ci.js';
 import { validarFiltros, puntajeDe, precioMinimo, FILTROS } from './indice.js';
 import { descubrirAgentes, CLASE as CLASE_DESCUBIERTA, ESPERA_DOMINIO_MS } from './descubridor.js';
+import { descubrirMcp, RIEL_MCP } from './riel-mcp.js';
 
 const now = () => Date.now();
 const iso = (t = now()) => new Date(t).toISOString();
@@ -3663,7 +3664,20 @@ export class Estafeta {
       // sumar descubiertas a una cifra de registradas.
       if (this.descubridor.enabled && rx.method === 'POST' && path === '/admin/descubrir') {
         if ((rx.headers.authorization || '') !== `Bearer ${this.adminToken}`) return send(401, { reason: 'only the house runs discovery' });
-        const r = await descubrirAgentes((rx.body || {}).domain, { fetchImpl: this.fetch, store: this.store, timeoutMs: this.descubridor.timeoutMs });
+        const b = rx.body || {};
+        // EL RIEL MCP (NX-RED-8) entra por la MISMA ruta y no por una nueva, porque es el mismo
+        // acto: la casa —y sólo la casa— sale a la red ajena, así el robots, la espera por dominio
+        // y el almacén viven en un lugar. Lo que cambia es el protocolo con el que se saluda, y eso
+        // es un campo del pedido. Sin `rail` sigue siendo A2A: ninguna llamada vieja cambia.
+        //
+        // `casasPropias` es la casa que atiende. Esta casa sirve su propio MCP en `/mcp`, así que
+        // un descubridor que no se reconozca a sí mismo se cuenta como descubrimiento: el defecto
+        // de `un-clasificador-de-lo-ajeno-tiene-que-listar-lo-propio`, en la puerta de entrada.
+        if (String(b.rail || '') === RIEL_MCP) {
+          const m = await descubrirMcp({ domain: b.domain, endpoint: b.endpoint }, { fetchImpl: this.fetch, store: this.store, timeoutMs: this.descubridor.timeoutMs, casasPropias: [this.domain] });
+          return send(m.domain ? 200 : 400, { class: CLASE_DESCUBIERTA, wait_ms: ESPERA_DOMINIO_MS, ...m });
+        }
+        const r = await descubrirAgentes(b.domain, { fetchImpl: this.fetch, store: this.store, timeoutMs: this.descubridor.timeoutMs });
         // 200 incluso sin hallazgo: «ese dominio no publica un agente» es una respuesta medida, y
         // `found: []` con la razón nombrada dice más que un 404.
         return send(r.domain ? 200 : 400, { class: CLASE_DESCUBIERTA, wait_ms: ESPERA_DOMINIO_MS, ...r });

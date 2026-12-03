@@ -92,6 +92,10 @@ before(async () => {
     fetchImpl: async (url, init) => {
       const u = String(url);
       const m = mock[u];
+      // Una entrada del mapa puede ser una FUNCIÓN desde el 3-dic: un saludo MCP se contesta
+      // distinto según el `method` del CUERPO (`initialize` y después `tools/list`), y un mapa de
+      // url -> respuesta no puede expresar eso. Las entradas viejas siguen siendo objetos.
+      if (typeof m === 'function') return m(url, init);
       if (m) return new Response(m.body ?? '', { status: m.status ?? 200, headers: m.headers || { 'content-type': 'application/json' } });
       if (/^https:\/\//.test(u)) return new Response('not found', { status: 404 });
       return globalThis.fetch(url, init);
@@ -660,4 +664,63 @@ test('el descubridor no escribe en el índice ni toca una tarjeta de agente', ()
   // Lo único que escribe en el almacén es la entrada descubierta y la espera por dominio.
   const escrituras = [...src.matchAll(/store[?]?\.(\w+)/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(escrituras)].sort(), ['descubiertoPut', 'kvPutIfAbsent'], `el descubridor usa ${escrituras.join(', ')}`);
+});
+
+// ---------- EL RIEL MCP POR LA MISMA PUERTA (NX-RED-8, 3-dic-2026) ----------
+// La casa es la única que sale a la red ajena, así que el riel nuevo entra por `/admin/descubrir`
+// con un campo, no por una ruta nueva: el robots, la espera por dominio y el almacén se quedan en
+// un lugar. Lo que estas pruebas atan es que el riel nuevo NO le mueve la cifra al viejo.
+const servidorMcpFalso = ({ tools = [{ name: 'buscar', description: 'busca' }] } = {}) => async (url, init) => {
+  const cuerpo = init?.body ? JSON.parse(init.body) : null;
+  if (cuerpo?.id === undefined) return new Response('', { status: 202 });
+  const r = (result) => new Response(JSON.stringify({ jsonrpc: '2.0', id: cuerpo.id, result }), { status: 200, headers: { 'content-type': 'application/json' } });
+  if (cuerpo.method === 'initialize') return r({ protocolVersion: cuerpo.params?.protocolVersion, capabilities: {}, serverInfo: { name: 'mcpajena', title: 'MCP Ajena', version: '9' }, instructions: 'hola' });
+  if (cuerpo.method === 'tools/list') return r({ tools });
+  return new Response(JSON.stringify({ jsonrpc: '2.0', id: cuerpo.id, error: { code: -32601, message: 'no' } }), { status: 200, headers: { 'content-type': 'application/json' } });
+};
+
+const pedirMcp = (cuerpo) => fetch(`${URL_H}/admin/descubrir`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer t' }, body: JSON.stringify({ rail: 'mcp', ...cuerpo }) });
+
+test('un servidor MCP entra por la misma puerta y NO le mueve la cifra al riel A2A', async () => {
+  const antesA2a = (await (await fetch(`${URL_H}/descubiertos?rail=a2a&limit=1`)).json()).total;
+  mock = { ...rutasDe('mcpajena.com'), 'https://mcpajena.com/mcp': servidorMcpFalso() };
+  const r = await pedirMcp({ domain: 'mcpajena.com', endpoint: 'https://mcpajena.com/mcp' });
+  const j = await r.json();
+  assert.equal(r.status, 200);
+  assert.equal(j.class, CLASE, 'la respuesta se declara descubierta, igual que la del riel viejo');
+  assert.equal(j.found.length, 1, `${JSON.stringify(j.skipped)}`);
+  assert.equal(j.found[0].rail, 'mcp');
+  assert.equal(j.saved, 1);
+  const soloMcp = await (await fetch(`${URL_H}/descubiertos?rail=mcp&limit=10`)).json();
+  assert.ok(soloMcp.total >= 1);
+  assert.ok(soloMcp.discovered.every((e) => e.rail === 'mcp'));
+  const despuesA2a = (await (await fetch(`${URL_H}/descubiertos?rail=a2a&limit=1`)).json()).total;
+  assert.equal(despuesA2a, antesA2a, 'descubrir por MCP no puede sumarle una al riel A2A');
+});
+
+test('sin `rail` la puerta sigue siendo la del riel A2A: ninguna llamada vieja cambia', async () => {
+  mock = rutasDe('agents.ml', { cards: { '/.well-known/agent-card.json': { status: 200, body: CARD_AGENTS_ML } } });
+  const r = await fetch(`${URL_H}/admin/descubrir`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer t' }, body: JSON.stringify({ domain: 'agents.ml' }) });
+  const j = await r.json();
+  assert.equal(r.status, 200);
+  // Pudo quedar en la espera por dominio de una prueba anterior; lo que importa es que NO se fue
+  // por el riel MCP, o sea que no pidió un endpoint que nadie declaró.
+  assert.ok(j.found.every((e) => e.rail === 'a2a'), 'un pedido sin `rail` no puede salir por MCP');
+});
+
+test('la puerta le pasa al riel el dominio de la casa que atiende', async () => {
+  // Que `es_casa_propia` funcione se prueba en `test/riel-mcp.test.js`, con un fetch que grita si
+  // alguien pide algo. Lo que NO se puede probar por la ruta es con esta casa: su dominio es
+  // `descubre.test`, y un `.test` no es un dominio público, así que lo rechaza el juez de dominios
+  // antes de llegar al guardia de lo propio. Declarado, y atado por el código: si alguien le quita
+  // el `casasPropias` a la llamada, esta casa se descubriría a sí misma en producción, donde su
+  // dominio SÍ es público.
+  const fuente = fs.readFileSync(new URL('../src/correo/estafeta.js', import.meta.url), 'utf8');
+  assert.match(fuente, /descubrirMcp\([^)]*\{[^}]*casasPropias: \[this\.domain\]/s, 'la puerta dejó de decirle al riel quién es ella misma');
+});
+
+test('sin endpoint declarado la puerta no adivina, y lo dice', async () => {
+  const j = await (await pedirMcp({ domain: 'otro-mcp.com' })).json();
+  assert.equal(j.found.length, 0);
+  assert.equal(j.skipped[0].reason, 'sin_endpoint_declarado');
 });

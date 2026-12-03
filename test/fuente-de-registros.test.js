@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { REGISTROS, hostDeUrl, recorrer, UA } from '../scripts/fuente-de-registros.mjs';
+import { paresDe, anotar, lineaDeResumen, leerD, RESULTADOS } from '../scripts/sembrar-mcp.mjs';
 import { fundir } from '../scripts/fuente-de-dominios.mjs';
 
 const mcp = REGISTROS.find((r) => r.id === 'mcp-oficial');
@@ -104,4 +105,65 @@ test('la pasada se identifica: un registro público merece saber quién pregunta
   await recorrer(mcp, { paginas: 1, fetchImpl: impl });
   assert.equal(cabeceras['user-agent'], UA);
   assert.match(UA, /nyx5\.com/);
+});
+
+// ---------- EL SEMBRADOR DEL RIEL MCP (NX-RED-8, 3-dic-2026) ----------
+// El sembrador del riel A2A recibe DOMINIOS; este necesita el ENDPOINT que el dueño declaró,
+// porque el riel MCP no adivina rutas. Lo que se ata acá es la lectura del registro y el contador,
+// que es todo lo que este script hace: la red la toca la casa.
+const PAGINA = {
+  servers: [
+    { server: { name: 'uno', websiteUrl: 'https://uno.com', remotes: [{ url: 'https://uno.com/mcp', type: 'streamable-http' }] } },
+    // El MISMO par dos veces en el lote es un par, no dos.
+    { server: { name: 'uno-otra-vez', remotes: [{ url: 'https://uno.com/mcp', type: 'streamable-http' }] } },
+    // Dos endpoints del mismo host son DOS pares: un dueño puede servir dos servidores.
+    { server: { name: 'dos', remotes: [{ url: 'https://dos.com/a' }, { url: 'https://dos.com/b' }] } },
+    // Hacia adentro y sin esquema: no son hosts públicos y se caen antes de salir.
+    { server: { name: 'malo', remotes: [{ url: 'https://localhost/mcp' }, { url: 'no-es-una-url' }] } },
+    // Un endpoint de OTRO host que el del registro NO se filtra acá: el riel lo rechaza y así se
+    // puede contar cuántos vienen así. Filtrarlo en silencio esconde el dato.
+    { server: { name: 'ajeno', websiteUrl: 'https://tres.com', remotes: [{ url: 'https://cuatro.com/mcp' }] } },
+    // Una entrada sin `remotes` no da par: no hay endpoint que su dueño haya declarado.
+    { server: { name: 'local', websiteUrl: 'https://cinco.com' } },
+  ],
+};
+
+test('los pares salen del `remotes[]` del dueño, sin repetir y sin hosts privados', () => {
+  const pares = paresDe(PAGINA.servers);
+  assert.deepEqual(pares.map((p) => `${p.domain}|${p.endpoint}`), [
+    'uno.com|https://uno.com/mcp',
+    'dos.com|https://dos.com/a',
+    'dos.com|https://dos.com/b',
+    'cuatro.com|https://cuatro.com/mcp',
+  ]);
+  assert.equal(pares[0].type, 'streamable-http', 'el tipo que declaró su dueño se conserva');
+  assert.equal(pares[1].type, null, 'y si no lo declaró, es null y no un invento');
+});
+
+test('`anotar` no llama alcanzado a una respuesta sin hallazgo', () => {
+  assert.equal(anotar({ found: [{ tools: [1, 2] }] }, 200).estado, 'alcanzado');
+  assert.equal(anotar({ found: [{ tools: [1, 2] }] }, 200).herramientas, 2);
+  assert.equal(anotar({ found: [], skipped: [{ reason: 'necesita_credencial:http_401' }] }, 200).estado, 'sin-servidor');
+  assert.equal(anotar({ found: [], skipped: [{ reason: 'necesita_credencial:http_401' }] }, 200).razon, 'necesita_credencial:http_401');
+  assert.equal(anotar(null, 401).estado, 'no-salio');
+  assert.equal(anotar({ found: [] }, 200).razon, 'sin_razon', 'una respuesta sin razón se nombra, no se omite');
+});
+
+test('la línea del resumen se arma DESDE las claves: nadie escribe una a mano', () => {
+  // El defecto del 3-dic en el sembrador del otro riel: la plantilla decía `conmutados` y el
+  // contador vivía en `conmutado`, así que imprimió un CERO con nueve conmutados en el log.
+  const linea = lineaDeResumen({ alcanzado: 3, 'sin-servidor': 7 });
+  for (const k of RESULTADOS) assert.match(linea, new RegExp(`${k}=`), `${k} no sale en la línea`);
+  assert.match(linea, /alcanzado=3/);
+  assert.match(linea, /sin-servidor=7/);
+  assert.match(linea, /no-salio=0/, 'un resultado en cero se imprime, no se omite');
+});
+
+test('D(mcp) se lee de la ruta que SE DECLARA descubierta, y del riel pedido', async () => {
+  const pedidas = [];
+  const fetchImpl = async (u) => { pedidas.push(String(u)); return new Response(JSON.stringify({ class: 'descubierto', total: 12, discovered: [] }), { status: 200, headers: { 'content-type': 'application/json' } }); };
+  assert.equal(await leerD('https://casa.test', { fetchImpl }), 12);
+  assert.match(pedidas[0], /rail=mcp/, 'si no filtra por riel, estaría leyendo la cifra del otro');
+  const miente = async () => new Response(JSON.stringify({ class: 'agents', total: 999 }), { status: 200, headers: { 'content-type': 'application/json' } });
+  await assert.rejects(() => leerD('https://casa.test', { fetchImpl: miente }), /no se declara descubierta/);
 });
