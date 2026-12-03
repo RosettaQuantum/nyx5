@@ -30,7 +30,7 @@ const CERRADO = 'speaking to foreign agents is closed in this house: only addres
 // Puertos declarados UNO A UNO: el guard de test/puertos.test.js le reserva a un contador un bloque
 // de 10 y esta suite levanta más, así que un contador la haría chocar (es el defecto que tumbó
 // `npm test` al escribir la fianza del correo).
-const P0 = 4960, P1 = 4950, P2 = 4951, P3 = 4952, P4 = 4953, P5 = 4954, P6 = 4955, P7 = 4956, P8 = 4957, P9 = 4958, P10 = 4959, P11 = 4869, P12 = 4870, P13 = 4872, P14 = 4873;
+const P0 = 4960, P1 = 4950, P2 = 4951, P3 = 4952, P4 = 4953, P5 = 4954, P6 = 4955, P7 = 4956, P8 = 4957, P9 = 4958, P10 = 4959, P11 = 4869, P12 = 4870, P13 = 4872, P14 = 4873, P15 = 4874;
 
 // Un descubierto REAL, de los que hay en producción: JSONRPC declarado, 0.3.
 const DESCUBIERTO = {
@@ -389,4 +389,52 @@ test('un sobre SIN firma con esta extensión y sin la marca de la pasarela NO se
   const pend = await bot.inbox();
   const sobre = (pend.find((m) => (m.envelope || m).id === 'sin-marca-1') || {});
   await assert.rejects(() => bot.open(sobre.envelope || sobre), /./, 'se abrió un sobre que nadie certificó');
+});
+
+test('LA TARJETA MIENTE: el reintento convierte el `-32601`, y el buzón DICE que la tarjeta mentía', async (t) => {
+  // Este descubierto declara 0.3 en su tarjeta y su servidor sólo implementa 1.0. Es un hallazgo
+  // MEDIDO contra agentes reales (www.specification.website al revés, openagreements.org así):
+  // los dos devuelven exactamente `-32601`, y el que lee la respuesta tiene que saber que lo que
+  // la tarjeta de ese tercero dice no es lo que su servidor hace.
+  const { e, dom, url } = await casa(P15, { a2a: { senders: [`botsy@d${P15}.test`] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const metodos = [];
+  const r = await e.a2aOut({
+    fromAgent: bot.address, destino: 'a2a:ztds.ai', texto: 'hola',
+    fetchImpl: async (u, o) => {
+      const cuerpo = JSON.parse(o.body);
+      metodos.push(cuerpo.method);
+      if (cuerpo.method === 'message/send') return okJson({ jsonrpc: '2.0', id: cuerpo.id, error: { code: -32601, message: 'Method not supported: "message/send"' } });
+      return okJson({ jsonrpc: '2.0', id: cuerpo.id, result: { role: 'ROLE_AGENT', parts: [{ text: 'hola de vuelta' }] } });
+    },
+  });
+  assert.deepEqual(metodos, ['message/send', 'SendMessage'], 'primero lo que DECLARA la tarjeta, después la otra generación');
+  assert.equal(r.ok, true);
+  assert.equal(r.class, 'message', 'el reintento convirtió un error en una respuesta de verdad');
+  // La ruta lo dice de vuelta: quien manda se entera sin tener que abrir el buzón.
+  assert.equal(r.generation, '1.0');
+  assert.equal(r.generation_tried, '0.3');
+  assert.equal(r.generation_assumed, false, 'la tarjeta DECLARABA 0.3: la contradicción es de ella');
+  const buzon = await e.store.listMail('botsy');
+  const env = (buzon.find((x) => x.envelope?.id === r.envelope) || buzon[buzon.length - 1]).envelope;
+  const x = env.extensions[EXT_A2A];
+  assert.equal(x.protocol_version, '1.0', 'la que FUNCIONÓ');
+  assert.equal(x.generacion_previa, '0.3', 'con la que se habló primero, la que la tarjeta DECÍA');
+  assert.equal(x.generacion_asumida, false);
+  assert.equal(x.generacion_corregida, true);
+  assert.equal(env.content.body, 'hola de vuelta');
+});
+
+test('sin reintento no hay marca: una respuesta a la PRIMERA no afirma nada sobre la tarjeta ajena', async (t) => {
+  const { e, dom, url } = await casa(P15 + 1, { a2a: { senders: [`botsy@d${P15 + 1}.test`] } });
+  t.after(() => e.stop());
+  const bot = await alta(e, dom, url);
+  const r = await e.a2aOut({ fromAgent: bot.address, destino: 'a2a:ztds.ai', texto: 'hola', fetchImpl: async () => okJson(CONTESTA) });
+  assert.equal(r.ok, true);
+  assert.equal('generation_tried' in r, false, 'no se afirma nada de una tarjeta que no se contradijo');
+  const buzon = await e.store.listMail('botsy');
+  const x = (buzon[buzon.length - 1]).envelope.extensions[EXT_A2A];
+  assert.equal(x.generacion_corregida, false);
+  assert.equal(x.generacion_previa, null, 'no hubo una previa: se habló una sola vez');
 });
