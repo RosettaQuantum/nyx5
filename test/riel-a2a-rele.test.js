@@ -27,7 +27,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Estafeta } from '../src/correo/estafeta.js';
-import { META_PARA, META_DE } from '../src/correo/riel-a2a.js';
+import { META_PARA, META_DE, FIANZA_A2A } from '../src/correo/riel-a2a.js';
 
 const TOKEN = 'invitacion-de-prueba-rele';
 const DESCUBIERTO = {
@@ -207,4 +207,43 @@ test('con el relé encendido, la entrega LOCAL sigue funcionando igual', async (
   assert.equal(r.ok, true, r.reason);
   assert.equal(r.relevado, undefined, 'una entrega local no es un relé');
   assert.equal(r.to, `marta@${dom}`);
+});
+
+test('LOS FRENOS VALEN IGUAL: el relé no es un camino sin cupo', async () => {
+  // Esta prueba existe porque borrar los frenos del relé pasaba en SILENCIO. Era la única
+  // mutación muda de las nueve, y justo la que convierte esto en un relé de volumen: el cupo del
+  // día no nos protege a nosotros, protege al tercero, porque contestarnos le cuesta plata.
+  const { e } = await casa({ a2a: { day_max: 2 } });
+  const { fetchImpl, llamadas } = espia();
+  const relevar = () => e.a2aIn({ cuerpo: pedido('a2a:ztds.ai'), token: TOKEN, fetchImpl });
+  assert.equal((await relevar()).ok, true);
+  assert.equal((await relevar()).ok, true);
+  const tercero = await relevar();
+  assert.equal(tercero.ok, false, 'el tercer relé tiene que chocar con el cupo del día');
+  assert.equal(tercero.code, 403);
+  assert.match(tercero.reason, /quota of 2 a2a messages per UTC day/);
+  assert.equal(llamadas.length, 2, 'y el que choca con el cupo NO sale: el freno va antes de hablar');
+});
+
+test('el cupo del relé es UNA cubeta de toda la casa, no una por el que lo pide', async () => {
+  // Si el cupo fuera por `urn:nyx5:from`, el que pide elegiría su propio cupo cambiando una cadena
+  // que nadie firmó. La cubeta es `rele@<casa>` y es la misma para todos a propósito.
+  const { e } = await casa({ a2a: { day_max: 1 } });
+  const { fetchImpl, llamadas } = espia();
+  assert.equal((await e.a2aIn({ cuerpo: pedido('a2a:ztds.ai', { de: 'uno@ajeno.test' }), token: TOKEN, fetchImpl })).ok, true);
+  const otro = await e.a2aIn({ cuerpo: pedido('a2a:ztds.ai', { de: 'otro-distinto@ajeno.test' }), token: TOKEN, fetchImpl });
+  assert.equal(otro.ok, false, 'cambiar el remitente declarado no estrena un cupo nuevo');
+  assert.equal(llamadas.length, 1);
+});
+
+test('el freno POR MINUTO del riel también alcanza al relé', async () => {
+  const { e } = await casa({ a2a: { day_max: 10_000 } });
+  const { fetchImpl } = espia();
+  let ultimo = { ok: true };
+  for (let i = 0; i < FIANZA_A2A.porMinuto + 1 && ultimo.ok; i++) {
+    ultimo = await e.a2aIn({ cuerpo: pedido('a2a:ztds.ai'), token: TOKEN, fetchImpl });
+  }
+  assert.equal(ultimo.ok, false, `el riel aguantó más de ${FIANZA_A2A.porMinuto} relés en un minuto`);
+  assert.equal(ultimo.code, 429);
+  assert.ok(ultimo.retry_after > 0, 'un 429 sin retry_after no le dice al otro cuándo volver');
 });
