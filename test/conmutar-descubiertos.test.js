@@ -3,6 +3,9 @@
 // y que el texto sea el aprobado y nada más.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   TEXTO, pendientesDe, esTopeDelDia, esTopeDeCortesia, anotar, conmutar,
   RESULTADOS, lineaDeResumen, CARTAS, yaEnviada, dondeAnotar, pendientesDeInvitacion,
@@ -232,4 +235,38 @@ test('el estado VIEJO (sólo `dominios`) se lee sin perder a nadie', () => {
   const viejo = { dominios: { 'a.dev': { estado: 'conmutado' }, 'b.dev': { estado: 'no-salio' } } };
   assert.deepEqual(Object.keys(yaEnviada(viejo, 'alcance')).sort(), ['a.dev', 'b.dev']);
   assert.deepEqual(yaEnviada(viejo, 'invitacion'), {}, 'nadie recibió la segunda todavía');
+});
+
+// La compuerta vive en la línea de comandos, así que la única forma de probarla es correrla. Un
+// `aprobado: false` que nadie mira no es una compuerta; esto afirma que el proceso se NIEGA.
+const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'conmutar-descubiertos.mjs');
+
+function correr(args) {
+  try {
+    const salida = execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return { code: 0, salida };
+  } catch (e) {
+    return { code: e.status, salida: `${e.stdout || ''}${e.stderr || ''}` };
+  }
+}
+
+test('COMPUERTA viva: la línea de comandos se NIEGA a mandar una carta sin aprobar', () => {
+  const r = correr(['--carta', 'invitacion', '--tope', '1']);
+  assert.notEqual(r.code, 0, 'salir con cero es decir que salió, y no salió');
+  assert.match(r.salida, /NO está aprobada/);
+  // Y se niega ANTES de tocar la red o de cargar la clave: si llegara a cargar el agente, el
+  // mensaje de error sería otro.
+  assert.ok(!/ENOENT|no se pudo leer/.test(r.salida), r.salida.slice(0, 200));
+});
+
+test('COMPUERTA viva: una carta que no existe tampoco sale, y lo dice', () => {
+  const r = correr(['--carta', 'no-existe', '--seco']);
+  assert.notEqual(r.code, 0);
+  assert.match(r.salida, /no existe la carta/);
+});
+
+test('COMPUERTA viva: `--seco` SÍ muestra a quién le tocaría (no retiene trabajo bueno)', () => {
+  const r = correr(['--carta', 'invitacion', '--seco']);
+  assert.equal(r.code, 0, 'mirar la lista no necesita el OK de nadie');
+  assert.match(r.salida, /carta «invitacion»/);
 });
