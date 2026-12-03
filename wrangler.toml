@@ -103,6 +103,22 @@ NYX5_A2A_DAY = "150"
 # ENCENDIDO por Nicholas el 3-dic-2026, con los frenos de arriba a la vista.
 NYX5_A2A_RELE = "on"
 
+# LA PASADA DE CONMUTACION EN EL RELOJ (3-dic-2026). El primer saludo a los descubiertos lo corria
+# yo a mano, asi que el numero de la mision dependia de que alguien se acordara: el log decia
+# «manana sigue solo» y era mentira. Con esto el reloj le habla a UN descubierto por minuto, en
+# orden del padron (que pagina por `id`, o sea alfabetico por dominio), y cuando lo agota borra el
+# cursor y vuelve a empezar para recoger lo descubierto despues.
+# El freno contra hablarle dos veces al mismo es una RESERVA atomica en `nyx5_kv` ns `conmutacion`,
+# tomada ANTES de mandar: si el proceso se cae entre reservar y mandar, ese dominio se queda sin
+# saludo (problema nuestro) en vez de recibir dos (problema del que recibe).
+# Las 154 reservas de la pasada manual estan SEMBRADAS y verificadas en produccion (total 154 ·
+# casan 154): sin eso, encender esto le manda un segundo mensaje a 150 terceros.
+# `DESDE` es a proposito la MISMA direccion que mando los primeros 150: el cupo de 150/dia que
+# puso Nicholas es por remitente, y un remitente nuevo lo duplicaria en silencio.
+NYX5_A2A_CONMUTAR = "on"
+NYX5_A2A_CONMUTAR_CARTA = "alcance"
+NYX5_A2A_CONMUTAR_DESDE = "nicholas@nyx5.com"
+
 # Casa oficial en el D1 "nyx5" (limpio). El D1 viejo "chsq" (ca773156…) queda abandonado a propósito.
 [[d1_databases]]
 binding = "DB"
