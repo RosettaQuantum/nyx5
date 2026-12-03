@@ -74,7 +74,9 @@ EMAIL_BOND_MIN = "2000"
 NYX5_A2A_OUT = "on"
 # Quien habla sin fianza. Arranca con la MISMA lista que el correo: la puerta estrecha que ya esta
 # aprobada. Abrirla mas es una decision, no un detalle de despliegue.
-NYX5_A2A_SENDERS = "nicholas@nyx5.com"
+# `*` = toda direccion de ESTA casa y sus subagentes (decision de Nicholas, 2-dic-2026).
+# La fianza sigue siendo el camino de quien NO es de la casa, y los tres topes valen para todos.
+NYX5_A2A_SENDERS = "*"
 # El camino afianzado, con el MISMO minimo que el correo. El numero NO esta medido: se hereda del
 # que Nicholas fijo el 2-dic para la salida de correo, y coincide con NYX5_WELCOME a proposito (si
 # fuera mayor, un recien llegado no podria pagarlo y la puerta volveria a ser un muro).

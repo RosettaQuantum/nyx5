@@ -70,10 +70,28 @@ export const CONSULTAS = [
   // 3.168. `preferredTransport` es un campo del tipo AgentInterface de A2A: un JSON que lo trae es
   // una tarjeta (o la fixture de una). Es el ancla por CAMPO, no por nombre de archivo.
   '"preferredTransport" language:JSON',
+  // --- Segunda ampliación, 2-dic-2026 (noche). Las cinco de arriba AGOTARON su padrón: 2.778
+  // archivos leídos, 620 candidatos, 0 pendientes, D = 163. Pedirles más páginas no devuelve nada
+  // nuevo (están en el techo de 1.000 por consulta), así que crecer es cambiar de ANCLA. Los
+  // corpus de abajo se midieron con la API antes de agregarlos, no de memoria.
+  //
+  // 5.584. `defaultInputModes` es un campo OBLIGATORIO del tipo AgentCard de A2A y no existe en
+  // ningún otro esquema conocido: ancla el archivo a la tarjeta sin depender de cómo se llame.
+  // Es la que alcanza a las tarjetas guardadas con un nombre que no se nos ocurrió.
+  '"defaultInputModes" language:JSON',
+  // 7.416. El tipo `AgentInterface` de la 1.0, el que lleva `url` + `transport`. Ya estaba
+  // permitido por ANCLADA desde la primera pasada y nunca se usó como consulta.
+  '"agentInterface" language:JSON',
+  // 12.160. El nombre corto del protocolo como nombre de archivo. Es genérico, y por eso lo deja
+  // pasar la tubería y no la consulta: un archivo que no valida como tarjeta A2A se descarta con
+  // `faltan_campos`, así que lo que entra al padrón sigue siendo una tarjeta.
+  'filename:a2a.json',
+  // 636. La variante con guión bajo, que generan los SDK de Python.
+  'filename:agent_card.json',
 ];
 
 /** Una consulta sólo entra si está anclada: nombre de archivo, o un campo propio de A2A. */
-export const ANCLADA = /(^|\s)(filename:|path:\.well-known|"preferredTransport"|"agentInterface")/;
+export const ANCLADA = /(^|\s)(filename:|path:\.well-known|"preferredTransport"|"agentInterface"|"defaultInputModes")/;
 
 // LO PROPIO SE LISTA. Un filtro que excluyera «lo nuestro» por un patrón de nombres cuenta como
 // ajeno todo lo que no reconoce, y el censo del 2-dic ya dio 31 externas que eran todas nuestras.
