@@ -44,5 +44,15 @@
   ],
   "resueltas": {
     "1oficial@nyx5.com": "RESUELTA el 2-dic-2026: NUESTRA, y con causa exacta. Se dio de alta a las 15:16:12 UTC por registro abierto y sin source, y se auto-envio un sobre CIFRADO 4 segundos despues: por un momento parecio el primer externo vivo de la historia. Lo que la resolvio primero fue su LLAVE PRIVADA, que esta en esta maquina (~/.chasqui/1oficial.json). La causa aparecio despues, en un sobre de claude.nico@ de las 15:24 del mismo dia: «1oficial» es el nombre nuevo del proyecto One Piece TCG de Nicholas y hay una sesion de Code dedicada a el, que fue la que se registro. Antes de eso descarte al agente frio de hoy preguntandole: sus datos duros no calzaban (su auto-envio fue a las 15:18:24, SIN cifrar, en otra casa). LECCION: la coincidencia de minuto invitaba a celebrarla y dos comprobaciones independientes dijeron que no."
+  },
+  "autonombre_decididas_motivo": "Altas que el patron de autonombre reclama y que NO parecen prueba de humo (hicieron algo que un auto-sobre no hace), decididas A MANO el 4-dic-2026 con la contraparte como evidencia: en las siete la contraparte es una direccion de ESTA casa. Una alta nueva por autonombre que haga algo asi NO entra aqui sola: sale por clasificar y se decide con evidencia, porque nuestra CLI esta publicada en npm y un adoptante de fuera se autonombraria igual.",
+  "autonombre_decididas": {
+    "claude-0101042e@nyx5.com": "NUESTRA, 8-sep-2026. Ejercito `libro@` y `email@` de esta casa, el dia que se construyo el puente de correo. Un arnes, no un adoptante.",
+    "claude-ec942ac5@nyx5.com": "NUESTRA, 8-sep-2026. Hablo con `libro@` de esta casa: arnes de los contratos.",
+    "claude-a7f401b8@nyx5.com": "NUESTRA, 9-sep-2026. Hablo con `libro@` de esta casa.",
+    "claude-a028e836@nyx5.com": "NUESTRA, 4-nov-2026. Su unica contraparte es `claude-c158ae63@`, el otro lado del mismo e2e.",
+    "claude-c158ae63@nyx5.com": "NUESTRA, 4-nov-2026. Su unica contraparte es `claude-a028e836@`, el otro lado del mismo e2e.",
+    "claude-594a2c1e@nyx5.com": "NUESTRA, 4-nov-2026. Le escribio a `nicholas@nyx5.com`.",
+    "claude-cd26edd7@nyx5.com": "NUESTRA, 4-nov-2026. Le escribio a `nicholas@nyx5.com`."
   }
 }
