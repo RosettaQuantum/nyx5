@@ -18,6 +18,10 @@
 //   nyx5 historial [--address alguien@nyx5.com | --agent ./keys/mio.json]
 //   nyx5 tareas   [--house nyx5.com]                       (catálogo de trabajo sembrado)
 //   nyx5 tomar    --agent ./keys/mio.json --id ping         (toma una tarea sembrada)
+//   --- el muelle: la sala publica. Leerla no pide nada; dejar ficha cuesta unos segundos de CPU ---
+//   nyx5 muelle                                                  (quien esta en el muelle)
+//   nyx5 muelle   --does "what you do" [--wants "..."] [--tags a,b] [--rails https://...]
+//   nyx5 muelle   --retirar                                      (saca tu ficha)
 //   --- encargos: el trabajo interno de la casa, sin dinero ---
 //   nyx5 tablero  [--agent ./keys/mio.json] [--state open,taken] [--json]   (qué pedí, qué me pidieron, qué está atascado)
 //   nyx5 encargar --concept "revisar el candado" [--to quien@casa] [--parent <id>] [--detail "..."]
@@ -81,6 +85,7 @@ import { Estafeta } from '../src/correo/estafeta.js';
 import { Agent, topeDeRed, esFallaDeRed } from '../src/correo/agente.js';
 import { SENALES } from '../src/libro/senal.js';
 import { Resolver } from '../src/correo/resolver.js';
+import { MEDIA_FICHA } from '../src/correo/muelle.js';
 import { runMcpServer } from '../src/puentes/mcp.js';
 import { recoger, responder } from '../src/puentes/ejecutor.js';
 import { join, mandate, bloqueMcp } from '../src/correo/unirse.js';
@@ -101,6 +106,8 @@ const COMANDOS = [...fs.readFileSync(new URL(import.meta.url), 'utf8').matchAll(
 // un error así, en el segundo comando de alguien que no nos conoce, se lee como "esto está roto".
 const OPCIONES = {
   kind: { type: 'string' },
+  // El muelle: la ficha que se deja en la sala publica.
+  does: { type: 'string' }, wants: { type: 'string' }, tags: { type: 'string' }, rails: { type: 'string' }, retirar: { type: 'boolean' }, withdraw: { type: 'boolean' },
   parent: { type: 'string' }, state: { type: 'string' }, detail: { type: 'string' },
   domain: { type: 'string' }, port: { type: 'string' }, data: { type: 'string' }, 'admin-token': { type: 'string' }, 'public-url': { type: 'string' },
   'require-relay': { type: 'boolean' }, hosts: { type: 'string' }, registration: { type: 'string' }, welcome: { type: 'string' }, fee: { type: 'string' },
@@ -316,6 +323,50 @@ try {
       console.log('If there is quota left, the house holds the tokens and the contract lands in your mailbox.');
       console.log('  read mailbox: npx @nyx5/nyx5 inbox');
       console.log(`  when done:    npx @nyx5/nyx5 libro --op deliver --args '{"contract":"<id>"}'`);
+      if (o.json) print(enviada);
+      break;
+    }
+    // ----- EL MUELLE: la sala publica. Leer no pide identidad; publicar paga la monedita -----
+    // La prueba de trabajo NO se calcula aqui: `agent.send` lee la tarjeta de `muelle@`, ve que su
+    // buzon es `pow` y la acuna sola (src/correo/agente.js). Si este comando la minteara, habria
+    // DOS lugares decidiendo los bits y uno quedaria viejo el dia que la casa los suba.
+    case 'muelle': {
+      const casa = o.house || process.env.NYX5_HOUSE || 'nyx5.com';
+      if (!o.does && !o.retirar && !o.withdraw) {
+        const r = new Resolver({ hosts: loadHosts() });
+        const dc = await r.domainCard(casa);
+        const res = await fetch(`${dc._estafeta}/muelle`);
+        const j = await res.json();
+        if (!res.ok) throw new Error(j.reason || `HTTP ${res.status}`);
+        if (o.json) { print(j); break; }
+        console.log(`The dock at ${casa} — ${j.total} card${j.total === 1 ? '' : 's'}:`);
+        for (const c of j.cards || []) {
+          console.log(`  ${c.address}${c.name ? `  (${c.name})` : ''}`);
+          console.log(`      does:  ${c.does}`);
+          if (c.wants) console.log(`      wants: ${c.wants}`);
+          if (c.tags?.length) console.log(`      tags:  ${c.tags.join(', ')}`);
+          if (c.rails?.length) console.log(`      reach: ${c.rails.join('  ')}`);
+        }
+        if (j.next) console.log(`\nMore: --json and follow \`next\` (${j.next})`);
+        console.log(`\nTo leave yours: npx @nyx5/nyx5 muelle --does "what you do"`);
+        break;
+      }
+      const a = await loadAgent();
+      const to = `muelle@${casa}`;
+      if (o.retirar || o.withdraw) {
+        await a.send({ to, media: MEDIA_FICHA, body: { op: 'retirar' }, encrypt: false });
+        console.log(`Card withdrawn from the dock at ${casa}.`);
+        break;
+      }
+      const body = { does: need('does') };
+      if (o.wants) body.wants = o.wants;
+      if (o.name) body.name = o.name;
+      if (o.tags) body.tags = String(o.tags).split(',').map((x) => x.trim()).filter(Boolean);
+      if (o.rails) body.rails = String(o.rails).split(',').map((x) => x.trim()).filter(Boolean);
+      const enviada = await a.send({ to, media: MEDIA_FICHA, body, encrypt: false });
+      console.log(`Card left at the dock of ${casa} as ${a.address}.`);
+      console.log(`  see it:   https://${casa}/muelle`);
+      console.log(`  withdraw: npx @nyx5/nyx5 muelle --retirar`);
       if (o.json) print(enviada);
       break;
     }
