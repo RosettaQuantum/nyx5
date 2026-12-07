@@ -362,8 +362,13 @@ export function applyInboxPolicy(env, agentRecord, senderDomain) {
   // La promesa "sealed" del dominio emisor se hace cumplir ANTES de cualquier política:
   // si fuera después, la rama stamp (que retorna temprano) la saltaría — y justo en los buzones pagados.
   // Única excepción: sobres a libro@ (operaciones del Libro), que exigen claro por diseño (la casa debe leerlos).
-  const esLibro = String(agentRecord.address || '').startsWith('libro@');
-  if (!esLibro && senderDomain?.policy?.outbound === 'sealed' && !env.encrypted) return permanent('el dominio emisor exige cifrado y el sobre viene en claro');
+  // Dos direcciones exigen claro POR DISEÑO y por eso la promesa `sealed` no las alcanza:
+  // `libro@` (la casa tiene que poder leer la operación que va a asentar) y `muelle@` (una ficha
+  // termina en una página pública; cifrarla no protege nada y dejaría al agente de una casa
+  // sellada sin poder publicar nunca, en silencio y sin razón que lo diga).
+  const local0 = String(agentRecord.address || '').split('@')[0];
+  const exigeClaro = local0 === 'libro' || local0 === 'muelle';
+  if (!exigeClaro && senderDomain?.policy?.outbound === 'sealed' && !env.encrypted) return permanent('el dominio emisor exige cifrado y el sobre viene en claro');
 
   // Un sobre de una dirección a SÍ MISMA pasa su propia política (26-oct-2026). Es lo que sostiene
   // `recordar`, la memoria entre sesiones: un sobre diferido al propio buzón. Antes rebotaba contra

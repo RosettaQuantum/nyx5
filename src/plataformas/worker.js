@@ -177,6 +177,9 @@ function estafetaDesde(env) {
     asistente: { apiKey: env.ANTHROPIC_API_KEY },
     // ideas@ (src/correo/ideas.js): el buzón de vacaciones. Se enciende por casa y usa la bóveda.
     ideas: { enabled: cfg('IDEAS') === 'on' },
+    // EL MUELLE: la sala publica. `pow_bits` solo si la casa quiere subir o bajar la monedita;
+    // sin eso manda el default del modulo (20), que es lo que la tarjeta anuncia.
+    muelle: { enabled: cfg('MUELLE') === 'on', ...(/^\d{1,2}$/.test(String(cfg('MUELLE_POW_BITS') || '')) ? { pow_bits: Number(cfg('MUELLE_POW_BITS')) } : {}) },
     // El medidor (src/correo/medidor.js): pedidos de medición atendidos sin modelo. Se enciende por casa.
     medidor: { enabled: cfg('MEDIDOR') === 'on', urls: String(cfg('MEDIDOR_URLS') || '').split(',').map((u) => u.trim()).filter(Boolean) },
     // El descubridor (src/correo/descubridor.js): baja la tarjeta de un agente que NO está en

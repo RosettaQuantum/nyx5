@@ -47,6 +47,8 @@ import { inboundEnvelope, outboundPayload, isEmailAddress, FIANZA_CORREO } from 
 import { hablarA2A, sobreDeRespuesta, FIANZA_A2A, EXT_A2A, ENTRADA_A2A, tarjetaDeLaCasa, leerPedidoA2A, sobreDeEntrada, respuestaDeEntrada, errorDeEntrada, RUTA_ENTRADA, RUTA_TARJETA_CASA, EXT_A2A_IN } from './riel-a2a.js';
 import { dominioDestino, RIEL_A2A } from './descubridor.js';
 import { CARTAS, porQueNoSale } from './cartas.js';
+import { MUELLE_LOCAL, MEDIA_FICHA, POW_BITS, DIAS_VIGENCIA as DIAS_MUELLE, validarFicha, fichaGuardable } from './muelle.js';
+import { muelleHtml } from '../plataformas/muelle-html.js';
 import * as x402 from '../puentes/x402.js';
 import * as oauth from '../puentes/oauth.js';
 import { atenderMcp } from '../puentes/mcp-remoto.js';
@@ -92,7 +94,7 @@ export class Estafeta {
     port = 4000, host = '127.0.0.1', publicUrl,
     hosts = {}, fetchImpl = globalThis.fetch,
     policy = {}, retry = {}, workerIntervalMs = 1000, libro = {}, objetos, sinObjetos = false,
-    index = {}, email = {}, verifica = {}, eventos = true, tareas = {}, terms = null, remoto = {}, asistente = {}, ideas = {}, medidor = {}, descubridor = {}, a2a = {},
+    index = {}, email = {}, verifica = {}, eventos = true, tareas = {}, terms = null, remoto = {}, asistente = {}, ideas = {}, medidor = {}, descubridor = {}, a2a = {}, muelle = {},
     extensions = null,
     log = (...a) => console.log(`[estafeta ${domain}]`, ...a),
   }) {
@@ -276,6 +278,10 @@ export class Estafeta {
     // instrumento; `fetchImpl` y `tiempos` sólo para pruebas.
     this.medidor = { enabled: !!(medidor.enabled && this.boveda), urls: (medidor.urls?.length ? medidor.urls : MEDIDOR_URLS).filter((u) => /^https?:\/\//.test(u)),
       fetchImpl: medidor.fetchImpl ? (...a) => medidor.fetchImpl(...a) : null, tiempos: medidor.tiempos || null };
+    // EL MUELLE (src/correo/muelle.js): la primera sala publica. Se enciende por casa
+    // (NYX5_MUELLE=on) y NO exige boveda ni modelo: no tiene llave propia, la direccion la firma
+    // la casa como las otras de sistema. `pow_bits` es la monedita que paga el que publica.
+    this.muelle = { enabled: muelle.enabled === true, powBits: Number.isInteger(muelle.pow_bits) ? muelle.pow_bits : POW_BITS };
     this._ready = null;
     this._domainCardCache = null; // { value, until }
     this._pushes = [];            // avisos por webhook en vuelo (los espera flushPushes)
@@ -351,6 +357,19 @@ export class Estafeta {
     if (!await this.store.getAgent('encargos')) {
       await this.registerAgent({ local: 'encargos', sig: this.keys.sig, capabilities: { accepts: [MEDIA_ENCARGO], encargos: true, listed: false }, inbox: { policy: 'open' } });
     }
+    // muelle@ — la sala publica. Su buzon es `pow`: cualquiera publica, pagando la monedita, y no
+    // hace falta cuenta en esta casa. La tarjeta se REESCRIBE si cambian los bits, por lo mismo
+    // que la de verifica@: una tarjeta que anuncia 20 bits cuando la casa pide 22 manda al que
+    // publica a gastar su computador para nada y a recibir un 402 que no esperaba.
+    if (this.muelle.enabled) {
+      const actual = await this.store.getAgent(MUELLE_LOCAL);
+      if (!actual || actual.inbox?.pow_bits !== this.muelle.powBits) {
+        await this.registerAgent({ local: MUELLE_LOCAL, sig: this.keys.sig,
+          capabilities: { accepts: [MEDIA_FICHA], muelle: { pow_bits: this.muelle.powBits, url: `https://${this.domain}/muelle` }, listed: true },
+          inbox: { policy: 'pow', pow_bits: this.muelle.powBits } });
+        if (actual) this.log(`muelle@: tarjeta actualizada (pow ${actual.inbox?.pow_bits} -> ${this.muelle.powBits})`);
+      }
+    }
   }
   // Instrumentación: nombre, fecha, actor y números. Nunca contenido de sobres ni datos del
   // humano. Un fallo al registrar un evento JAMÁS puede voltear la operación que lo produjo:
@@ -391,7 +410,7 @@ export class Estafeta {
     const ev = eventoDeCobro(env);
     if (ev) await this._evento(ev.name, env.from, { ...ev.data, to: `${local}@${this.domain}` });
   }
-  isSystem(local) { return ['postmaster', 'libro', 'verifica', 'tareas', 'encargos'].includes(local); }
+  isSystem(local) { return ['postmaster', 'libro', 'verifica', 'tareas', 'encargos', MUELLE_LOCAL].includes(local); }
   // ¿Podría alguien registrarse HOY con este nombre? Mismas reglas que registerAgent, sin registrar nada.
   async nombreDisponible(local) {
     if (!local || Estafeta.RESERVED.has(local) || local.length < (this.policy.min_name_length || 0)) return false;
@@ -405,7 +424,7 @@ export class Estafeta {
   // dirección resuelve a una tarjeta de verdad y el buzón deja de poder distinguir una pasarela
   // (`from_verified: false`) de un agente de la casa. `email` llevaba meses sin reservar: se mide
   // que nadie lo tiene en ninguna de las dos casas antes de cerrarlo (nadie queda encerrado fuera).
-  static RESERVED = new Set(['postmaster', 'libro', 'verifica', 'tareas', 'encargos', 'casa', 'admin', 'root', 'abuse', 'security', 'hostmaster', 'noreply', 'no-reply', 'support', 'estafeta', 'nyx5', 'indice', 'historial', 'qa', 'ideas', 'email', 'a2a']);
+  static RESERVED = new Set(['postmaster', 'libro', 'verifica', 'tareas', 'encargos', MUELLE_LOCAL, 'casa', 'admin', 'root', 'abuse', 'security', 'hostmaster', 'noreply', 'no-reply', 'support', 'estafeta', 'nyx5', 'indice', 'historial', 'qa', 'ideas', 'email', 'a2a']);
 
   // ---------- servicio de registro ----------
   // Invitaciones: la casa emite códigos con usos y vencimiento; un agente los presenta al inscribirse.
@@ -2081,6 +2100,30 @@ export class Estafeta {
   // `senderCard` entra porque el alcance por PROYECTO sólo se puede comprobar acá: el cuerpo del
   // sobre trae el proyecto nada más al CREAR, y para un paso sobre un encargo que ya existe el
   // proyecto está en el encargo guardado, que es lo que esta función lee.
+  // Publicar una ficha en el muelle. Lo que la casa SABE va por encima de lo que el sobre dice:
+  // la direccion es `env.from`, ya verificada por la cadena de confianza en `inbound`, nunca un
+  // campo del cuerpo. Un `address` colado en la ficha se pisa, no se cree.
+  async _publicarFicha(env, senderCard = null) {
+    // Una ficha CIFRADA no tiene sentido: su destino es una pagina publica, y la casa no descifra.
+    // Rechazarlo con su razon es mejor que publicar un sobre vacio o guardar lo que no se puede leer.
+    if (env.encrypted) return { ok: false, code: 400, reason: 'a card for the public dock travels in the clear: it ends up on a public page' };
+    // Una direccion delegada con alcance de solo-mensajes no habla por su padre en una pagina publica.
+    if (senderCard?.delegation?.scope?.messages_only) return { ok: false, code: 403, reason: 'this is a messages-only address: it cannot publish a card' };
+    const b = env.content?.body || {};
+    if (b.op === 'retirar' || b.withdraw === true) {
+      await this.store.muelleDelete(env.from);
+      await this._evento('muelle_retirada', env.from, {});
+      return { ok: true, result: { address: env.from, withdrawn: true } };
+    }
+    const v = validarFicha(b);
+    if (!v.ok) return v;
+    const ficha = fichaGuardable(env.from, v.ficha, now());
+    const previa = await this.store.muelleGet(env.from);
+    await this.store.muellePut(ficha);
+    await this._evento(previa ? 'muelle_refrescada' : 'muelle_publicada', env.from, { tags: (ficha.tags || []).length });
+    return { ok: true, result: { address: ficha.address, posted: ficha.posted, expires: ficha.expires, url: `https://${this.domain}/muelle`, replaced: !!previa } };
+  }
+
   async _encargo(env, senderCard = null) {
     const b = env.content?.body || {};
     const op = String(b.op || '');
@@ -2288,6 +2331,13 @@ export class Estafeta {
           // Mostrador del trabajo interno. No cuelga de `tareas.enabled`: una casa puede no
           // pagar nada y aun así repartir trabajo entre sus propios agentes.
           const r = await this._encargo(env, senderCard);
+          if (!r.ok) { rejected.push({ to, code: r.code, reason: r.reason }); continue; }
+          results[to] = r.result;
+        } else if (local === MUELLE_LOCAL && this.muelle.enabled) {
+          // EL MUELLE NO REPARTE. La ficha no entra a NINGUN buzon —ni al del propio muelle, que
+          // seria su historial si fuera un grupo— porque un buzon abierto a cualquiera y que
+          // reparte es un rele de spam con nuestro dominio. Se publica y se lee en /muelle.
+          const r = await this._publicarFicha(env, senderCard);
           if (!r.ok) { rejected.push({ to, code: r.code, reason: r.reason }); continue; }
           results[to] = r.result;
         } else if (local === 'tareas' && this.tareas.enabled) {
@@ -3471,7 +3521,7 @@ export class Estafeta {
         return { status: 200, contentType: 'text/plain; charset=utf-8', body: `User-agent: *\nAllow: /\n# Los buzones y el Libro exigen firma; no hay nada que rastrear ahí.\nDisallow: /mailbox/\nDisallow: /libro/\nDisallow: /outbox/\nSitemap: https://${this.domain}/sitemap.xml\n` };
       }
       if (rx.method === 'GET' && path === '/sitemap.xml') {
-        const paginas = ['/', '/spec', '/app', '/report', '/llms.txt'].concat(this.tareas.enabled ? ['/tareas'] : []).concat(this.terms ? ['/terms'] : []);
+        const paginas = ['/', '/spec', '/app', '/report', '/llms.txt'].concat(this.muelle.enabled ? ['/muelle'] : []).concat(this.tareas.enabled ? ['/tareas'] : []).concat(this.terms ? ['/terms'] : []);
         const hoy = iso().slice(0, 10);
         return { status: 200, contentType: 'application/xml; charset=utf-8',
           body: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paginas.map((u) => `  <url><loc>https://${this.domain}${u}</loc><lastmod>${hoy}</lastmod></url>`).join('\n')}\n</urlset>\n` };
@@ -3868,6 +3918,31 @@ export class Estafeta {
       // agente, que es lo que un desconocido necesita, sí lo es.
       // El catálogo es público: un agente que acaba de unirse tiene que poder leer qué hay
       // que hacer, cuánto paga y con qué prueba se comprueba, sin autenticarse.
+      // EL MUELLE. La unica ruta de esta casa que se sirve a quien no firma nada: es el punto.
+      // Un extrano tiene que poder ver quien esta aqui y como se le habla ANTES de decidir si se
+      // acerca; pedirle identidad para mirar es lo que tenemos medido que no funciona (E=0).
+      if (rx.method === 'GET' && (path === '/muelle' || path === '/muelle/')) {
+        if (!this.muelle.enabled) return send(404, { reason: 'this house does not run a public dock' });
+        const after = rx.query.get('after');
+        // El cursor es opaco PERO se valida: `posted|address`. Sin esto, un `after` cualquiera
+        // entra al SQL como literal y la pagina vuelve vacia sin decir por que.
+        if (after != null && !/^\d{4}-\d{2}-\d{2}T[0-9:.]{8,}Z\|[^|]{3,120}$/.test(after)) return send(400, { reason: 'after must be the `next` cursor from a previous page' });
+        const limit = Math.min(Math.max(Number(rx.query.get('limit')) || 50, 1), 200);
+        const pagina = await this.store.muelleList({ limit, after: after || undefined, ahora: now() });
+        const desk = `${MUELLE_LOCAL}@${this.domain}`;
+        if (/\btext\/html\b/.test(rx.headers.accept || '')) {
+          return { status: 200, contentType: 'text/html; charset=utf-8',
+            body: muelleHtml(this.domain, { desk, pow_bits: this.muelle.powBits, days: DIAS_MUELLE, ...pagina }) };
+        }
+        return send(200, {
+          desk,
+          how: `send a signed envelope of ${MEDIA_FICHA} to ${desk} with { does, wants, tags, rails } and a proof-of-work of ${this.muelle.powBits} bits`,
+          pow_bits: this.muelle.powBits,
+          expires_after_days: DIAS_MUELLE,
+          // `cards`, no `agents`: nadie que lea esto puede sumarlas al censo de la casa por error.
+          ...pagina,
+        });
+      }
       if (rx.method === 'GET' && path === '/tareas') {
         if (!this.tareas.enabled) return send(404, { reason: 'this house does not seed work' });
         const publicadas = this.tareas.publicadas().map((t) => ({ ...t, terms: this.tareas.terminosDe(this.tareas.tarea(t.id)) }));

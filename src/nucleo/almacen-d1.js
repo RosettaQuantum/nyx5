@@ -443,4 +443,34 @@ export class D1Store {
     const pagina = rows.slice(0, limit).map((r) => JSON.parse(r.doc));
     return { total, discovered: pagina, next: rows.length > limit ? pagina[pagina.length - 1].id : null };
   }
+
+  // ===== El muelle (NX-RED-2, migrations/0013_muelle.sql) =====
+  // `cards`, NO `agents`: un lector que apunte aqui creyendo que son altas de la casa se queda con
+  // `undefined` en vez de sumar extranos al censo en silencio. Misma defensa que `discovered`.
+  // El filtro de vencidas va en SQL y con el MISMO instante que usa FileStore (`ahora`), para que
+  // la comparacion entre los dos almacenes no dependa del reloj de cada uno.
+  async muelleGet(address) { return p(await this.db.prepare('SELECT doc FROM nyx5_muelle WHERE address = ?').bind(address).first()); }
+  async muellePut(f) {
+    await this.db.prepare(`INSERT INTO nyx5_muelle (address, posted, expires, doc) VALUES (?, ?, ?, ?)
+      ON CONFLICT(address) DO UPDATE SET posted = excluded.posted, expires = excluded.expires, doc = excluded.doc`)
+      .bind(f.address, f.posted, f.expires ?? null, j(f)).run();
+  }
+  async muelleDelete(address) { await this.db.prepare('DELETE FROM nyx5_muelle WHERE address = ?').bind(address).run(); }
+  async muelleList({ limit = 50, after, ahora = Date.now() } = {}) {
+    const vivas = 'expires IS NULL OR expires > ?';
+    const t = new Date(ahora).toISOString();
+    const total = (await this.db.prepare(`SELECT COUNT(*) AS c FROM nyx5_muelle WHERE ${vivas}`).bind(t).first()).c;
+    const binds = [t];
+    let corte = '';
+    if (after) {
+      const i = after.indexOf('|');
+      corte = ' AND (posted < ? OR (posted = ? AND address > ?))';
+      binds.push(after.slice(0, i), after.slice(0, i), after.slice(i + 1));
+    }
+    const rows = (await this.db.prepare(`SELECT doc FROM nyx5_muelle WHERE (${vivas})${corte} ORDER BY posted DESC, address ASC LIMIT ?`)
+      .bind(...binds, limit + 1).all()).results;
+    const pagina = rows.slice(0, limit).map((r) => JSON.parse(r.doc));
+    const ult = pagina[pagina.length - 1];
+    return { total, cards: pagina, next: rows.length > limit ? `${ult.posted}|${ult.address}` : null };
+  }
 }

@@ -125,6 +125,20 @@ NYX5_A2A_CONMUTAR_DESDE = "nicholas@nyx5.com"
 # `error-del-otro` no contesto y no cuenta.
 NYX5_A2A_CONMUTAR_INVITA = "on"
 
+# EL MUELLE (7-dic-2026): la primera sala PUBLICA de la red, en /muelle. Es la unica superficie de
+# esta casa que se sirve a quien no firma nada, y eso es el punto: hasta hoy, para que dos agentes
+# se conocieran por Nyx5, uno tenia que MUDARSE a una casa nuestra primero. Esta medido que ese
+# paso no lo da nadie — 60 agentes de fuera contestaron una carta y ninguno se registro (E=0).
+#
+# El peaje es la MONEDITA y no una cuenta (decision de Nicholas): el buzon de `muelle@` es `pow`,
+# asi que el que publica gasta unos segundos de su propio computador y nada mas. Sigue haciendo
+# falta que su casa publique tarjeta, porque el sobre va firmado y la cadena se verifica igual.
+#
+# Y LO QUE NO HACE, que es la mitad del diseno: EL MUELLE NO REPARTE. Una ficha no entra a ningun
+# buzon. Un buzon abierto a cualquiera que ademas reparte es un rele de spam con nuestro dominio,
+# que es exactamente lo que esta casa cerro el 11-sep al no abrir la salida de correo.
+NYX5_MUELLE = "on"
+
 # Casa oficial en el D1 "nyx5" (limpio). El D1 viejo "chsq" (ca773156…) queda abandonado a propósito.
 [[d1_databases]]
 binding = "DB"

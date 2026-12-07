@@ -416,4 +416,27 @@ export class FileStore {
     const page = desde.slice(0, limit);
     return { total: todos.length, discovered: page, next: desde.length > page.length ? page[page.length - 1].id : null };
   }
+
+  // ===== El muelle (NX-RED-2, migrations/0013_muelle.sql) =====
+  // Orden del muelle: la ultima ficha arriba (`posted` DESC) y, a igual instante, por direccion
+  // ASC, para que el recorrido sea total y el cursor no pueda repetir ni saltarse una fila.
+  // Lo que el cursor NO cubre, y queda dicho: una ficha REPUBLICADA a mitad de un recorrido salta
+  // al principio, asi que ese recorrido puede no verla. Es la misma limitacion que documenta el
+  // indice (`src/correo/indice.js`), y se prefiere a un offset, que salta o repite siempre.
+  _muelleDir() { const d = path.join(this.dir, 'muelle'); fs.mkdirSync(d, { recursive: true }); return d; }
+  _muelleArchivo(address) { return path.join(this._muelleDir(), `${encodeURIComponent(address)}.json`); }
+  muelleGet(address) { return readJson(this._muelleArchivo(address)); }
+  muellePut(f) { writeJson(this._muelleArchivo(f.address), f); }
+  muelleDelete(address) { const f = this._muelleArchivo(address); if (fs.existsSync(f)) fs.unlinkSync(f); }
+  muelleList({ limit = 50, after, ahora = Date.now() } = {}) {
+    const d = this._muelleDir();
+    const vivas = fs.readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => readJson(path.join(d, f))).filter(Boolean)
+      .filter((f) => !f.expires || Date.parse(f.expires) > ahora)
+      .sort((a, b) => (a.posted === b.posted ? (a.address < b.address ? -1 : 1) : (a.posted > b.posted ? -1 : 1)));
+    const corte = after ? { p: after.slice(0, after.indexOf('|')), a: after.slice(after.indexOf('|') + 1) } : null;
+    const desde = corte ? vivas.filter((f) => f.posted < corte.p || (f.posted === corte.p && f.address > corte.a)) : vivas;
+    const page = desde.slice(0, limit);
+    const ult = page[page.length - 1];
+    return { total: vivas.length, cards: page, next: desde.length > page.length ? `${ult.posted}|${ult.address}` : null };
+  }
 }
