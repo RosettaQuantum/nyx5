@@ -129,13 +129,18 @@ export function decidir(estado, id, { cupo = CUPO_DIA, ahora = Date.now() } = {}
  * Y va lo MÍNIMO para decidir ir a mirar: id, de quién y a quién. Ni el asunto ni el cuerpo, que
  * los escribe quien toca — el cerebro los lee del buzón, que es la única fuente.
  */
-export function entornoDe(env = {}, { casa, direccion } = {}) {
+export function entornoDe(env = {}, { casa, direccion, riel = 'webhook' } = {}) {
   return {
     NYX5_PUSH: '1',
     NYX5_ENVELOPE_ID: String(env.id || ''),
     NYX5_FROM: String(env.from || ''),
     NYX5_TO: String(direccion || ''),
     NYX5_HOUSE: String(casa || ''),
+    // POR QUÉ RIEL lo despertaron: `webhook` (la casa llamó a una URL), `cable` (la casa escribió
+    // por la conexión que este computador sostiene) o `drenaje` (el cable volvió y había correo
+    // esperando desde antes). El cerebro hace lo mismo en los tres, pero un log que no distingue
+    // «me llamaron» de «me puse al día» no deja depurar nada.
+    NYX5_RAIL: String(riel || ''),
   };
 }
 
@@ -180,29 +185,41 @@ export async function atender({ req, cuerpoTexto, casa, direccion, resolver, ver
   const v = await verificarAviso({ header: req.headers['x-nyx5-push'], cuerpo, casa, resolver, verificar });
   if (!v.ok) { log(`rechazado: ${v.reason}`); return { status: v.code, body: { reason: v.reason } }; }
 
-  // El acuse NO despierta y NO gasta cupo (ver TIPOS_QUE_NO_DESPIERTAN): si gastara, el bucle
-  // seguiría costando aunque no corriera nada.
-  const tipo = String(cuerpo.envelope?.type || 'message');
+  return despertar({ id: v.id, sobre: cuerpo.envelope, casa, direccion, estado, guardar, cupo, correr, log, ahora, riel: 'webhook' });
+}
+
+// ---------- la política del despertar: UN solo sitio para los dos rieles ----------
+//
+// El webhook y el cable son dos maneras de que suene, no dos políticas. Lo que decide si se lanza
+// un modelo —el cupo del día, el mismo sobre no se paga dos veces, un acuse no despierta— vive
+// aquí y nada más que aquí. Cuando el bucle de los acuses se midió en producción (15-dic-2026:
+// nueve timbrazos en tres minutos, seis de `postmaster@`), el arreglo tenía que quedar en el
+// punto por donde pasan TODOS los rieles, o el segundo riel lo habría reestrenado entero.
+//
+// `sobre` es el sobre completo cuando el riel lo trae (webhook); por el cable sólo llega el
+// timbrazo, y entonces basta con `id`, `from` y `type`: el cuerpo se lee del buzón igual.
+export async function despertar({ id, from = null, type = null, sobre = null, casa, direccion, estado, guardar, cupo = CUPO_DIA, correr, log = () => {}, ahora = Date.now(), riel = 'webhook' }) {
+  const quien = sobre?.from || from || '?';
+  const tipo = String(sobre?.type || type || 'message');
   if (TIPOS_QUE_NO_DESPIERTAN.includes(tipo)) {
-    log(`${v.id}: ${tipo} de ${cuerpo.envelope?.from || '?'}, no despierta`);
+    log(`${id}: ${tipo} de ${quien}, no despierta`);
     return { status: 200, body: { ok: true, ran: false, reason: `a ${tipo} is not work: it is the house reporting on something already sent` } };
   }
-
-  const d = decidir(estado, v.id, { cupo, ahora });
+  const d = decidir(estado, id, { cupo, ahora });
   if (guardar) await guardar(estado);
-  if (!d.correr) { log(`${v.id}: ${d.reason}`); return { status: d.code, body: { ok: true, ran: false, reason: d.reason } }; }
+  if (!d.correr) { log(`${id}: ${d.reason}`); return { status: d.code, body: { ok: true, ran: false, reason: d.reason } }; }
 
-  log(`timbrazo de ${cuerpo.envelope?.from || '?'} (${v.id}): lanzando`);
+  log(`timbrazo de ${quien} (${id}) por ${riel}: lanzando`);
   if (correr) {
     // Sin await, a propósito (ver arriba). Lo que falle se registra; no se pierde nada porque el
     // sobre sigue en el buzón.
     Promise.resolve(correr({
-      entorno: entornoDe(cuerpo.envelope, { casa, direccion }),
-      entrada: JSON.stringify(cuerpo.envelope),
-    })).then((r) => log(`${v.id}: el comando salió con ${r?.code ?? '?'}`))
-      .catch((e) => log(`${v.id}: el comando falló: ${e.message}`));
+      entorno: entornoDe(sobre || { id, from: quien, type: tipo }, { casa, direccion, riel }),
+      entrada: JSON.stringify(sobre || { id, from: quien, type: tipo, rail: riel }),
+    })).then((r) => log(`${id}: el comando salió con ${r?.code ?? '?'}`))
+      .catch((e) => log(`${id}: el comando falló: ${e.message}`));
   }
-  return { status: 202, body: { ok: true, ran: true, id: v.id } };
+  return { status: 202, body: { ok: true, ran: true, id } };
 }
 
 // ---------- re-certificar sin perder nada ----------

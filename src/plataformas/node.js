@@ -59,6 +59,15 @@ export async function startNodeServer(estafeta, { port, host }) {
       send(Number.isInteger(e.status) ? e.status : 500, { reason: e.message });
     }
   });
+  // EL CABLE. Node entrega el upgrade como evento de socket y no como petición, así que este
+  // camino no pasa por `handleRequest`. La autenticación es la misma de siempre; lo que cambia
+  // es sólo quién sostiene el alambre.
+  server.on('upgrade', (req, socket, head) => {
+    import('../correo/cable.js')
+      .then(({ atenderUpgrade }) => atenderUpgrade({ estafeta, req, socket, head }))
+      .catch((e) => { estafeta.log(`cable: ${e.message}`); socket.destroy(); });
+  });
   await new Promise((r) => server.listen(port, host, r));
-  return { server, close: () => new Promise((r) => server.close(r)) };
+  // Un socket de cable abierto deja al servidor sin cerrar nunca: `closeAllConnections` lo corta.
+  return { server, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }) };
 }

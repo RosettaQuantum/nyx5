@@ -42,6 +42,7 @@ import { D1Store } from '../nucleo/almacen-d1.js';
 import { ObjetosR2 } from '../nucleo/objetos.js';
 import { extractText, resendProvider, addressFromHeader, decodeMimeWords } from '../puentes/email.js';
 import { canonical, sha256hex } from '../nucleo/crypto.js';
+import { rutaDeCable, LATIDO } from '../correo/cable.js';
 
 // El catálogo sembrado de esta casa. Cuatro tareas deterministas y baratas: su función NO es
 // producir valor, es enseñar el ciclo completo (tomar, entregar, cobrar contra prueba) y dejarle
@@ -129,6 +130,76 @@ export const NYX5_TAREAS = {
 };
 
 let instancia = null;
+// ---------- EL CABLE ----------
+// La punta de la casa para un computador que no tiene dirección propia: el agente abre UNA
+// conexión hacia aquí y la sostiene, y la casa escribe por ella al entregar. Sin túnel, sin DNS,
+// sin puerto abierto y sin nada que el router tenga que dejar pasar — por eso le sirve igual a
+// cualquiera, no sólo a quien pueda montarse infraestructura.
+//
+// UN OBJETO POR DIRECCIÓN, y el nombre lleva el dominio: este mismo Worker sirve DOS casas
+// (nyx5.com y chsq.uk) sobre la misma base, así que `durmiente` de una no puede caer en el
+// objeto de la otra.
+//
+// EL COSTO, mirado antes de escribirlo: se le pregunta al objeto en CADA entrega, incluso cuando
+// no hay nadie conectado. Es un pedido del plan (100.000 al día gratis) contra un timbrazo
+// perdido, y un timbrazo perdido es mucho peor: el agente no se entera de que lo llamaron. El día
+// que la casa entregue decenas de miles al día, aquí va un índice de quién tiene cable; hoy no.
+function cablesPorDO(ns, domain) {
+  return {
+    async timbrar(local, aviso) {
+      if (!ns) return 0;
+      // CON TOPE: `_push` espera estos avisos dentro del ciclo de la entrega, así que un objeto
+      // enfermo sin tope frena la ENTREGA, que es lo único que no se puede frenar. Un timbrazo
+      // perdido se recupera solo (el sobre queda en el buzón); una entrega frenada, no.
+      const pedido = ns.get(ns.idFromName(`${local}@${domain}`)).fetch('https://cable/ring', { method: 'POST', body: JSON.stringify(aviso) });
+      const r = await Promise.race([pedido, new Promise((_, j) => setTimeout(() => j(new Error('the cable object did not answer in 3 s')), 3000))]);
+      return Number(await r.text()) || 0;
+    },
+    cuantos() { return null },
+    registrar() { throw new Error('in the edge the cables are held by the Durable Object'); },
+  };
+}
+
+// El objeto que sostiene los sockets. Usa la API de HIBERNACIÓN a propósito: el cliente sigue
+// conectado mientras el objeto está FUERA de memoria, y un objeto que hiberna no paga duración.
+// El latido se contesta solo (`setWebSocketAutoResponse`) sin despertarlo, que es lo que hace que
+// un cable quieto cueste cero. Con `accept()` normal se pagaría la duración del socket entero.
+export class Cable {
+  constructor(state) { this.state = state; }
+  async fetch(request) {
+    if (new URL(request.url).pathname === '/ring') {
+      const texto = await request.text();
+      let n = 0;
+      for (const ws of this.state.getWebSockets()) { try { ws.send(texto); n++; } catch { /* un cable muerto no es un error de la casa */ } }
+      return new Response(String(n));
+    }
+    if ((request.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return new Response('expected a websocket upgrade', { status: 400 });
+    const [cliente, servidor] = Object.values(new WebSocketPair());
+    this.state.acceptWebSocket(servidor);
+    this.state.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LATIDO, LATIDO));
+    return new Response(null, { status: 101, webSocket: cliente });
+  }
+  // El cable es de una sola mano: lo que mande el cliente por aquí no ordena nada. Las órdenes
+  // entran por la puerta autenticada de siempre.
+  async webSocketMessage() { /* nada */ }
+  async webSocketClose(ws, code, reason) { try { ws.close(code ?? 1000, reason ?? ''); } catch { /* ya cerrado */ } }
+  async webSocketError(ws) { try { ws.close(1011, 'cable error'); } catch { /* ya cerrado */ } }
+}
+
+// Abrir el cable ES una petición autenticada: el token `Nyx5` de siempre (que amarra método, ruta
+// y casa) y además que el buzón sea el tuyo. Sin lo segundo, cualquiera que adivine una dirección
+// escucha los timbrazos de otro.
+async function abrirCable({ estafeta, env, request, url, local }) {
+  if (!env.CABLE) return Response.json({ reason: 'this house does not hold cables' }, { status: 501 });
+  let quien;
+  try {
+    const headers = Object.fromEntries([...request.headers].map(([k, v]) => [k.toLowerCase(), v]));
+    quien = await estafeta._authenticate({ method: 'GET', path: url.pathname, query: url.searchParams, headers, body: null }, url.pathname);
+  } catch (e) { return Response.json({ reason: e.message }, { status: Number.isInteger(e.status) ? e.status : 401 }); }
+  if (quien.local !== local) return Response.json({ reason: 'not your mailbox' }, { status: 403 });
+  return env.CABLE.get(env.CABLE.idFromName(`${local}@${estafeta.domain}`)).fetch(request);
+}
+
 function estafetaDesde(env) {
   if (instancia) return instancia;
   // Salida de correo: solo si hay proveedor + remitente verificado. Sin eso, la salida queda pendiente.
@@ -141,6 +212,9 @@ function estafetaDesde(env) {
     publicUrl: cfg('PUBLIC_URL') || `https://${domain}`,
     adminToken: cfg('ADMIN_TOKEN'),
     store: new D1Store(env.DB),
+    // EL CABLE (15-dic-2026): los sockets los sostiene el Durable Object `CABLE`, uno por
+    // dirección. Sin el binding, la casa sigue funcionando y el riel simplemente no existe.
+    cables: cablesPorDO(env.CABLE, cfg('DOMAIN')),
     // Adjuntos cifrados (NX-413): el almacén de objetos es el bucket R2 del binding BLOBS. Sin
     // binding la casa NO aloja adjuntos y /blob lo dice con un 503, en vez de aceptar un archivo
     // que se perdería. El bucket y el binding los pone Nicholas al desplegar (ARQUITECTURA §4.9).
@@ -264,6 +338,12 @@ export default {
   async fetch(request, env, ctx) {
     const estafeta = estafetaDesde(env);
     const url = new URL(request.url);
+    // El cable, antes que nada: un upgrade no tiene cuerpo que leer ni cabe en la forma
+    // petición/respuesta con la que trabaja `handleRequest`.
+    const cable = request.method === 'GET' ? rutaDeCable(url.pathname) : null;
+    if (cable && (request.headers.get('upgrade') || '').toLowerCase() === 'websocket') {
+      return abrirCable({ estafeta, env, request, url, local: cable });
+    }
     let body = null;
     let raw = null;
     // La subida de un adjunto (PUT /blob/<id>) llega como BYTES, no como JSON: un archivo no es

@@ -115,7 +115,7 @@ test('el cupo se reinicia con el día UTC', () => {
 
 test('el entorno lleva lo justo para ir a mirar: ni asunto ni cuerpo', () => {
   const env = entornoDe({ id: 'i', from: 'a@h.test', subject: 'texto ajeno', body: { secreto: 1 } }, { casa: 'h.test', direccion: 'b@h.test' });
-  assert.deepEqual(Object.keys(env).sort(), ['NYX5_ENVELOPE_ID', 'NYX5_FROM', 'NYX5_HOUSE', 'NYX5_PUSH', 'NYX5_TO']);
+  assert.deepEqual(Object.keys(env).sort(), ['NYX5_ENVELOPE_ID', 'NYX5_FROM', 'NYX5_HOUSE', 'NYX5_PUSH', 'NYX5_RAIL', 'NYX5_TO']);
   assert.equal(JSON.stringify(env).includes('texto ajeno'), false);
   assert.equal(JSON.stringify(env).includes('secreto'), false);
 });

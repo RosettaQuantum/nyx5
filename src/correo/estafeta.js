@@ -21,6 +21,7 @@
 import { FileStore } from '../nucleo/almacen.js';
 import { ObjetosDisco } from '../nucleo/objetos.js';
 import { Resolver, parseAddress } from './resolver.js';
+import { cablesEnMemoria, timbrazo } from './cable.js';
 import { validateEnvelope, applyInboxPolicy, applyEmailPolicy, applyA2AInPolicy, RateLimiter, RateLimiterDurable, proyectoDe, resumenDe, nombreDeProyecto, validarPerfil, usdSinBilletera } from './politica.js';
 import { generateKeys, generateSigningKeys, signObject, verifyObject, signBytes, verifyBytes, canonical, uuid, unb64u, sha256hex } from '../nucleo/crypto.js';
 import { Libro, MEDIA, LibroError } from '../libro/libro.js';
@@ -94,6 +95,7 @@ export class Estafeta {
     policy = {}, retry = {}, workerIntervalMs = 1000, libro = {}, objetos, sinObjetos = false,
     index = {}, email = {}, verifica = {}, eventos = true, tareas = {}, terms = null, remoto = {}, asistente = {}, ideas = {}, medidor = {}, descubridor = {}, a2a = {},
     extensions = null,
+    cables = null,
     log = (...a) => console.log(`[estafeta ${domain}]`, ...a),
   }) {
     if (!domain || !adminToken || (!dataDir && !store)) throw new Error('domain, adminToken y (dataDir o store) son obligatorios');
@@ -101,6 +103,11 @@ export class Estafeta {
     this.port = port; this.host = host;
     this.publicUrl = (publicUrl || `http://${host}:${port}`).replace(/\/$/, '');
     this.authHost = new URL(this.publicUrl).host;
+    // EL CABLE (15-dic-2026). El registro de los cables abiertos: en Node es un Map en memoria
+    // y en el edge lo inyecta el adaptador apuntando al Durable Object, que es quien sostiene
+    // los sockets mientras duerme. La interfaz es la misma (`registrar`, `timbrar`, `cuantos`),
+    // así que el resto de la casa no sabe en cuál de los dos está.
+    this.cables = cables || cablesEnMemoria();
     this.adminToken = adminToken;
     this.fetch = (...a) => fetchImpl(...a); // envuelto: workerd exige fetch con this=globalThis
     // fetch que resuelve la propia casa EN PROCESO. Un Worker no puede pedirse su propia URL
@@ -2404,7 +2411,19 @@ export class Estafeta {
 
   // Los avisos por webhook se acumulan para que el ciclo (y ctx.waitUntil en el edge) los espere:
   // una promesa suelta la cancela el runtime al cerrar el request y el aviso nunca sale.
+  // EL CABLE: suena por la conexión que el propio agente sostiene. No necesita tarjeta, ni URL,
+  // ni túnel, ni que el router deje entrar a nadie, así que es el único riel que le sirve a
+  // cualquier computador. Lo que viaja es un TIMBRAZO, nunca el sobre: el cuerpo se lee del
+  // buzón por el camino autenticado, igual que en el riel del webhook.
+  _cable(local, env) {
+    if (!this.cables?.timbrar) return;
+    const pendiente = Promise.resolve(this.cables.timbrar(local, timbrazo(env, { para: `${local}@${this.domain}`, ahora: iso() })))
+      .catch((e) => this.log(`cable ${local} falló: ${e.message}`));
+    this._pushes.push(pendiente);
+    return pendiente;
+  }
   _push(local, env) {
+    this._cable(local, env);
     const pendiente = Promise.resolve(this.store.getAgent(local)).then((rec) => {
       if (!rec?.webhook) return;
       const body = JSON.stringify({ envelope: env });
@@ -4001,6 +4020,7 @@ export class Estafeta {
   }
   async stop() {
     clearInterval(this.timer);
+    this.cables?.cerrarTodos?.();
     if (this._node) await this._node.close();
     this._node = null;
   }
