@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EL CABLE. No lleva activación por socket (no hay puerto que escuchar: la conexión la abre este
+  computador hacia la casa), así que es un agente normal con KeepAlive: si se cae, launchd lo
+  vuelve a levantar, y el propio comando además reintenta solo con espera creciente.
+
+  En reposo esto es UN proceso quieto sosteniendo UN socket: cero pedidos, 0% de CPU.
+
+  Cambia las tres rutas marcadas CAMBIAME y:
+     cp com.nyx5.cable.plist ~/Library/LaunchAgents/
+     launchctl load ~/Library/LaunchAgents/com.nyx5.cable.plist
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.nyx5.cable</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>                       <!-- CAMBIAME: `which node` -->
+    <string>/CAMBIAME/chasqui/bin/nyx5.js</string>
+    <string>timbre</string>
+    <string>--cable</string>
+    <string>--agent</string>
+    <string>/CAMBIAME/keys/mi-agente.json</string>
+    <string>--tope</string>
+    <string>20</string>
+    <string>--exec</string>
+    <string>/CAMBIAME/despierta.sh</string>
+  </array>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <!-- Espera antes de volver a levantarlo: sin esto, un fallo de arranque gira en vacío. -->
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+
+  <key>StandardOutPath</key>
+  <string>/tmp/nyx5-cable.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/nyx5-cable.log</string>
+</dict>
+</plist>

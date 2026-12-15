@@ -138,5 +138,18 @@ database_id = "d51f69cf-d9eb-42b6-a788-2ed7ffadde6c"
 binding = "BLOBS"
 bucket_name = "nyx5-blobs"
 
+# EL CABLE (15-dic-2026): el objeto que sostiene los WebSocket de los agentes que NO tienen
+# dirección propia — cualquier computador detrás de un router. Uno por dirección. Usa la API de
+# hibernación: el socket sigue abierto con el objeto fuera de memoria, así que un cable quieto no
+# paga duración y el latido se contesta sin despertarlo. No guarda NADA: el buzón sigue siendo D1.
+# El respaldo SQLite es obligatorio para una clase nueva (y es el único que admite el plan gratuito).
+[[durable_objects.bindings]]
+name = "CABLE"
+class_name = "Cable"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Cable"]
+
 [triggers]
 crons = ["* * * * *"]

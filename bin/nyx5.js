@@ -49,12 +49,15 @@
 //     la entrada estandar y por NYX5_*, nunca por la linea de comandos) y confirma SOLO si salio
 //     con cero: un comando que falla deja el sobre en el buzon.
 //   nyx5 timbre --registrar https://mi-cable/timbre   |   --quitar
-//   nyx5 timbre --exec "claude -p ..." [--listen 8787 | --stdio] [--tope 50] [--dir /ruta]
+//   nyx5 timbre --exec "claude -p ..." [--cable | --listen 8787 | --stdio] [--tope 50] [--dir /ruta]
 //     EL CABLE, al reves que `escuchar`: nadie pregunta. La casa hace un POST firmado en el
 //     instante en que entrega, y esto lo verifica contra la tarjeta del dominio, contesta en
 //     milisegundos y lanza el comando. El aviso es un TIMBRE, no una entrega: el sobre sigue en
 //     el buzon y el comando va a leerlo de ahi. Con --stdio atiende un timbrazo y sale, para
 //     launchd con activacion por socket: en reposo no corre nada.
+//     CON --cable NO HACE FALTA NADA MAS: ni tunel, ni dominio, ni puerto abierto. Este
+//     computador abre UNA conexion hacia la casa y la sostiene, y la casa escribe por ahi al
+//     entregar. Es el modo que sirve en cualquier computador, el de John incluido.
 //   nyx5 attach   --agent ./keys/nicolas.json --file ./informe.pdf --to asistente@beta.local [--name informe.pdf] [--media application/pdf] [--send --body "ahí va"]
 //     Sube el archivo CIFRADO al almacén de su casa (10 MB máximo). Sin --send imprime el
 //     descriptor, LLAVE INCLUIDA: redirígelo a un archivo, no lo pegues en un chat.
@@ -97,7 +100,8 @@ import http from 'node:http';
 import { verifyBytes } from '../src/nucleo/crypto.js';
 import { spawn } from 'node:child_process';
 import { escuchar, nuevoEstado, razonParaNoEscuchar, CUPO_DIA, INTENTOS_MAX, TIMEOUT_MS } from '../src/correo/escucha.js';
-import { atender, leerCuerpo, cargaDeRegistro, nuevoEstado as nuevoEstadoTimbre, CUPO_DIA as CUPO_TIMBRE, CUERPO_MAX } from '../src/correo/timbre.js';
+import { atender, despertar, leerCuerpo, cargaDeRegistro, nuevoEstado as nuevoEstadoTimbre, CUPO_DIA as CUPO_TIMBRE, CUERPO_MAX, TIPOS_QUE_NO_DESPIERTAN } from '../src/correo/timbre.js';
+import { conectarCable, RUTA as RUTA_CABLE } from '../src/correo/cable.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
 
@@ -140,6 +144,9 @@ const OPCIONES = {
   // El timbre: el cable de este lado. `registrar` fija el webhook en la tarjeta; `listen`
   // sostiene el socket; `stdio` atiende UN timbrazo y sale (launchd con activacion por socket).
   listen: { type: 'string' }, stdio: { type: 'boolean' }, registrar: { type: 'string' }, quitar: { type: 'boolean' },
+  // `cable`: la conexión la abre ESTE computador y la sostiene. Es el modo que no necesita
+  // túnel, ni DNS, ni puerto abierto — el único que le sirve a cualquiera, no sólo a un servidor.
+  cable: { type: 'boolean' },
 };
 
 let o;
@@ -719,6 +726,10 @@ try {
     //   --registrar <url>  fija el webhook en la tarjeta CONSERVANDO lo que ya tenia. Hace falta
     //                      porque `nyx5 register` arma la tarjeta desde las banderas: pasar solo
     //                      --webhook le borraria las capacidades y la politica del buzon.
+    //   --cable            abre UNA conexion hacia la casa y la sostiene. NO necesita tunel, ni
+    //                      DNS, ni puerto abierto, ni que el router deje entrar a nadie: la abre
+    //                      el de adentro. Es el unico modo que le sirve a cualquier computador, y
+    //                      al volver de un cierre de tapa DRENA lo que llego mientras no estaba.
     //   --listen <puerto>  sostiene el socket. Un proceso quieto: 0% de CPU, cero pedidos.
     //   --stdio            atiende UN timbrazo por la entrada estandar y sale. Es el modo para
     //                      launchd con activacion por socket: en reposo NO corre nada nuestro,
@@ -782,6 +793,57 @@ try {
       });
 
       const comun = { casa: a.domain, direccion: a.address, resolver: a.resolver, verificar: verifyBytes, cupo, correr };
+
+      // --- modo CABLE: sin tunel, sin DNS, sin puerto, sin nada que el router deje entrar ---
+      // Es el reves del webhook: en vez de que la casa llame a una direccion nuestra (que un
+      // computador detras de un router NO TIENE), este computador abre UNA conexion hacia la casa
+      // y la sostiene. Sostener un alambre no es preguntar: cero pedidos, 0% de CPU. La casa
+      // escribe por ahi en el instante en que entrega.
+      if (o.cable) {
+        const estado = leerEstado();
+        const ruta = RUTA_CABLE(a.local);
+        const url = `${a.estafeta.replace(/^http/, 'ws')}${ruta}`;
+        const decir = (m) => { console.error(m); apunta(m); };
+        const sonar = ({ id, from, type, riel }) => despertar({ id, from, type, ...comun, estado, guardar, log: decir, riel });
+        let vivo = null, espera = 1000, reintento = null;
+
+        // DRENAR AL VOLVER. Con la tapa cerrada el cable no existe: la casa deja el sobre en el
+        // buzon (que es la cola) y no toca ningun timbre. Reconectar sin mirar el buzon es el
+        // defecto silencioso de este diseno — el agente vuelve y no se entera de nada.
+        //
+        // Despierta UNA vez por reconexion y no una por sobre: el cerebro lee el buzon entero
+        // igual, y una pila de una semana lanzaria cuarenta modelos de golpe, que es plata del
+        // dueno. La clave de deduplicacion lleva el ultimo id Y cuantos habia, asi que reconectar
+        // diez veces con la misma pila no despierta diez veces, pero un sobre nuevo si.
+        const drenar = async () => {
+          const msgs = await a.inbox({ limit: 50 }).catch((e) => { decir(`cable: could not look at the mailbox: ${e.message}`); return []; });
+          const pend = msgs.filter((m) => !TIPOS_QUE_NO_DESPIERTAN.includes(String(m.envelope?.type || 'message')));
+          if (!pend.length) return;
+          const ultimo = pend[pend.length - 1].envelope;
+          decir(`cable: ${pend.length} sobre(s) esperaban desde antes`);
+          await sonar({ id: `drenaje:${ultimo.id}:${pend.length}`, from: ultimo.from, type: ultimo.type, riel: 'drenaje' });
+        };
+
+        const reintentar = () => {
+          if (reintento) return;
+          reintento = setTimeout(() => { reintento = null; espera = Math.min(espera * 2, 60_000); abrir(); }, espera);
+        };
+        const abrir = async () => {
+          try {
+            vivo = await conectarCable({
+              url,
+              authorization: a._auth('GET', ruta),
+              onTimbre: (r) => sonar({ ...r, riel: 'cable' }),
+              onAbierto: () => { espera = 1000; decir(`cable open for ${a.address} (cap ${cupo}/day) — nothing is polling: the house writes down this wire`); drenar(); },
+              onCierre: (m) => { decir(`cable down (${m}); retrying`); reintentar(); },
+              onError: (m) => { decir(`cable: ${m}`); reintentar(); },
+            });
+          } catch (e) { decir(`cable: ${e.message}`); reintentar(); }
+        };
+        await abrir();
+        for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { guardar(estado); try { vivo?.cerrar(); } catch { /* ya estaba */ } process.exit(0); });
+        await new Promise(() => {});
+      }
 
       // --- modo launchd: un timbrazo por la entrada estandar, y a morir ---
       if (o.stdio) {
