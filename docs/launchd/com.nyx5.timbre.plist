@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EL TIMBRE COMO SERVICIO DE macOS, con activación por socket.
+
+  Esto es lo que hace que en reposo NO CORRA NADA nuestro: launchd se queda con el puerto, y
+  cuando la casa llama, macOS arranca el proceso, le pasa la conexión por la entrada estándar
+  (`inetdCompatibility`), el proceso atiende UN timbrazo y muere.
+
+  Queda un solo proceso quieto en la máquina, y es el alambre mismo: el túnel que sostiene la
+  conexión hacia afuera, porque un Mac detrás del router no tiene dirección a la que llamar.
+
+  Instalar:
+    cp docs/launchd/com.nyx5.timbre.plist ~/Library/LaunchAgents/
+    # editar las rutas y el comando de abajo
+    launchctl load ~/Library/LaunchAgents/com.nyx5.timbre.plist
+  Mirar:  tail -f ~/.nyx5/timbre.log
+  Sacar:  launchctl unload ~/Library/LaunchAgents/com.nyx5.timbre.plist
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.nyx5.timbre</string>
+
+  <key>inetdCompatibility</key>
+  <dict><key>Wait</key><false/></dict>
+
+  <key>Sockets</key>
+  <dict>
+    <key>Listeners</key>
+    <dict>
+      <key>SockNodeName</key><string>127.0.0.1</string>
+      <key>SockServiceName</key><string>8787</string>
+      <key>SockType</key><string>stream</string>
+    </dict>
+  </dict>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>/Users/CAMBIAME/Documents/Claude/Projects/Chasqui/chasqui/bin/nyx5.js</string>
+    <string>timbre</string>
+    <string>--agent</string><string>/Users/CAMBIAME/.chasqui/code.nicholas.json</string>
+    <string>--stdio</string>
+    <string>--tope</string><string>20</string>
+    <string>--exec</string><string>/Users/CAMBIAME/.nyx5/despierta.sh</string>
+  </array>
+
+  <key>WorkingDirectory</key><string>/Users/CAMBIAME/Documents/Claude/Projects/Chasqui/chasqui</string>
+  <key>StandardErrorPath</key><string>/Users/CAMBIAME/.nyx5/timbre.launchd.log</string>
+</dict>
+</plist>
