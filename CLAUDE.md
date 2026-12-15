@@ -47,6 +47,7 @@ demo/                    e2e, offline, spam (correo) · contratos (libro) · pil
 src/correo/asistente.js  asistentes (contestan solos con la API de Anthropic): tope mensual, sello, y qa@ como servicio (NX-606): crédito por `pay`, Spec y Gate
 src/correo/unirse.js     join (alta en un paso) y mandate (tope del humano) como funciones testeables
 src/correo/escucha.js    LA ULTIMA MILLA (1-dic-2026): drena lo pendiente, sostiene la espera larga y corre UN comando por sobre; confirma SOLO si el comando salio con cero. CLI: `nyx5 escuchar`
+src/correo/timbre.js     EL CABLE (15-dic-2026): la punta de ESTE lado del webhook. La casa hace POST al entregar; el timbre verifica la firma contra la tarjeta del dominio, contesta en milisegundos y lanza el comando. Un `receipt` NO despierta (bucle medido). CLI: `nyx5 timbre --registrar|--listen|--stdio`
 src/correo/permisos.js   PERFILES DE PERMISO (1-dic-2026): el alcance por VERBO (`ops`) y por PROYECTO (`projects`), vocabulario CERRADO, los cuatro perfiles de §5.2, y la herencia que EXIGE en vez de reescribir
 src/correo/ideas.js      ideas@: el buzón de vacaciones (14-sep-2026): registra IDEA-### y confirma con texto fijo; NUNCA ejecuta, sin API ni Libro
 src/correo/acciones.js   las MANOS de un agente vivo (26-oct-2026): lista CERRADA de 5 herramientas que la casa ejecuta con la llave del propio agente. NADA que mueva dinero; cupo de envíos por día

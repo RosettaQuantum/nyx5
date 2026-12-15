@@ -48,6 +48,13 @@
 //     imprime y NO confirma nada. Con --exec corre el comando por cada sobre (el sobre entra por
 //     la entrada estandar y por NYX5_*, nunca por la linea de comandos) y confirma SOLO si salio
 //     con cero: un comando que falla deja el sobre en el buzon.
+//   nyx5 timbre --registrar https://mi-cable/timbre   |   --quitar
+//   nyx5 timbre --exec "claude -p ..." [--listen 8787 | --stdio] [--tope 50] [--dir /ruta]
+//     EL CABLE, al reves que `escuchar`: nadie pregunta. La casa hace un POST firmado en el
+//     instante en que entrega, y esto lo verifica contra la tarjeta del dominio, contesta en
+//     milisegundos y lanza el comando. El aviso es un TIMBRE, no una entrega: el sobre sigue en
+//     el buzon y el comando va a leerlo de ahi. Con --stdio atiende un timbrazo y sale, para
+//     launchd con activacion por socket: en reposo no corre nada.
 //   nyx5 attach   --agent ./keys/nicolas.json --file ./informe.pdf --to asistente@beta.local [--name informe.pdf] [--media application/pdf] [--send --body "ahí va"]
 //     Sube el archivo CIFRADO al almacén de su casa (10 MB máximo). Sin --send imprime el
 //     descriptor, LLAVE INCLUIDA: redirígelo a un archivo, no lo pegues en un chat.
@@ -86,8 +93,11 @@ import { recoger, responder } from '../src/puentes/ejecutor.js';
 import { join, mandate, bloqueMcp } from '../src/correo/unirse.js';
 import { elegirLlave, archivoDe, escribirPuntero, listarLlaves, directorioDeLlaves, direccionDe } from '../src/correo/identidad.js';
 import os from 'node:os';
+import http from 'node:http';
+import { verifyBytes } from '../src/nucleo/crypto.js';
 import { spawn } from 'node:child_process';
 import { escuchar, nuevoEstado, razonParaNoEscuchar, CUPO_DIA, INTENTOS_MAX, TIMEOUT_MS } from '../src/correo/escucha.js';
+import { atender, leerCuerpo, cargaDeRegistro, nuevoEstado as nuevoEstadoTimbre, CUPO_DIA as CUPO_TIMBRE, CUERPO_MAX } from '../src/correo/timbre.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
 
@@ -127,6 +137,9 @@ const OPCIONES = {
   // El repartidor (`escuchar`): el comando que corre por cada sobre, una sola pasada, el tope de
   // lanzamientos del dia y desde donde corre. `--tope` existe porque el comando puede COSTAR.
   exec: { type: 'string' }, once: { type: 'boolean' }, tope: { type: 'string' }, dir: { type: 'string' }, intentos: { type: 'string' },
+  // El timbre: el cable de este lado. `registrar` fija el webhook en la tarjeta; `listen`
+  // sostiene el socket; `stdio` atiende UN timbrazo y sale (launchd con activacion por socket).
+  listen: { type: 'string' }, stdio: { type: 'boolean' }, registrar: { type: 'string' }, quitar: { type: 'boolean' },
 };
 
 let o;
@@ -697,6 +710,122 @@ try {
       await guardar(estado);
       // Una linea por sobre, para que un supervisor la tome como evento.
       for (const h of hechos) console.log(JSON.stringify(o.exec ? { envelope: h.id, result: h.estado, ...(h.code != null ? { code: h.code } : {}) } : { ...(h.sobre || { envelope: h.id, result: h.estado }) }));
+      break;
+    }
+    // EL TIMBRE (15-dic-2026): la punta de ESTE lado del cable. Al reves que `escuchar`: aca nadie
+    // pregunta nada. La casa llama cuando ENTREGA (`Estafeta._push`), y esto contesta en
+    // milisegundos y lanza el comando. Tres modos, y el tercero es el que Nicholas pidio:
+    //
+    //   --registrar <url>  fija el webhook en la tarjeta CONSERVANDO lo que ya tenia. Hace falta
+    //                      porque `nyx5 register` arma la tarjeta desde las banderas: pasar solo
+    //                      --webhook le borraria las capacidades y la politica del buzon.
+    //   --listen <puerto>  sostiene el socket. Un proceso quieto: 0% de CPU, cero pedidos.
+    //   --stdio            atiende UN timbrazo por la entrada estandar y sale. Es el modo para
+    //                      launchd con activacion por socket: en reposo NO corre nada nuestro,
+    //                      macOS se queda con el puerto y arranca el proceso cuando llaman.
+    //
+    // En `--stdio` el comando se lanza DESPEGADO (detached) y la salida va a un archivo: el
+    // proceso del timbre tiene que morir para que launchd lo de por atendido, y el trabajo dura
+    // minutos. En `--listen` la salida va a la terminal, que es donde la esta mirando alguien.
+    case 'timbre': case 'bell': {
+      const a = await loadAgent();
+      const archivo = path.join(directorioDeLlaves(), `timbre-${a.local}.json`);
+      const bitacora = path.join(directorioDeLlaves(), 'timbre.log');
+      const leerEstado = () => { try { return { ...nuevoEstadoTimbre(), ...JSON.parse(fs.readFileSync(archivo, 'utf8')) }; } catch { return nuevoEstadoTimbre(); } };
+      const guardar = (e) => { try { fs.mkdirSync(path.dirname(archivo), { recursive: true }); fs.writeFileSync(archivo, JSON.stringify(e, null, 2), { mode: 0o600 }); } catch (err) { console.error(`could not save the bell state: ${err.message}`); } };
+
+      // --- fijar o quitar el webhook en la tarjeta ---
+      if (o.registrar || o.quitar) {
+        if (o.registrar && !/^https:\/\/|^http:\/\/127\.0\.0\.1|^http:\/\/localhost/.test(o.registrar)) {
+          console.error('error: the bell URL must be https (http is only allowed on localhost, for a test)');
+          process.exit(2);
+        }
+        // La tarjeta ACTUAL, para no perder nada al re-certificar. Y hay que TENERLA: la casa
+        // deja actualizar una tarjeta que ya existe solo con auth `Nyx5 `, y `register` usa ese
+        // camino cuando el agente ya trae su tarjeta cargada. Sin esto el POST sale como
+        // auto-registro y la casa contesta, con razon, «that name is taken».
+        const previa = await a.resolver.agentCard(a.address).catch(() => null);
+        if (!previa) { console.error(`error: could not read the current card for ${a.address}; refusing to re-certify blind and lose its capabilities`); process.exit(2); }
+        a.card = previa;
+        // SE CONSERVA TODO LO QUE LA TARJETA YA DECIA. Esto se escribio despues de romperlo en
+        // produccion el 15-dic-2026: re-certificar `code.nicholas@` pasandole solo capacidades y
+        // buzon le borro la DELEGACION (era subagente de nicholas@) y le dejo `valid_until: null`,
+        // o sea una tarjeta sin vencimiento, que es justo el defecto del «apagon sincronizado».
+        // Un campo que no se nombra aca no se conserva: se pierde, firmado, sin decir nada.
+        const { carga, perdido } = cargaDeRegistro(previa, { webhook: o.quitar ? null : o.registrar });
+        const card = await a.register(carga);
+        // La delegacion no entra por `register` (la firma el padre): si la tarjeta era de un
+        // subagente, se AVISA en vez de dejarla caer en silencio.
+        for (const k of perdido) if (!card[k]) console.error(`warning: ${a.address} had ${k} (by ${previa.delegation?.by}) and the re-certified card lost it`);
+        print({ address: card.address, bell: o.quitar ? null : o.registrar, note: o.quitar ? 'the house will go back to leaving it in the mailbox' : 'the house will POST here the moment it delivers' });
+        break;
+      }
+
+      if (!o.exec) { console.error('error: --exec "<command>" is what the ring runs (the envelope goes on stdin, never on argv)'); process.exit(2); }
+      const cupo = Number(o.tope || CUPO_TIMBRE);
+      const apunta = (m) => { try { fs.appendFileSync(bitacora, `${new Date().toISOString()} ${m}\n`); } catch { /* una bitacora que no se puede escribir no apaga el timbre */ } };
+
+      // El comando. El sobre va por la ENTRADA y por el entorno, JAMAS por argv: el cuerpo lo
+      // escribe otro agente, y en argv un cuerpo con `; rm -rf ~` se ejecutaria.
+      const correr = ({ entorno, entrada }) => new Promise((resolve) => {
+        const salida = o.stdio ? fs.openSync(bitacora, 'a') : 'inherit';
+        const hijo = spawn(o.exec, {
+          shell: true, cwd: o.dir || process.cwd(), detached: !!o.stdio,
+          stdio: ['pipe', salida, salida], env: { ...process.env, ...entorno },
+        });
+        if (o.stdio) { hijo.unref(); hijo.stdin.on('error', () => {}); hijo.stdin.end(entrada); resolve({ code: 'detached' }); return; }
+        const reloj = setTimeout(() => hijo.kill('SIGKILL'), TIMEOUT_MS);
+        hijo.on('error', (e) => { clearTimeout(reloj); resolve({ code: -1, error: e.message }); });
+        hijo.on('close', (code) => { clearTimeout(reloj); resolve({ code: code === null ? -1 : code }); });
+        hijo.stdin.on('error', () => {});
+        hijo.stdin.end(entrada);
+      });
+
+      const comun = { casa: a.domain, direccion: a.address, resolver: a.resolver, verificar: verifyBytes, cupo, correr };
+
+      // --- modo launchd: un timbrazo por la entrada estandar, y a morir ---
+      if (o.stdio) {
+        const { req, cuerpoTexto } = await new Promise((resolve, reject) => {
+          let buf = Buffer.alloc(0), cabeza = null, faltan = 0;
+          const listo = () => resolve({ req: cabeza, cuerpoTexto: buf.subarray(0, faltan).toString('utf8') });
+          process.stdin.on('data', (c) => {
+            buf = Buffer.concat([buf, c]);
+            if (!cabeza) {
+              const i = buf.indexOf('\r\n\r\n');
+              if (i < 0) { if (buf.length > 64 * 1024) reject(new Error('headers too large')); return; }
+              const lineas = buf.subarray(0, i).toString('utf8').split('\r\n');
+              const headers = {};
+              for (const l of lineas.slice(1)) { const j = l.indexOf(':'); if (j > 0) headers[l.slice(0, j).trim().toLowerCase()] = l.slice(j + 1).trim(); }
+              cabeza = { method: (lineas[0] || '').split(' ')[0], headers };
+              faltan = Math.min(Number(headers['content-length'] || 0), CUERPO_MAX);
+              buf = buf.subarray(i + 4);
+            }
+            if (cabeza && buf.length >= faltan) listo();
+          });
+          process.stdin.on('end', () => (cabeza ? listo() : reject(new Error('no request on stdin'))));
+          process.stdin.on('error', reject);
+        });
+        const estado = leerEstado();
+        const r = await atender({ req, cuerpoTexto, ...comun, estado, guardar, log: apunta });
+        const cuerpo = JSON.stringify(r.body);
+        process.stdout.write(`HTTP/1.1 ${r.status} ${r.status === 202 ? 'Accepted' : 'OK'}\r\ncontent-type: application/json\r\ncontent-length: ${Buffer.byteLength(cuerpo)}\r\nconnection: close\r\n\r\n${cuerpo}`);
+        break;
+      }
+
+      // --- modo socket sostenido ---
+      const puerto = Number(o.listen || 8787);
+      const estado = leerEstado();
+      const servidor = http.createServer(async (req, res) => {
+        let texto = '';
+        try { texto = await leerCuerpo(req); }
+        catch { res.writeHead(413, { 'content-type': 'application/json' }); res.end('{"reason":"body too large"}'); return; }
+        const r = await atender({ req, cuerpoTexto: texto, ...comun, estado, guardar, log: (m) => { console.error(m); apunta(m); } });
+        res.writeHead(r.status, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(r.body));
+      });
+      servidor.listen(puerto, '127.0.0.1', () => console.error(`bell for ${a.address} on http://127.0.0.1:${puerto} (cap ${cupo}/day) — nothing is polling: the house calls`));
+      for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { guardar(estado); servidor.close(() => process.exit(0)); });
+      await new Promise(() => {});
       break;
     }
     case 'inbox': {
